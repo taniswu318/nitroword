@@ -1,0 +1,794 @@
+/**
+ * audio.js — 纯 Web Audio API 9 档递进赛车合成器 + speechSynthesis 英文发音协同
+ * 完整对齐 SPEC.md 第 5.1 & 5.2 节：
+ * - Gear 1~2 (114 BPM)：轻快合成器拨弦琶音 (Pluck) + 沙锤 (Shaker)；答对触发双音和弦铃声
+ * - Gear 3~4 (118 BPM)：强劲底鼓 (Kick) + 8-bit/Synthwave 动感赛车贝斯 (Bass)；答对叠加涡轮泄压阀声 (Turbo Swoosh)
+ * - Gear 5~6 (123 BPM)：拍手 (Clap)、开闭镲 (Hi-Hat)、16分音符电音琶音 (Arp) 与合成欢呼掌声 (Crowd Cheer)
+ * - Gear 7~8 (128 BPM)：切入主旋律 (Lead Hook) 与和弦齐奏 (Stab)，底鼓触发真实侧链闪避 (Sidechain Ducking)
+ * - Gear 9 / OVERDRIVE (134+ BPM)：整体向上转调 (+2 ~ +5 半音)，加入史诗级合成器合唱 (Choir) 与重低音轰鸣 (Impact + Crash)
+ * - Reach 听牌时刻 (第 5/10/15 题)：BGM 瞬切 900Hz 低通滤波（隧道闷音）+ 军鼓滚奏加密 (Snare Roll) + 引擎升调 Riser → 答对瞬间轰然 Drop
+ * - 英语发音协同：speechSynthesis 朗读期间自动将 BGM 压低 30%（Ducking）保证读音清晰洪亮。
+ */
+
+const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+/** 1~9 档动态编曲配置表 */
+const GEAR_TRACKS = {
+  1: {
+    bpm: 114, transpose: 0, sidechain: false,
+    pluck: [0, 3, 6, 8, 11, 14], shaker: [0, 2, 4, 6, 8, 10, 12, 14],
+    kick: [], clap: [], hat: [], openHat: [],
+    bass: [], arp: [], lead: [], stab: [], choir: false,
+  },
+  2: {
+    bpm: 114, transpose: 0, sidechain: false,
+    pluck: [0, 2, 4, 6, 8, 10, 12, 14], shaker: [0, 2, 4, 6, 8, 10, 12, 14],
+    kick: [0, 8], clap: [], hat: [4, 12], openHat: [],
+    bass: [0, 8], arp: [], lead: [], stab: [], choir: false,
+  },
+  3: {
+    bpm: 118, transpose: 0, sidechain: false,
+    pluck: [0, 6, 8, 14], shaker: [2, 6, 10, 14],
+    kick: [0, 4, 8, 12], clap: [], hat: [2, 6, 10, 14], openHat: [],
+    bass: [0, 2, 3, 6, 8, 10, 11, 14], arp: [], lead: [], stab: [], choir: false,
+  },
+  4: {
+    bpm: 118, transpose: 0, sidechain: false,
+    pluck: [0, 6, 8, 14], shaker: [2, 6, 10, 14],
+    kick: [0, 4, 8, 12], clap: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], openHat: [14],
+    bass: [0, 2, 3, 6, 8, 10, 11, 14], arp: [1, 5, 9, 13], lead: [], stab: [], choir: false,
+  },
+  5: {
+    bpm: 123, transpose: 0, sidechain: false,
+    pluck: [], shaker: [1, 3, 5, 7, 9, 11, 13, 15],
+    kick: [0, 4, 8, 12], clap: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], openHat: [2, 10, 14],
+    bass: [0, 2, 3, 4, 6, 8, 10, 11, 12, 14],
+    arp: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    lead: [], stab: [], choir: false,
+  },
+  6: {
+    bpm: 123, transpose: 0, sidechain: true,
+    pluck: [], shaker: [1, 3, 5, 7, 9, 11, 13, 15],
+    kick: [0, 4, 8, 12, 15], clap: [4, 12],
+    hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], openHat: [2, 6, 10, 14],
+    bass: [0, 2, 3, 4, 6, 8, 10, 11, 12, 14],
+    arp: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    lead: [], stab: [0, 6], choir: false,
+  },
+  7: {
+    bpm: 128, transpose: 2, sidechain: true,
+    pluck: [], shaker: [1, 3, 5, 7, 9, 11, 13, 15],
+    kick: [0, 3, 4, 8, 11, 12], clap: [4, 12],
+    hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], openHat: [2, 6, 10, 14],
+    bass: [0, 2, 3, 5, 6, 8, 10, 11, 13, 14],
+    arp: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    lead: [0, 3, 6, 8, 11, 14], stab: [0, 6, 12], choir: false,
+  },
+  8: {
+    bpm: 128, transpose: 3, sidechain: true,
+    pluck: [], shaker: [1, 3, 5, 7, 9, 11, 13, 15],
+    kick: [0, 3, 4, 7, 8, 11, 12, 15], clap: [4, 12],
+    hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], openHat: [2, 6, 10, 14],
+    bass: [0, 1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 14],
+    arp: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    lead: [0, 2, 3, 6, 8, 10, 11, 14], stab: [0, 3, 6, 12], choir: false,
+  },
+  9: {
+    bpm: 136, transpose: 5, sidechain: true,
+    pluck: [], shaker: [1, 3, 5, 7, 9, 11, 13, 15],
+    kick: [0, 2, 3, 4, 6, 8, 10, 11, 12, 14], clap: [4, 12],
+    hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], openHat: [2, 6, 10, 14],
+    bass: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    arp: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    lead: [0, 2, 3, 5, 7, 8, 10, 12, 14, 15], stab: [0, 3, 6, 8, 12], choir: true,
+  },
+};
+
+// 4 小节 Synthwave 竞速和声进行 (Am -> F -> C -> G 相对根音偏移)
+const BAR_ROOTS = [0, -4, 3, -2];
+const PLUCK_PATTERN = [0, 7, 12, 7, 3, 7, 10, 7];
+const BASS_PATTERN = [0, 0, 12, 0, 7, 10, 0, 12];
+const ARP_PATTERN = [0, 3, 7, 12, 15, 12, 7, 3, 0, 7, 12, 15, 19, 15, 12, 7];
+const LEAD_HOOK = [12, 15, 19, 17, 15, 12, 10, 12, 15, 19, 22, 19, 17, 15, 14, 12];
+const STAB_CHORD = [0, 3, 7, 12];
+const CHOIR_VOICING = [0, 7, 12, 15, 19];
+
+export class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.voiceEnabled = true;
+    this.gear = 1;
+    this.track = GEAR_TRACKS[1];
+    this.step = 0;
+    this.bar = 0;
+    this.nextTime = 0;
+    this.timer = null;
+    this.noiseBuffer = null;
+    this.reachMode = false;
+    this.musicPlaying = false;
+    this.baseMusicVol = 0.30;
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 初始化音频总线架构                                              */
+  /* -------------------------------------------------------------- */
+
+  init() {
+    if (this.ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) {
+      console.warn('[Audio] 当前浏览器不支持 Web Audio API');
+      return false;
+    }
+    try {
+      this.ctx = new AC();
+
+      // 主输出总线
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.enabled ? 0.92 : 0;
+      this.master.connect(this.ctx.destination);
+
+      // BGM 总线 → 低通滤波器 (用于 Reach 听牌 900Hz 隧道闷音) → 主总线
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = this.baseMusicVol;
+
+      this.lowpass = this.ctx.createBiquadFilter();
+      this.lowpass.type = 'lowpass';
+      this.lowpass.frequency.value = 20000;
+      this.lowpass.Q.value = 1.4;
+
+      // 鼓组直通 musicGain，旋律声部经过 sidechainBus 实现 Gear 7+ 底鼓侧链闪避 (Sidechain Ducking)
+      this.drumBus = this.ctx.createGain();
+      this.drumBus.gain.value = 1.0;
+      this.drumBus.connect(this.musicGain);
+
+      this.sidechainBus = this.ctx.createGain();
+      this.sidechainBus.gain.value = 1.0;
+      this.sidechainBus.connect(this.musicGain);
+
+      this.musicGain.connect(this.lowpass);
+      this.lowpass.connect(this.master);
+
+      // SFX 音效独立总线（不受 BGM 低通与 Ducking 影响）
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = 0.58;
+      this.sfxGain.connect(this.master);
+
+      // 白噪声缓冲池（鼓组、沙锤、涡轮泄压、欢呼掌声、轮胎摩擦共用）
+      const len = this.ctx.sampleRate * 1.5;
+      this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+      return true;
+    } catch (err) {
+      console.warn('[Audio] 初始化失败：', err);
+      return false;
+    }
+  }
+
+  resume() {
+    if (!this.ctx) this.init();
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  setEnabled(v) {
+    this.enabled = !!v;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(this.enabled ? 0.92 : 0, this.ctx.currentTime, 0.02);
+    }
+  }
+
+  setVoiceEnabled(v) {
+    this.voiceEnabled = !!v;
+    if (!v && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 档位切换与 Reach 听牌控制                                       */
+  /* -------------------------------------------------------------- */
+
+  setGear(gear) {
+    const g = Math.max(1, Math.min(9, Math.round(gear)));
+    if (g === this.gear) return;
+    const prev = this.gear;
+    this.gear = g;
+    this.track = GEAR_TRACKS[g];
+    // 冲入 Gear 9 / OVERDRIVE 时触发重低音轰鸣与 Crash 镲片
+    if (g === 9 && prev < 9 && this.ctx && this.musicPlaying) {
+      this._impactCrash(this.ctx.currentTime);
+    }
+  }
+
+  setReach(on) {
+    this.reachMode = !!on;
+    if (!this.ctx || !this.lowpass) return;
+    const t = this.ctx.currentTime;
+    this.lowpass.frequency.cancelScheduledValues(t);
+    this.lowpass.frequency.setValueAtTime(this.lowpass.frequency.value, t);
+    // Reach 听牌时刻：BGM 瞬切 900Hz 低通滤波（隧道闷音）
+    this.lowpass.frequency.exponentialRampToValueAtTime(on ? 900 : 20000, t + (on ? 0.09 : 0.18));
+  }
+
+  startMusic() {
+    if (!this.init()) return;
+    this.resume();
+    if (this.timer) return;
+    this.musicPlaying = true;
+    this.nextTime = this.ctx.currentTime + 0.05;
+    this.step = 0;
+    this.bar = 0;
+    this.timer = setInterval(() => this._schedule(), 25);
+  }
+
+  stopMusic() {
+    this.musicPlaying = false;
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  _schedule() {
+    if (!this.ctx || !this.musicPlaying) return;
+    // Gear 9 + Reach 或高潮时的动态 BPM
+    const stepDur = 60 / this.track.bpm / 4;
+    while (this.nextTime < this.ctx.currentTime + 0.12) {
+      this._playStep(this.step, this.bar, this.nextTime, stepDur);
+      this.nextTime += stepDur;
+      this.step++;
+      if (this.step >= 16) {
+        this.step = 0;
+        this.bar = (this.bar + 1) % 4;
+      }
+    }
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 16 步音序器核心编曲                                             */
+  /* -------------------------------------------------------------- */
+
+  _playStep(step, bar, t, stepDur) {
+    const tr = this.track;
+    // Gear 9 随小节在 +3 ~ +5 半音间递进转调，强化冲线狂暴感
+    const gear9Boost = this.gear === 9 ? (bar >= 2 ? 5 : 3) : tr.transpose;
+    const barOffset = BAR_ROOTS[bar % BAR_ROOTS.length];
+    const root = 45 + gear9Boost + barOffset; // A2 基准
+
+    // 1. 底鼓 (Kick) + Gear 7+ 侧链闪避 (Sidechain Ducking)
+    if (tr.kick.includes(step)) {
+      this._kick(t, this.gear >= 7 ? 0.92 : 0.76);
+      if (tr.sidechain && this.sidechainBus) {
+        const sc = this.sidechainBus.gain;
+        sc.cancelScheduledValues(t);
+        sc.setValueAtTime(0.22, t);
+        sc.exponentialRampToValueAtTime(1.0, t + stepDur * 2.6);
+      }
+    }
+
+    // 2. 沙锤 (Shaker - Gear 1+)
+    if (tr.shaker.includes(step)) {
+      this._shaker(t, step % 4 === 0 ? 0.11 : 0.065);
+    }
+
+    // 3. 拍手与军鼓 (Clap / Snare - Gear 4+)
+    if (tr.clap.includes(step)) {
+      this._clap(t, 0.36);
+      if (this.gear >= 5) this._snare(t, 0.32);
+    }
+
+    // 4. 开闭镲 (Hi-Hat & Open Hat - Gear 2+)
+    if (tr.hat.includes(step)) {
+      const isOpen = tr.openHat.includes(step);
+      this._hat(t, isOpen ? 0.16 : (step % 2 === 0 ? 0.13 : 0.08), isOpen ? 0.14 : 0.04);
+    }
+
+    // 5. 轻快合成器拨弦琶音 (Pluck - Gear 1~4 主力)
+    if (tr.pluck.includes(step)) {
+      const note = PLUCK_PATTERN[step % PLUCK_PATTERN.length];
+      this._pluck(root + 12 + note, t, 0.16, 0.14);
+    }
+
+    // 6. 8-bit / Synthwave 动感赛车贝斯 (Bass - Gear 3+)
+    if (tr.bass.includes(step)) {
+      const note = BASS_PATTERN[step % BASS_PATTERN.length];
+      this._bass(root - 12 + note, t, stepDur * 0.92, this.gear >= 7 ? 0.22 : 0.17);
+    }
+
+    // 7. 16 分音符电音琶音 (Arp - Gear 4+)
+    if (tr.arp.includes(step)) {
+      const note = ARP_PATTERN[step % ARP_PATTERN.length];
+      this._tone(root + 24 + note, t, 0.085, 'square', 0.065, null, 3200, this.sidechainBus);
+    }
+
+    // 8. 和弦齐奏 (Synth Stab - Gear 6+)
+    if (tr.stab.includes(step)) {
+      this._chordStab(root + 12, t, 0.18, 0.065);
+    }
+
+    // 9. 红线狂暴主旋律 (Lead Hook - Gear 7+)
+    if (tr.lead.includes(step)) {
+      const note = LEAD_HOOK[step % LEAD_HOOK.length];
+      this._lead(root + 12 + note, t, stepDur * 1.4, 0.11);
+    }
+
+    // 10. Gear 9 史诗级合成器合唱 (Epic Synth Choir) + 小节首拍重低音轰鸣
+    if (tr.choir && step === 0) {
+      this._choirPad(root + 12, t, stepDur * 16, 0.065);
+      if (bar % 2 === 0) this._impactCrash(t, 0.22);
+    }
+
+    // 11. Reach 听牌时刻：实时叠加军鼓滚奏 (Snare Roll)
+    if (this.reachMode) {
+      this._snare(t, 0.2 + (step / 16) * 0.25);
+      if (step % 2 === 1) {
+        this._snare(t + stepDur * 0.5, 0.18 + (step / 16) * 0.22);
+      }
+    }
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 合成器音色组件                                                  */
+  /* -------------------------------------------------------------- */
+
+  _tone(midi, when, dur, type = 'sine', gain = 0.2, slideTo = null, lowpass = 0, dest = null) {
+    if (!this.ctx) return;
+    const t = when ?? this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(midiToFreq(midi), t);
+    if (slideTo !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, midiToFreq(slideTo)), t + dur);
+    }
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + Math.min(0.015, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    let node = osc;
+    if (lowpass > 0) {
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(lowpass, t);
+      node.connect(f);
+      node = f;
+    }
+    node.connect(g);
+    g.connect(dest || this.sidechainBus || this.musicGain);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  /** Gear 1~2 轻快拨弦合成器 (Synth Pluck) */
+  _pluck(midi, t, dur = 0.16, gain = 0.14) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const f = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(midiToFreq(midi), t);
+
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(3600, t);
+    f.frequency.exponentialRampToValueAtTime(480, t + dur);
+
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    osc.connect(f);
+    f.connect(g);
+    g.connect(this.sidechainBus);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  /** Gear 3+ 8-bit/Synthwave 饱满共振锯齿贝斯 */
+  _bass(midi, t, dur = 0.14, gain = 0.18) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const sub = this.ctx.createOscillator();
+    const f = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(midiToFreq(midi), t);
+    sub.type = 'square';
+    sub.frequency.setValueAtTime(midiToFreq(midi), t);
+
+    f.type = 'lowpass';
+    f.Q.value = 3.5;
+    f.frequency.setValueAtTime(1400, t);
+    f.frequency.exponentialRampToValueAtTime(260, t + dur);
+
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    osc.connect(f);
+    sub.connect(f);
+    f.connect(g);
+    g.connect(this.sidechainBus);
+    osc.start(t);
+    sub.start(t);
+    osc.stop(t + dur + 0.02);
+    sub.stop(t + dur + 0.02);
+  }
+
+  /** Gear 7+ 双振荡器微失谐主旋律 (Supersaw Lead Hook) */
+  _lead(midi, t, dur = 0.2, gain = 0.11) {
+    if (!this.ctx) return;
+    const freq = midiToFreq(midi);
+    for (const detune of [-9, 9]) {
+      const osc = this.ctx.createOscillator();
+      const f = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.detune.setValueAtTime(detune, t);
+
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(4200, t);
+
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain * 0.6, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      osc.connect(f);
+      f.connect(g);
+      g.connect(this.sidechainBus);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    }
+  }
+
+  /** Gear 7+ 和弦齐奏冲击 (Chord Stab) */
+  _chordStab(rootMidi, t, dur = 0.18, gain = 0.06) {
+    for (const d of STAB_CHORD) {
+      this._tone(rootMidi + d, t, dur, 'sawtooth', gain, null, 2800, this.sidechainBus);
+    }
+  }
+
+  /** Gear 9 史诗级合成器合唱 (Formant Synth Choir) */
+  _choirPad(rootMidi, t, dur = 1.8, gain = 0.055) {
+    if (!this.ctx) return;
+    for (const d of CHOIR_VOICING) {
+      const freq = midiToFreq(rootMidi + d);
+      for (const det of [-12, 12]) {
+        const osc = this.ctx.createOscillator();
+        const formant = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.detune.setValueAtTime(det, t);
+
+        // 人声元音共振峰滤波 ("Ahhh")
+        formant.type = 'bandpass';
+        formant.frequency.setValueAtTime(950, t);
+        formant.Q.value = 2.4;
+
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(gain, t + 0.18);
+        g.gain.setValueAtTime(gain, t + dur * 0.7);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+        osc.connect(formant);
+        formant.connect(g);
+        g.connect(this.sidechainBus);
+        osc.start(t);
+        osc.stop(t + dur + 0.04);
+      }
+    }
+  }
+
+  /** Gear 9 重低音轰鸣与镲片炸裂 (Sub Impact + Crash) */
+  _impactCrash(t, gain = 0.28) {
+    this._tone(36, t, 0.75, 'sine', gain * 1.1, 24, 0, this.drumBus);
+    this._noise(t, 0.85, gain * 0.65, 'highpass', 3800, this.drumBus);
+  }
+
+  _noise(when, dur, gain, filterType = 'highpass', freq = 4000, dest = null, q = 1) {
+    if (!this.ctx || !this.noiseBuffer) return;
+    const t = when ?? this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = filterType;
+    f.frequency.setValueAtTime(freq, t);
+    f.Q.value = q;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(Math.max(0.0002, gain), t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f);
+    f.connect(g);
+    g.connect(dest || this.drumBus || this.musicGain);
+    src.start(t);
+    src.stop(t + dur + 0.02);
+  }
+
+  _kick(t, gain = 0.85) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.13);
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.23);
+    osc.connect(g);
+    g.connect(this.drumBus);
+    osc.start(t);
+    osc.stop(t + 0.25);
+  }
+
+  _snare(t, gain = 0.38) {
+    this._noise(t, 0.15, gain, 'highpass', 1700, this.drumBus);
+    this._tone(52, t, 0.085, 'triangle', gain * 0.4, 38, 0, this.drumBus);
+  }
+
+  /** 多脉冲分层合成拍手 (Layered Clap) */
+  _clap(t, gain = 0.35) {
+    this._noise(t, 0.025, gain * 0.7, 'bandpass', 1500, this.drumBus, 1.8);
+    this._noise(t + 0.011, 0.025, gain * 0.8, 'bandpass', 1600, this.drumBus, 1.8);
+    this._noise(t + 0.022, 0.14, gain, 'bandpass', 1500, this.drumBus, 1.4);
+  }
+
+  _shaker(t, gain = 0.09) {
+    this._noise(t, 0.038, gain, 'bandpass', 6500, this.drumBus, 2.2);
+  }
+
+  _hat(t, gain = 0.14, dur = 0.045) {
+    this._noise(t, dur, gain, 'highpass', 7500, this.drumBus);
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 多巴胺音效矩阵 (SFX)                                            */
+  /* -------------------------------------------------------------- */
+
+  get sfxDest() { return this.sfxGain; }
+
+  /** 答对音效：随 Gear 1~9 层层叠加（双音和弦铃声 → 涡轮泄压 → 合成欢呼掌声 → 史诗重低音） */
+  correct(gear = 1) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const trans = GEAR_TRACKS[Math.max(1, Math.min(9, gear))].transpose;
+
+    // Gear 1~2+：清脆双音/三音和弦铃声 (Chime)
+    [0, 4, 7, 12].slice(0, gear >= 5 ? 4 : 3).forEach((d, i) => {
+      this._tone(72 + trans + d, t + i * 0.032, 0.34, 'triangle', 0.2, null, 0, this.sfxGain);
+    });
+
+    // Gear 3+：叠加涡轮泄压阀声 (Turbo Swoosh)
+    if (gear >= 3) this.turbo();
+
+    // Gear 5+：叠加合成欢呼掌声 (Crowd Cheer & Applause)
+    if (gear >= 5) this.cheer(gear >= 7 ? 0.24 : 0.16);
+
+    // Gear 9：超音速冲线重低音轰鸣
+    if (gear >= 9) {
+      this._tone(36 + trans, t, 0.55, 'sawtooth', 0.22, 24 + trans, 900, this.sfxGain);
+    }
+  }
+
+  /** 答错音效：零惩罚喜剧感 弹簧滑音 (Boing) + 轮胎打滑尖叫 (Tire Skid) */
+  wrong() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    // 1. 滑稽弹簧 Boing（频率快速上下震荡弯曲）
+    const boing = this.ctx.createOscillator();
+    const bg = this.ctx.createGain();
+    boing.type = 'sine';
+    boing.frequency.setValueAtTime(160, t);
+    boing.frequency.exponentialRampToValueAtTime(340, t + 0.09);
+    boing.frequency.exponentialRampToValueAtTime(140, t + 0.19);
+    boing.frequency.exponentialRampToValueAtTime(260, t + 0.28);
+    boing.frequency.exponentialRampToValueAtTime(110, t + 0.42);
+    bg.gain.setValueAtTime(0.32, t);
+    bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.44);
+    boing.connect(bg);
+    bg.connect(this.sfxGain);
+    boing.start(t);
+    boing.stop(t + 0.45);
+
+    // 2. 橡胶轮胎摩擦尖叫 Skid（高共振带通噪声 + 俯冲调制锯齿波）
+    this._noise(t + 0.03, 0.34, 0.24, 'bandpass', 2100, this.sfxGain, 4.5);
+    this._tone(78, t + 0.04, 0.28, 'sawtooth', 0.11, 61, 2400, this.sfxGain);
+  }
+
+  /** 点击正确卡片“救车回正”音效 */
+  rescue() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [67, 72, 76, 79].forEach((m, i) => {
+      this._tone(m, t + i * 0.055, 0.22, 'triangle', 0.2, null, 0, this.sfxGain);
+    });
+  }
+
+  combo(n = 1) {
+    if (!this.ctx) return;
+    const m = 76 + Math.min(14, n);
+    this._tone(m, this.ctx.currentTime, 0.11, 'square', 0.11, null, 0, this.sfxGain);
+  }
+
+  /** 真实涡轮增压泄压阀声 (Turbo Blow-Off Valve Swoosh / Flutter) */
+  turbo() {
+    if (!this.ctx || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 3.2;
+    bp.frequency.setValueAtTime(1100, t);
+    bp.frequency.exponentialRampToValueAtTime(4800, t + 0.11);
+    bp.frequency.exponentialRampToValueAtTime(1400, t + 0.42);
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.28, t + 0.04);
+    // 涡轮叶片颤振包络 (Psssh-tu-tu-tu)
+    g.gain.setValueAtTime(0.16, t + 0.14);
+    g.gain.setValueAtTime(0.24, t + 0.19);
+    g.gain.setValueAtTime(0.11, t + 0.25);
+    g.gain.setValueAtTime(0.17, t + 0.30);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.sfxGain);
+    src.start(t);
+    src.stop(t + 0.47);
+  }
+
+  /** 合成赛场欢呼与密集掌声 (Synthesized Crowd Cheer & Applause) */
+  cheer(gain = 0.18) {
+    if (!this.ctx || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    // 多颗粒交错拍手脉冲
+    for (let i = 0; i < 6; i++) {
+      const offset = i * 0.038 + Math.random() * 0.015;
+      this._noise(t + offset, 0.12, gain * 0.75, 'bandpass', 1400 + i * 220, this.sfxGain, 2.0);
+    }
+    // 赛场人声欢呼共振带
+    this._noise(t + 0.02, 0.45, gain * 0.6, 'bandpass', 950, this.sfxGain, 1.5);
+  }
+
+  /** 氮气罐合体喷射声 */
+  nitro() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this._noise(t, 0.52, 0.28, 'lowpass', 1800, this.sfxGain);
+    this._tone(48, t, 0.46, 'sawtooth', 0.18, 74, 2400, this.sfxGain);
+  }
+
+  milestone() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [72, 76, 79, 84, 88].forEach((m, i) => {
+      this._tone(m, t + i * 0.08, 0.48, 'triangle', 0.22, null, 0, this.sfxGain);
+    });
+    this.cheer(0.25);
+  }
+
+  crate() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [84, 88, 91, 96].forEach((m, i) => {
+      this._tone(m, t + i * 0.05, 0.3, 'sine', 0.16, null, 0, this.sfxGain);
+    });
+    this.nitro();
+  }
+
+  /** 跨越 万/十万/百万/千万/亿 的马力破表音效 */
+  recordBreak(band = 4) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this._tone(50, t, 0.72, 'sawtooth', 0.3, 88, 0, this.sfxGain);
+    [0, 7, 12, 16, 19].forEach((d, i) => {
+      this._tone(72 + d + Math.min(12, (band - 4) * 2), t + 0.08 + i * 0.065, 0.58, 'square', 0.12, null, 0, this.sfxGain);
+    });
+    this._noise(t, 0.55, 0.26, 'lowpass', 2200, this.sfxGain);
+  }
+
+  countdownTick(urgent = false) {
+    if (!this.ctx) return;
+    this._tone(urgent ? 88 : 80, this.ctx.currentTime, 0.09, 'square', 0.13, null, 0, this.sfxGain);
+  }
+
+  firework() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this._tone(90, t, 0.34, 'sine', 0.12, 46, 0, this.sfxGain);
+    this._noise(t + 0.28, 0.52, 0.3, 'highpass', 2600, this.sfxGain);
+  }
+
+  /** Reach 听牌时刻：引擎拉高转速升调 Riser + 密集军鼓滚奏预热 */
+  reachRiser() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    // 赛车引擎双锯齿升调 Riser
+    this._tone(48, t, 1.35, 'sawtooth', 0.2, 84, 3200, this.sfxGain);
+    this._tone(55, t, 1.35, 'square', 0.12, 91, 2800, this.sfxGain);
+    // 军鼓加速滚奏 (Snare Roll Crescendo)
+    const hits = [0, 0.18, 0.34, 0.48, 0.60, 0.70, 0.79, 0.87, 0.94, 1.0, 1.05, 1.1, 1.15, 1.2];
+    hits.forEach((offset, idx) => {
+      const vol = 0.12 + (idx / hits.length) * 0.26;
+      this._noise(t + offset, 0.08, vol, 'highpass', 1900, this.sfxGain);
+    });
+  }
+
+  /** Reach 听牌答对瞬间：轰然重低音 Drop + 欢呼爆发 */
+  reachDrop() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    // 808 重低音轰然下潜 Drop
+    this._tone(42, t, 0.85, 'sine', 0.45, 24, 0, this.sfxGain);
+    this._tone(42, t, 0.65, 'sawtooth', 0.28, 26, 900, this.sfxGain);
+    // 闪光镲片 Crash + 赛场欢呼
+    this._noise(t, 0.7, 0.32, 'highpass', 3200, this.sfxGain);
+    this.cheer(0.28);
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 英文发音 (TTS) + BGM 自动压低 (Ducking)                         */
+  /* -------------------------------------------------------------- */
+
+  /**
+   * 发音期间将 BGM 音量压低 30%（factor = 0.7），保证单词读音清晰洪亮
+   */
+  duck(ms = 450, factor = 0.7) {
+    if (!this.ctx || !this.musicGain) return;
+    const t = this.ctx.currentTime;
+    const g = this.musicGain.gain;
+    const targetVol = this.baseMusicVol * factor;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(targetVol, t + 0.04);
+    g.setValueAtTime(targetVol, t + ms / 1000);
+    g.linearRampToValueAtTime(this.baseMusicVol, t + ms / 1000 + 0.22);
+  }
+
+  restoreDuck() {
+    if (!this.ctx || !this.musicGain) return;
+    const t = this.ctx.currentTime;
+    const g = this.musicGain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(this.baseMusicVol, t + 0.16);
+  }
+
+  speak(text) {
+    if (!this.voiceEnabled || !text || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US';
+      u.rate = 0.9;
+      u.pitch = 1.04;
+      u.volume = 1;
+
+      const voices = window.speechSynthesis.getVoices();
+      const preferred =
+        voices.find((v) => /en-(US|GB)/i.test(v.lang) && /natural|enhanced|premium|samantha|alex|google|daniel/i.test(v.name))
+        || voices.find((v) => /^en-(US|GB)/i.test(v.lang))
+        || voices.find((v) => /^en/i.test(v.lang));
+      if (preferred) u.voice = preferred;
+
+      // 立即触发 Ducking（压低 30%），并在朗读结束事件时平滑恢复
+      const estimatedMs = Math.max(450, Math.min(1400, text.length * 85));
+      this.duck(estimatedMs, 0.7);
+      u.onstart = () => this.duck(estimatedMs, 0.7);
+      u.onend = () => this.restoreDuck();
+      u.onerror = () => this.restoreDuck();
+
+      window.speechSynthesis.speak(u);
+    } catch (err) {
+      console.warn('[Audio] 发音失败：', err);
+    }
+  }
+}
+
+export const audio = new AudioEngine();
