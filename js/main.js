@@ -158,9 +158,10 @@ function centerInStage(el) {
 function enginePoint() {
   const r = dom.carLayer.getBoundingClientRect();
   const s = dom.stage.getBoundingClientRect();
+  // 赛车正侧面朝右行驶 (+X)，前引擎舱 / 双机械增压器位于车体右侧约 70% 处
   return {
-    x: r.left - s.left + r.width * 0.32,
-    y: r.top - s.top + r.height * 0.62,
+    x: r.left - s.left + r.width * 0.7,
+    y: r.top - s.top + r.height * 0.44,
   };
 }
 

@@ -55,14 +55,14 @@ export class FX {
   _push(p) {
     this.parts.push({
       x: 0, y: 0, vx: 0, vy: 0, life: 1, maxLife: 1, size: 5,
-      color: '#fff', rot: 0, vr: 0, gravity: 0, kind: 'spark', drag: 0.98,
+      color: '#fff', rot: 0, vr: 0, gravity: 0, wind: 0, kind: 'spark', drag: 0.98,
       ...p,
     });
     if (this.parts.length > 1100) this.parts.splice(0, this.parts.length - 1100);
   }
 
   /* -------------------------------------------------------------- */
-  /* 发射器矩阵                                                      */
+  /* 发射器矩阵（与赛车朝右行驶对齐：尾焰/胎烟/火花/彩带受迎面气流向左后方 -X 飘散） */
   /* -------------------------------------------------------------- */
 
   sparkBurst(x, y, color = '#38bdf8', count = 16, power = 1) {
@@ -73,35 +73,38 @@ export class FX {
       const sp = rand(95, 310) * power;
       this._push({
         x, y,
-        vx: Math.cos(a) * sp,
+        vx: Math.cos(a) * sp - rand(45, 130) * power,
         vy: Math.sin(a) * sp,
         life: rand(0.32, 0.78),
         maxLife: 0.78,
         size: rand(2.2, 5.8),
         color: i % 4 === 0 ? '#ffffff' : color,
         gravity: 200,
+        wind: -260,
         kind: 'spark',
       });
     }
   }
 
-  /** 庆典纸屑 + 双侧流光彩带丝带 (Confetti & Ribbon Streamers) */
+  /** 庆典纸屑 + 流光彩带丝带（向左侧车尾方向喷射并随高速气流向后飘散） */
   confetti(x, y, count = 36) {
     for (let i = 0; i < count; i++) {
-      const a = rand(-Math.PI * 0.92, -Math.PI * 0.08);
-      const sp = rand(170, 460);
+      // 喷射仰角偏向左上方（-168° ~ -62°），形成朝车尾方向飞扬的庆典流光
+      const a = rand(-Math.PI * 0.94, -Math.PI * 0.34);
+      const sp = rand(180, 460);
       const isRibbon = i % 4 === 0;
       this._push({
         x, y,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - rand(50, 170),
+        vx: Math.cos(a) * sp - rand(70, 180),
+        vy: Math.sin(a) * sp - rand(40, 140),
         life: rand(0.95, 1.9),
         maxLife: 1.9,
         size: isRibbon ? rand(14, 24) : rand(6, 11),
         color: COLORS[randInt(0, COLORS.length - 1)],
         rot: rand(0, 6.28),
         vr: rand(-10, 10),
-        gravity: isRibbon ? 310 : 410,
+        gravity: isRibbon ? 290 : 390,
+        wind: -320,
         drag: 0.975,
         kind: isRibbon ? 'streamer' : 'confetti',
         history: isRibbon ? [{ x, y }] : null,
@@ -109,26 +112,27 @@ export class FX {
     }
   }
 
-  /** 赛道两侧喷射庆典彩带（Gear 5+ 专属） */
+  /** 迎面风洞庆典彩带（从前方及车尾随气流向左侧高速飞掠，Gear 5+ 专属） */
   sideStreamers(count = 14) {
     if (!this.w || !this.h) return;
     for (let side of [0, 1]) {
-      const sx = side === 0 ? 18 : this.w - 18;
-      const sy = this.h * rand(0.55, 0.82);
-      const dir = side === 0 ? 1 : -1;
+      // 0: 右侧前方高架迎面掠入；1: 赛车尾翼/排气管位置向左后方喷出
+      const sx = side === 0 ? this.w - 16 : this.w * 0.34;
+      const sy = side === 0 ? this.h * rand(0.42, 0.76) : this.h - rand(58, 105);
       for (let i = 0; i < count / 2; i++) {
         this._push({
           x: sx,
           y: sy,
-          vx: dir * rand(220, 460),
-          vy: rand(-380, -180),
+          vx: -rand(260, 520),
+          vy: rand(-290, -110),
           life: rand(0.9, 1.5),
           maxLife: 1.5,
           size: rand(14, 22),
           color: COLORS[randInt(0, COLORS.length - 1)],
           rot: rand(0, 6.28),
           vr: rand(-8, 8),
-          gravity: 360,
+          gravity: 310,
+          wind: -340,
           drag: 0.97,
           kind: 'streamer',
           history: [{ x: sx, y: sy }],
@@ -137,16 +141,16 @@ export class FX {
     }
   }
 
-  /** 星星 + 金币 + 闪电粒子飞溅（Gear 7+ 红线狂暴） */
+  /** 星星 + 金币 + 闪电粒子飞溅（Gear 7+ 红线狂暴，随车速向左后方飘移） */
   starRain(x, y, count = 20) {
     for (let i = 0; i < count; i++) {
       const roll = i % 3;
       const kind = roll === 0 ? 'star' : roll === 1 ? 'bolt' : 'coin';
       this._push({
-        x: x + rand(-160, 160),
+        x: x + rand(-120, 160),
         y: y + rand(-80, 40),
-        vx: rand(-90, 90),
-        vy: rand(-180, 120),
+        vx: rand(-220, -45),
+        vy: rand(-190, 95),
         life: rand(0.75, 1.45),
         maxLife: 1.45,
         size: kind === 'coin' ? rand(8, 12) : rand(7, 14),
@@ -154,6 +158,7 @@ export class FX {
         rot: rand(0, 6.28),
         vr: rand(-6, 6),
         gravity: 220,
+        wind: -240,
         kind,
       });
     }
@@ -164,7 +169,7 @@ export class FX {
       this._push({
         x: x + rand(-w2(this.w), w2(this.w)),
         y: y + rand(-80, 20),
-        vx: rand(-45, 45),
+        vx: rand(-150, -35),
         vy: rand(110, 270),
         life: rand(0.85, 1.65),
         maxLife: 1.65,
@@ -173,42 +178,69 @@ export class FX {
         rot: rand(0, 6.28),
         vr: rand(-7, 7),
         gravity: 340,
+        wind: -180,
         kind: 'coin',
       });
     }
   }
 
+  /** 排气管氮气爆燃尾焰 + 高温胎烟（统一向左侧车尾 -X 方向高速喷射并随气流向后翻滚飘散） */
   smoke(x, y, count = 6, color = 'rgba(210,235,255,0.52)') {
     for (let i = 0; i < count; i++) {
       this._push({
-        x: x + rand(-10, 10),
+        x: x + rand(-10, 6),
         y: y + rand(-6, 6),
-        vx: rand(-90, 15),
-        vy: rand(-80, -20),
-        life: rand(0.4, 0.9),
-        maxLife: 0.9,
-        size: rand(10, 24),
+        vx: -rand(165, 360),
+        vy: rand(-48, 22),
+        life: rand(0.45, 0.92),
+        maxLife: 0.92,
+        size: rand(11, 25),
         color,
-        gravity: -25,
+        gravity: -28,
+        wind: -320,
         kind: 'smoke',
       });
     }
   }
 
-  /** 答错打滑：轮胎黑烟 + 橙红摩擦火星 + 胎痕 */
+  /** 排气管氮气喷射火焰与火星束（命中引擎时从左侧排气管向后猛烈喷出） */
+  exhaustBlast(x, y, color = '#38bdf8', count = 22) {
+    this.smoke(x - 10, y + 4, 11, 'rgba(215, 240, 255, 0.55)');
+    for (let i = 0; i < count; i++) {
+      const sp = rand(240, 560);
+      const a = Math.PI + rand(-0.32, 0.28); // 朝正左方（180°）扇形喷射
+      this._push({
+        x: x + rand(-8, 4),
+        y: y + rand(-6, 6),
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: rand(0.28, 0.62),
+        maxLife: 0.62,
+        size: rand(3.2, 7.5),
+        color: i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? color : '#ffd54a',
+        gravity: 40,
+        wind: -380,
+        drag: 0.95,
+        kind: 'spark',
+      });
+    }
+  }
+
+  /** 答错打滑：轮胎黑烟 + 橙红摩擦火星（统一向左侧车尾方向飞溅） */
   skid(x, y) {
-    this.smoke(x, y + 10, 8, 'rgba(180,190,210,0.42)');
+    this.smoke(x, y + 10, 9, 'rgba(180,190,210,0.46)');
     for (let i = 0; i < 18; i++) {
       this._push({
-        x: x + rand(-34, 34),
-        y: y + rand(-10, 12),
-        vx: rand(-240, 240),
-        vy: rand(-160, 60),
+        x: x + rand(-24, 24),
+        y: y + rand(-8, 12),
+        vx: -rand(130, 390),
+        vy: rand(-175, 40),
         life: rand(0.32, 0.68),
         maxLife: 0.68,
         size: rand(3, 7),
         color: i % 2 ? '#ff7a18' : '#ffd54a',
         gravity: 320,
+        wind: -280,
         kind: 'spark',
       });
     }
@@ -360,7 +392,7 @@ export class FX {
       }
     }
 
-    // 粒子更新
+    // 粒子更新（叠加迎面高速气流 wind 与重力）
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i];
       p.life -= dt;
@@ -369,6 +401,7 @@ export class FX {
         this.parts.splice(i, 1);
         continue;
       }
+      if (p.wind) p.vx += p.wind * dt;
       p.vy += p.gravity * dt;
       p.vx *= Math.pow(p.drag, dt * 60);
       p.vy *= Math.pow(p.drag, dt * 60);
@@ -396,7 +429,7 @@ export class FX {
         this._push({
           x: pos.x + rand(-4, 4),
           y: pos.y + rand(-4, 4),
-          vx: rand(-35, 35),
+          vx: rand(-90, -15),
           vy: rand(-35, 35),
           life: rand(0.18, 0.36),
           maxLife: 0.36,
@@ -404,15 +437,17 @@ export class FX {
           color: Math.random() > 0.35 ? c.color : '#ffffff',
           kind: 'spark',
           gravity: 0,
+          wind: -180,
         });
       }
 
       if (c.t >= 1) {
-        // 射入赛车引擎瞬间：爆燃火花 + 双层等离子冲击波 + 排气管浓烟 + 屏幕微震
+        // 射入赛车引擎瞬间：爆燃火花 + 双层等离子冲击波 + 车尾排气管向左侧猛烈喷射氮气火焰与浓烟 + 屏幕微震
         this.sparkBurst(c.to.x, c.to.y, c.color, 26, 1.3);
         this.shockwave(c.to.x, c.to.y, c.color, 125);
         this.shockwave(c.to.x, c.to.y, '#ffffff', 75);
-        this.smoke(c.to.x - 28, c.to.y + 8, 9);
+        // 赛车引擎舱在右侧 (~0.70W)，车尾排气管在左侧 (~0.15W)，偏移约 -195px 精准对齐排气管向左侧喷射
+        this.exhaustBlast(c.to.x - 195, c.to.y + 18, c.color, 24);
         this.shake(6.5, 0.22);
         if (c.onArrive) c.onArrive();
         this.cans.splice(i, 1);

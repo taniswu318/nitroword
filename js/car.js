@@ -579,23 +579,30 @@ export class Car {
   <!-- 整体侧倾旋转层 (Roll / Tilt Layer) -->
   <g class="car-tilt" style="transform-origin:224px 136px">
 
-    <!-- ==================== LAYER 1: 独立氮气尾焰层 (Nitro Flame Layer) ==================== -->
+    <!-- ==================== LAYER 1: 独立氮气尾焰层 (Nitro Flame Layer — 车尾向左侧 -X 猛烈喷射) ==================== -->
     <g class="car-flame" style="transform-origin:${bp.exhaust.x}px ${bp.exhaust.y}px" filter="url(#${u}-glow)">
-      <!-- 外层超音速等离子火舌 -->
-      <path d="M ${bp.exhaust.x} ${bp.exhaust.y - 11}
-               C ${bp.exhaust.x - 28} ${bp.exhaust.y - 18}, ${bp.exhaust.x - 62} ${bp.exhaust.y - 8}, 2 ${bp.exhaust.y}
-               C ${bp.exhaust.x - 62} ${bp.exhaust.y + 8}, ${bp.exhaust.x - 28} ${bp.exhaust.y + 18}, ${bp.exhaust.x} ${bp.exhaust.y + 11} Z"
-            fill="url(#${u}-flame)" opacity="0.95"/>
+      <!-- 外层超音速等离子火舌（向左侧 -X 延伸拉长） -->
+      <path d="M ${bp.exhaust.x} ${bp.exhaust.y - 12}
+               C ${bp.exhaust.x - 32} ${bp.exhaust.y - 20}, ${bp.exhaust.x - 74} ${bp.exhaust.y - 10}, -14 ${bp.exhaust.y}
+               C ${bp.exhaust.x - 74} ${bp.exhaust.y + 10}, ${bp.exhaust.x - 32} ${bp.exhaust.y + 20}, ${bp.exhaust.x} ${bp.exhaust.y + 12} Z"
+            fill="url(#${u}-flame)" opacity="0.96"/>
+      <!-- 次外层后掠流光焰尾 -->
+      <path d="M ${bp.exhaust.x} ${bp.exhaust.y - 8}
+               C ${bp.exhaust.x - 24} ${bp.exhaust.y - 12}, ${bp.exhaust.x - 56} ${bp.exhaust.y - 5}, 0 ${bp.exhaust.y}
+               C ${bp.exhaust.x - 56} ${bp.exhaust.y + 5}, ${bp.exhaust.x - 24} ${bp.exhaust.y + 12}, ${bp.exhaust.x} ${bp.exhaust.y + 8} Z"
+            fill="url(#${u}-flame)" opacity="0.88"/>
       <!-- 高温白炽内芯 -->
       <path d="M ${bp.exhaust.x} ${bp.exhaust.y - 5.5}
-               L ${Math.max(14, bp.exhaust.x - 46)} ${bp.exhaust.y}
+               L ${Math.max(8, bp.exhaust.x - 52)} ${bp.exhaust.y}
                L ${bp.exhaust.x} ${bp.exhaust.y + 5.5} Z"
-            fill="${flame.core}" opacity="0.92"/>
-      <!-- 马赫环激波菱形晶格 (Shock Diamonds) -->
-      <polygon points="${bp.exhaust.x - 16},${bp.exhaust.y} ${bp.exhaust.x - 24},${bp.exhaust.y - 4} ${bp.exhaust.x - 32},${bp.exhaust.y} ${bp.exhaust.x - 24},${bp.exhaust.y + 4}"
-               fill="${flame.diamond}" opacity="0.9"/>
-      <polygon points="${bp.exhaust.x - 36},${bp.exhaust.y} ${bp.exhaust.x - 42},${bp.exhaust.y - 3} ${bp.exhaust.x - 48},${bp.exhaust.y} ${bp.exhaust.x - 42},${bp.exhaust.y + 3}"
-               fill="#ffffff" opacity="0.85"/>
+            fill="${flame.core}" opacity="0.95"/>
+      <!-- 马赫环激波菱形晶格 (Shock Diamonds，沿左侧尾流排列) -->
+      <polygon points="${bp.exhaust.x - 14},${bp.exhaust.y} ${bp.exhaust.x - 22},${bp.exhaust.y - 4.2} ${bp.exhaust.x - 30},${bp.exhaust.y} ${bp.exhaust.x - 22},${bp.exhaust.y + 4.2}"
+               fill="${flame.diamond}" opacity="0.92"/>
+      <polygon points="${bp.exhaust.x - 33},${bp.exhaust.y} ${bp.exhaust.x - 40},${bp.exhaust.y - 3.2} ${bp.exhaust.x - 47},${bp.exhaust.y} ${bp.exhaust.x - 40},${bp.exhaust.y + 3.2}"
+               fill="#ffffff" opacity="0.88"/>
+      <polygon points="${bp.exhaust.x - 49},${bp.exhaust.y} ${bp.exhaust.x - 54},${bp.exhaust.y - 2.2} ${bp.exhaust.x - 59},${bp.exhaust.y} ${bp.exhaust.x - 54},${bp.exhaust.y + 2.2}"
+               fill="${flame.diamond}" opacity="0.78"/>
     </g>
 
     <!-- ==================== LAYER 2: 独立悬挂弹簧与刹车盘卡钳层 (Suspension Layer) ==================== -->
