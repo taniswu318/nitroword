@@ -436,10 +436,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outl
   transition: transform .12s, border-color .15s, background .15s, box-shadow .15s;
   will-change: transform;
 }
-.option-card:hover:not(.is-wrong):not(.is-target) {
-  transform: translateY(-3px);
-  border-color: var(--cyan);
-  background: linear-gradient(135deg, rgba(30, 48, 76, 0.98), rgba(12, 22, 40, 0.98));
+@media (hover: hover) and (pointer: fine) {
+  .options-grid:not(.pointer-locked) .option-card:hover:not(.is-wrong):not(.is-target):not(.is-correct) {
+    transform: translateY(-3px);
+    border-color: var(--cyan);
+    background: linear-gradient(135deg, rgba(30, 48, 76, 0.98), rgba(12, 22, 40, 0.98));
+  }
 }
 .option-card .opt-emoji { font-size: 24px; line-height: 1; flex: 0 0 auto; }
 .option-card .opt-label { flex: 1; }

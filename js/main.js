@@ -453,14 +453,27 @@ function nextQuestion() {
   dom.feedback.textContent = item.review ? '错题复现 · 这次一次点对！' : '看英文，点中文';
 
   dom.options.innerHTML = '';
+  dom.options.classList.add('pointer-locked');
+  if (document.activeElement && document.activeElement.blur) {
+    document.activeElement.blur();
+  }
   S.question.options.forEach((opt, i) => {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'option-card';
     btn.dataset.index = i;
     btn.innerHTML = `<span class="opt-index">${i + 1}</span><span class="opt-emoji">${opt.emoji}</span><span class="opt-label">${opt.zh}</span><span class="opt-pos">${opt.pos}</span>`;
-    btn.addEventListener('click', () => onOptionClick(i));
+    btn.addEventListener('click', () => {
+      btn.blur();
+      onOptionClick(i);
+    });
     dom.options.appendChild(btn);
   });
+
+  // 鼠标只要发生真实移动，立即解除切题后的驻留悬停锁，恢复丝滑 hover 反馈
+  window.addEventListener('pointermove', () => {
+    dom.options.classList.remove('pointer-locked');
+  }, { once: true, passive: true });
 
   // Reach 听牌时刻（第 5/10/15 题前），需在 resetVisuals 之后点亮卡片
   if (S.mode === 'championship' && S.primaryDone === S.nextReachAt && S.nextReachAt <= 14) {
