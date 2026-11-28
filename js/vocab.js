@@ -366,6 +366,18 @@ function splitGlossTokens(zh) {
     .filter(Boolean);
 }
 
+function splitGlossParts(zh) {
+  return String(zh)
+    .split(/[；;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function pickSingleGloss(zh) {
+  const parts = splitGlossParts(zh);
+  return parts.length > 1 ? pick(parts) : (parts[0] || String(zh).trim());
+}
+
 /**
  * 为目标单词生成 4 选 1 题目：
  * 1. 多义词随机（或按 opts.senseIndex 指定）锁定其中一个释义作为唯一目标答案，题干同步暴露该释义的词性 & 音标；
@@ -390,7 +402,9 @@ export function makeQuestion(word, opts = {}) {
     for (const tk of splitGlossTokens(s.zh)) forbiddenTokens.add(tk);
   }
 
+  const targetDisplayZh = pickSingleGloss(targetSense.zh);
   const usedZh = new Set(forbiddenZh);
+  usedZh.add(targetDisplayZh);
   const targetEnLower = word.en.toLowerCase();
 
   const isSafeCandidate = (candWord, candSense) => {
@@ -428,15 +442,18 @@ export function makeQuestion(word, opts = {}) {
       if (distractors.length >= count - 1) break;
       if (usedWordIds.has(cw.id)) continue;
       if (!isSafeCandidate(cw, cs)) continue;
+      const candDisplayZh = shuffle(splitGlossParts(cs.zh)).find((g) => !usedZh.has(g));
+      if (!candDisplayZh) continue;
       usedZh.add(cs.zh.trim());
+      usedZh.add(candDisplayZh);
       usedWordIds.add(cw.id);
-      distractors.push({ zh: cs.zh, emoji: cs.emoji, pos: cs.pos, correct: false });
+      distractors.push({ zh: candDisplayZh, emoji: cs.emoji, pos: cs.pos, correct: false });
     }
     if (distractors.length >= count - 1) break;
   }
 
   const options = [
-    { zh: targetSense.zh, emoji: targetSense.emoji, pos: targetSense.pos, correct: true },
+    { zh: targetDisplayZh, emoji: targetSense.emoji, pos: targetSense.pos, correct: true },
     ...distractors,
   ];
   const mixed = shuffle(options);
@@ -445,7 +462,7 @@ export function makeQuestion(word, opts = {}) {
     word,
     targetSense: {
       pos: targetSense.pos,
-      zh: targetSense.zh,
+      zh: targetDisplayZh,
       emoji: targetSense.emoji,
       ipa: targetSense.ipa || word.ipa,
     },

@@ -110,6 +110,7 @@ const S = {
   answered: false,
   waitingRescue: false,
   transitioning: false,
+  finishing: false,
   primaryDone: 0,
   primaryAnswered: 0,
   totalAnswered: 0,
@@ -312,7 +313,7 @@ function renderZoneAndStages() {
     const cleared = store.hasClearedStage(st);
     const stars = store.getStageStars(st);
     const selected = S.selectedStage === st;
-    const badge = !meta.ready ? '🔒' : cleared ? '★'.repeat(stars || 1) : (meta.polysemyCount ? `多义×${meta.polysemyCount}` : '');
+    const badge = !meta.ready ? '🔒' : cleared ? '★'.repeat(stars || 1) : '';
     html += `<button type="button" class="level-btn ${selected ? 'selected' : ''} ${cleared ? 'cleared' : ''} ${meta.ready ? '' : 'stage-unready'}" data-stage="${st}">
       <span class="st-num">S${String(st).padStart(2, '0')}</span>
       <span class="st-title">${meta.title}</span>
@@ -398,6 +399,7 @@ function prepareRun({ resetScore = true } = {}) {
   S.answered = false;
   S.waitingRescue = false;
   S.transitioning = false;
+  S.finishing = false;
   S.primaryDone = 0;
   S.primaryAnswered = 0;
   S.totalAnswered = 0;
@@ -593,6 +595,7 @@ function nextQuestion() {
 function resetVisuals() {
   dom.wordCard.style.transform = '';
   dom.wordCard.style.visibility = '';
+  dom.options.style.visibility = '';
   dom.wordCard.classList.remove('reach-hot');
   Array.from(dom.options.children).forEach((el) => {
     el.style.transform = '';
@@ -795,7 +798,25 @@ function advance() {
   }
 
   if (S.mode === 'championship' && S.primaryDone >= S.N && !S.queue.length) {
-    finishChampionship();
+    if (S.finishing) return;
+    S.finishing = true;
+    S.transitioning = true;
+    S.answered = true;
+    updateHUD();
+    dom.wordCard.style.visibility = 'hidden';
+    dom.options.style.visibility = 'hidden';
+    bg.flashFinish();
+    audio.milestone();
+    raceCar.boost();
+    const r = dom.stage.getBoundingClientRect();
+    fx.sideStreamers(20);
+    fx.fireworks(r.width * 0.34, r.height * 0.24, 3);
+    fx.fireworks(r.width * 0.66, r.height * 0.24, 3);
+    fx.floatingText(r.width / 2, r.height * 0.42, 'FINISH!', '#ffd54a', 46);
+    dom.feedback.textContent = '🏁 冲线完成！准备登台结算…';
+    tweens.wait(1.6, () => {
+      if (S.screen === 'race' && S.mode === 'championship') finishChampionship();
+    });
     return;
   }
   nextQuestion();
