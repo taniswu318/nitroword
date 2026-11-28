@@ -343,9 +343,9 @@ export function migrateProfile(raw) {
     flame: unlockedParts.flame.includes(rawEq.flame) ? rawEq.flame : 'blue',
   };
 
-  // 过滤旧版 L1-xx 格式的失效错题 ID，保留新版 Sxx-xx 错题记录
+  // 过滤旧版 L1-xx 格式的失效错题 ID，保留新版 Sxx-xx / 扩展词库 E00001 错题记录
   const wrongPool = Array.isArray(raw.wrongPool)
-    ? raw.wrongPool.filter((w) => w && typeof w.id === 'string' && w.id.startsWith('S'))
+    ? raw.wrongPool.filter((w) => w && typeof w.id === 'string' && (w.id.startsWith('S') || w.id.startsWith('E')))
     : [];
 
   return {

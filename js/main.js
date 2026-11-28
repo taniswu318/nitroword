@@ -7,13 +7,14 @@ import {
   Clock, TweenManager, Ease, randInt, shuffle, pick,
 } from './core.js';
 import {
-  ZONES, getStageMeta, isStageReady, getWordsByStage, getWordsByTier, makeQuestion,
-} from './vocab.js';
+  ZONES, MAX_TIER, getStageMeta, isStageReady, getWordsByStage,
+  getWordsByTier, makeQuestion, loadExtendedVocab, isExtendedVocabLoaded,
+} from './vocab.js?v=9';
 import {
   championshipE, overdriveE, endlessE, gearFromE,
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
-} from './scoring.js';
+} from './scoring.js?v=9';
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js';
 import { audio } from './audio.js';
 import { FX } from './fx.js';
@@ -136,6 +137,9 @@ const S = {
   milestoneTipsRun: [],
   speed: 0,
   vocabEstimate: 0,
+  seenEndlessIds: new Set(),
+  recentEndlessIds: [],
+  tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
 };
 
@@ -277,6 +281,7 @@ function init() {
   clock.start();
   refreshTitle();
   showScreen('title');
+  setTimeout(() => { loadExtendedVocab(); }, 250);
 }
 
 function renderZoneAndStages() {
@@ -418,6 +423,9 @@ function prepareRun({ resetScore = true } = {}) {
   S.energyEarnedRun = 0;
   S.milestoneTipsRun = [];
   S.vocabEstimate = 0;
+  S.seenEndlessIds.clear();
+  S.recentEndlessIds = [];
+  S.tierBags.clear();
   S.E = 0.08;
   S.gear = 1;
   if (resetScore) S.score = 0;
@@ -456,11 +464,15 @@ function startChampionship(stage) {
   nextQuestion();
 }
 
-function startEndless() {
+async function startEndless() {
   audio.stopMusic();
   prepareRun();
   S.mode = 'endless';
   S.N = 0;
+  if (!isExtendedVocabLoaded()) {
+    toast('正在加载 16,000 词扩展词库…');
+    await loadExtendedVocab();
+  }
   dom.pitBtn.classList.remove('hidden');
   dom.modeTag.textContent = '⚡ 无尽测速台 · Tier 3 起步';
   renderLapDots();
@@ -516,6 +528,45 @@ function collectDueReviews() {
   });
 }
 
+function drawFromTierBag(tier) {
+  let bag = S.tierBags.get(tier);
+  if (!bag || !bag.length) {
+    const fresh = getWordsByTier(tier).filter((w) => !S.seenEndlessIds.has(w.id));
+    if (!fresh.length) return null;
+    bag = shuffle(fresh);
+    S.tierBags.set(tier, bag);
+  }
+  while (bag.length) {
+    const candidate = bag.pop();
+    if (!S.seenEndlessIds.has(candidate.id)) return candidate;
+  }
+  return null;
+}
+
+function drawEndlessWord(targetTier) {
+  const t = Math.max(1, Math.min(MAX_TIER, Math.round(targetTier) || 1));
+  let word = drawFromTierBag(t);
+  if (!word) {
+    for (let d = 1; d < MAX_TIER && !word; d++) {
+      if (t - d >= 1) word = drawFromTierBag(t - d);
+      if (!word && t + d <= MAX_TIER) word = drawFromTierBag(t + d);
+    }
+  }
+  if (!word) {
+    // 全部词库已遍历完毕时才重置，并保留最近 50 题作为冷却防复现
+    const cooldown = new Set(S.recentEndlessIds);
+    S.seenEndlessIds = cooldown;
+    S.tierBags.clear();
+    word = drawFromTierBag(t) || pick(getWordsByTier(t));
+  }
+  if (word) {
+    S.seenEndlessIds.add(word.id);
+    S.recentEndlessIds.push(word.id);
+    if (S.recentEndlessIds.length > 50) S.recentEndlessIds.shift();
+  }
+  return word;
+}
+
 function nextQuestion() {
   if (S.transitioning) return;
   if (S.mode === 'championship' && S.primaryDone >= S.N && !S.queue.length) {
@@ -527,12 +578,8 @@ function nextQuestion() {
 
   let item = S.queue.shift();
   if (!item && (S.mode === 'endless' || S.mode === 'overdrive')) {
-    const pool = getWordsByTier(S.mode === 'endless' ? cat.tier : Math.min(10, Math.ceil(S.stage / 3) + 1));
-    let word = pick(pool);
-    if (S.question && word.id === S.question.word.id) {
-      const alt = pool.filter((w) => w.id !== word.id);
-      if (alt.length) word = pick(alt);
-    }
+    const targetTier = S.mode === 'endless' ? cat.tier : Math.min(MAX_TIER, Math.ceil(S.stage / 3) + 1);
+    const word = drawEndlessWord(targetTier);
     item = { word, primary: true, review: false };
   }
   if (!item) { finishChampionship(); return; }

@@ -278,23 +278,63 @@ function normalizeEntry(raw, stage, index) {
   };
 }
 
+export const MAX_TIER = 16;
+
+const POS_EMOJI = {
+  'n.': '📘',
+  'v.': '⚡',
+  'adj.': '✨',
+  'adv.': '🧭',
+  'prep.': '📍',
+  'conj.': '🔗',
+  'pron.': '👤',
+  'num.': '🔢',
+};
+
 export const WORDS = [];
 export const WORDS_BY_STAGE = {};
 export const WORDS_BY_TIER = {};
 export const ALL_SENSES = []; // [{ word, sense }]
 export const STAGES = [];
 
+const WORDS_BY_ID = new Map();
+const WORDS_EN_SET = new Set();
+const SENSES_BY_POS = Object.create(null);
+const SENSES_BY_TIER_POS = Object.create(null);
+
+for (let t = 1; t <= MAX_TIER; t++) {
+  WORDS_BY_TIER[t] = [];
+  SENSES_BY_TIER_POS[t] = Object.create(null);
+}
+
+function registerWord(w) {
+  const key = w.en.toLowerCase();
+  if (WORDS_EN_SET.has(key)) return false;
+  WORDS_EN_SET.add(key);
+  WORDS_BY_ID.set(w.id, w);
+  WORDS.push(w);
+  const tierArr = WORDS_BY_TIER[w.tier];
+  if (tierArr) tierArr.push(w);
+  const tierPosMap = SENSES_BY_TIER_POS[w.tier];
+  for (const sense of w.senses) {
+    const item = { word: w, sense };
+    ALL_SENSES.push(item);
+    if (!SENSES_BY_POS[sense.pos]) SENSES_BY_POS[sense.pos] = [];
+    SENSES_BY_POS[sense.pos].push(item);
+    if (tierPosMap) {
+      if (!tierPosMap[sense.pos]) tierPosMap[sense.pos] = [];
+      tierPosMap[sense.pos].push(item);
+    }
+  }
+  return true;
+}
+
 for (let st = 1; st <= 50; st++) {
   const zone = Math.ceil(st / 10);
   const tier = computeStageTier(st);
   const entries = (RAW_STAGES[st] || []).map((raw, idx) => normalizeEntry(raw, st, idx));
   WORDS_BY_STAGE[st] = entries;
-  for (const w of entries) {
-    WORDS.push(w);
-    for (const sense of w.senses) {
-      ALL_SENSES.push({ word: w, sense });
-    }
-  }
+  for (const w of entries) registerWord(w);
   STAGES.push({
     stage: st,
     zone,
@@ -306,8 +346,88 @@ for (let st = 1; st <= 50; st++) {
   });
 }
 
-for (let t = 1; t <= 10; t++) {
-  WORDS_BY_TIER[t] = WORDS.filter((w) => w.tier === t);
+/* ------------------------------------------------------------------ */
+/* 扩展词库异步分片加载（data/vocab-ext-1..4.json，总规模 16,000 词）    */
+/* ------------------------------------------------------------------ */
+
+let extLoaded = false;
+let extPromise = null;
+let extSeq = 0;
+
+function hydrateExtendedTuple(row) {
+  const [tierRaw, en, ipaRaw, third, fourth] = row;
+  const tier = clamp(Number(tierRaw) || 1, 1, MAX_TIER);
+  const ipa = ipaRaw ? (String(ipaRaw).startsWith('/') ? String(ipaRaw) : `/${ipaRaw}/`) : '';
+  const senses = Array.isArray(third)
+    ? third.map(([pos, zh]) => ({
+        pos,
+        zh: String(zh).trim(),
+        emoji: POS_EMOJI[pos] || '✨',
+      }))
+    : [{
+        pos: third,
+        zh: String(fourth).trim(),
+        emoji: POS_EMOJI[third] || '✨',
+      }];
+
+  return {
+    id: `E${String(++extSeq).padStart(5, '0')}`,
+    en,
+    ipa,
+    stage: 0,
+    zone: 0,
+    tier,
+    polysemy: senses.length > 1,
+    senses,
+    pos: senses[0].pos,
+    zh: senses[0].zh,
+    emoji: senses[0].emoji,
+  };
+}
+
+export function registerExtendedShards(shardArrays) {
+  let added = 0;
+  for (const rows of shardArrays) {
+    if (!Array.isArray(rows)) continue;
+    for (const row of rows) {
+      const w = hydrateExtendedTuple(row);
+      if (registerWord(w)) added++;
+    }
+  }
+  extLoaded = true;
+  return added;
+}
+
+export function isExtendedVocabLoaded() {
+  return extLoaded;
+}
+
+export function getTotalWordCount() {
+  return WORDS.length;
+}
+
+export function loadExtendedVocab() {
+  if (extLoaded) return Promise.resolve(WORDS.length);
+  if (extPromise) return extPromise;
+  const urls = [1, 2, 3, 4].map((i) => `./data/vocab-ext-${i}.json`);
+  extPromise = Promise.all(
+    urls.map((url) =>
+      fetch(url).then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+        return res.json();
+      }),
+    ),
+  )
+    .then((shards) => {
+      registerExtendedShards(shards);
+      return WORDS.length;
+    })
+    .catch((err) => {
+      console.warn('[Vocab] 扩展词库加载失败，回退至核心词库：', err);
+      extPromise = null;
+      return WORDS.length;
+    });
+  return extPromise;
 }
 
 /* 兼容旧接口常量映射 */
@@ -339,11 +459,11 @@ export function getWordsByStage(stage) {
 /** 兼容旧版调用名 */
 export const getWordsByLevel = getWordsByStage;
 
-/** 按难度 Tier 取词池（若高阶关卡词库尚未填充，自动平滑回退到最近邻非空 Tier） */
+/** 按难度 Tier 取词池（若某 Tier 词量不足，自动平滑回退到最近邻非空 Tier） */
 export function getWordsByTier(tier) {
-  const target = clamp(Math.round(tier) || 1, 1, 10);
+  const target = clamp(Math.round(tier) || 1, 1, MAX_TIER);
   if (WORDS_BY_TIER[target]?.length >= 4) return WORDS_BY_TIER[target];
-  for (let d = 1; d <= 9; d++) {
+  for (let d = 1; d < MAX_TIER; d++) {
     if (WORDS_BY_TIER[target - d]?.length >= 4) return WORDS_BY_TIER[target - d];
     if (WORDS_BY_TIER[target + d]?.length >= 4) return WORDS_BY_TIER[target + d];
   }
@@ -351,7 +471,7 @@ export function getWordsByTier(tier) {
 }
 
 export function getWordById(id) {
-  return WORDS.find((w) => w.id === id) || null;
+  return WORDS_BY_ID.get(id) || null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -419,37 +539,68 @@ export function makeQuestion(word, opts = {}) {
     return true;
   };
 
-  const stageSenses = [];
-  for (const w of getWordsByStage(word.stage)) {
-    for (const s of w.senses) if (s.pos === targetSense.pos) stageSenses.push({ word: w, sense: s });
-  }
-
-  const zoneSenses = [];
-  for (const w of WORDS) {
-    if (w.zone === word.zone) {
-      for (const s of w.senses) if (s.pos === targetSense.pos) zoneSenses.push({ word: w, sense: s });
+  const pools = [];
+  if (word.stage > 0) {
+    const stageSenses = [];
+    for (const w of getWordsByStage(word.stage)) {
+      for (const s of w.senses) if (s.pos === targetSense.pos) stageSenses.push({ word: w, sense: s });
     }
+    if (stageSenses.length) pools.push(stageSenses);
   }
 
-  const samePosGlobal = ALL_SENSES.filter((item) => item.sense.pos === targetSense.pos);
-  const pools = [shuffle(stageSenses), shuffle(zoneSenses), shuffle(samePosGlobal), shuffle(ALL_SENSES)];
+  const sameTierSamePos = SENSES_BY_TIER_POS[word.tier]?.[targetSense.pos];
+  if (sameTierSamePos?.length) pools.push(sameTierSamePos);
+  if (word.stage === 0) {
+    const prevTierPos = SENSES_BY_TIER_POS[word.tier - 1]?.[targetSense.pos];
+    const nextTierPos = SENSES_BY_TIER_POS[word.tier + 1]?.[targetSense.pos];
+    if (prevTierPos?.length) pools.push(prevTierPos);
+    if (nextTierPos?.length) pools.push(nextTierPos);
+  }
+  const globalSamePos = SENSES_BY_POS[targetSense.pos];
+  if (globalSamePos?.length) pools.push(globalSamePos);
+  pools.push(ALL_SENSES);
 
   const distractors = [];
   const usedWordIds = new Set([word.id]);
+  const needed = count - 1;
+
+  const tryPick = (cw, cs) => {
+    if (usedWordIds.has(cw.id)) return;
+    if (!isSafeCandidate(cw, cs)) return;
+    const candDisplayZh = shuffle(splitGlossParts(cs.zh)).find((g) => !usedZh.has(g));
+    if (!candDisplayZh) return;
+    usedZh.add(cs.zh.trim());
+    usedZh.add(candDisplayZh);
+    usedWordIds.add(cw.id);
+    distractors.push({ zh: candDisplayZh, emoji: cs.emoji, pos: cs.pos, correct: false });
+  };
 
   for (const pool of pools) {
-    for (const { word: cw, sense: cs } of pool) {
-      if (distractors.length >= count - 1) break;
-      if (usedWordIds.has(cw.id)) continue;
-      if (!isSafeCandidate(cw, cs)) continue;
-      const candDisplayZh = shuffle(splitGlossParts(cs.zh)).find((g) => !usedZh.has(g));
-      if (!candDisplayZh) continue;
-      usedZh.add(cs.zh.trim());
-      usedZh.add(candDisplayZh);
-      usedWordIds.add(cw.id);
-      distractors.push({ zh: candDisplayZh, emoji: cs.emoji, pos: cs.pos, correct: false });
+    if (!pool || !pool.length) continue;
+    if (pool.length <= 48) {
+      for (const { word: cw, sense: cs } of shuffle(pool)) {
+        if (distractors.length >= needed) break;
+        tryPick(cw, cs);
+      }
+    } else {
+      const probes = Math.min(pool.length, 120);
+      const triedIdx = new Set();
+      for (let i = 0; i < probes && distractors.length < needed; i++) {
+        const idx = Math.floor(Math.random() * pool.length);
+        if (triedIdx.has(idx)) continue;
+        triedIdx.add(idx);
+        const { word: cw, sense: cs } = pool[idx];
+        tryPick(cw, cs);
+      }
+      if (distractors.length < needed) {
+        const start = Math.floor(Math.random() * pool.length);
+        for (let off = 0; off < Math.min(pool.length, 200) && distractors.length < needed; off++) {
+          const { word: cw, sense: cs } = pool[(start + off) % pool.length];
+          tryPick(cw, cs);
+        }
+      }
     }
-    if (distractors.length >= count - 1) break;
+    if (distractors.length >= needed) break;
   }
 
   const options = [

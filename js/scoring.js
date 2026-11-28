@@ -5,8 +5,14 @@
 
 import { clamp } from './core.js';
 
-/** Tier 1~10 对应词量级（Tier 3 ≈ 1200，与 SPEC 一致） */
-export const TIER_VOCAB = [500, 850, 1200, 1700, 2200, 2800, 3300, 3700, 4100, 4500];
+/** Tier 1~16 对应词量级（Tier 3 ≈ 1400，Tier 16 最高可达 20,000 词） */
+export const TIER_VOCAB = [
+  500, 900, 1400, 2000,
+  2800, 3600, 4600, 5800,
+  7200, 8800, 10500, 12500,
+  14500, 16500, 18500, 20000,
+];
+export const MAX_TIER = TIER_VOCAB.length;
 
 export const COMBO_WINDOW_MS = 5500;
 export const HP_BASE = 2.0; // 100 HP
@@ -179,7 +185,7 @@ export class CAT {
     if (firstTryCorrect) {
       this.correct++;
       this.streak++;
-      if (this.streak >= 2 && this.tier < 10) {
+      if (this.streak >= 2 && this.tier < MAX_TIER) {
         this.tier++;
         this.stableTier = Math.max(this.stableTier, this.tier);
         this.streak = 0;
