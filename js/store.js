@@ -1,54 +1,169 @@
 /**
- * store.js — localStorage 本地存档、解锁进度与错题复习池
+ * store.js — localStorage 本地存档、四阶稀有度、50 关双轨解锁经济系统与向后兼容迁移
+ *
+ * 双轨解锁规范：
+ *   1. 稀有度（rarity）：common（普通）| rare（稀有）| epic（史诗）| legendary（传奇）
+ *   2. 关卡里程碑（unlockStage）：0 表示初始/无门槛，>0 表示需已通关对应锦标赛关卡（1~50）
+ *   3. 氮气能量点（cost）：达成里程碑后消耗对应能量点（⚡ EP）永久解锁并装车
  */
 
 const KEY = 'nitroword.v1.profile';
+export const SCHEMA_VERSION = 2;
+
+export const RARITIES = {
+  common:    { id: 'common',    label: '普通', en: 'COMMON',    color: '#94a3b8', bg: 'rgba(148,163,184,0.14)' },
+  rare:      { id: 'rare',      label: '稀有', en: 'RARE',      color: '#38bdf8', bg: 'rgba(56,189,248,0.15)' },
+  epic:      { id: 'epic',      label: '史诗', en: 'EPIC',      color: '#c084fc', bg: 'rgba(192,132,252,0.16)' },
+  legendary: { id: 'legendary', label: '传奇', en: 'LEGENDARY', color: '#ffd54a', bg: 'rgba(255,213,74,0.16)' },
+};
+
+/* ------------------------------------------------------------------ */
+/* 8 款基础车模（2 普通 / 2 稀有 / 2 史诗 / 2 传奇）                   */
+/* ------------------------------------------------------------------ */
 
 export const CARS = [
-  { id: 'hw-twinflame', name: '双擎烈焰', en: 'Twin Flame', shape: 'muscle', palette: ['#ff7a18', '#1b6fff'], desc: '经典风火轮橙蓝涂装 · 外露镀铬双机械增压器' },
-  { id: 'hw-boneshaker', name: '骷髅咆哮', en: 'Bone Shaker GT', shape: 'muscle', palette: ['#d8d8dc', '#e63946'], desc: '美式狂野肌肉车 · 侧排气管 · 火焰拉花' },
-  { id: 'gt-porsche', name: '911 GT3 RS', en: 'GT3 RS', shape: 'hyper', palette: ['#e01b24', '#f2f2f2'], desc: '卫红 / 迈阿密蓝 · 巨型鹅颈碳纤维尾翼' },
-  { id: 'jdm-gtr', name: 'Skyline GT-R R34', en: 'GT-R R34', shape: 'muscle', palette: ['#5b2a86', '#39c5f3'], desc: '午夜紫 / 海湾蓝 · 霓虹底盘灯 · 大星形轮毂' },
-  { id: 'gt-hyper', name: '勒芒幻影', en: 'Le Mans Hypercar', shape: 'hyper', palette: ['#1b2b5a', '#24d6c4'], desc: '流线型座舱 · 鲨鱼鳍导流板' },
-  { id: 'hw-cyber', name: '赛博激光', en: 'Cyber Blade', shape: 'wedge', palette: ['#10131f', '#ff2bd6'], desc: '未来楔形概念超跑 · 贯穿式霓虹灯带' },
-  { id: 'f1-apex', name: '传奇方程式', en: 'Apex GP', shape: 'f1', palette: ['#e10600', '#ffd400'], desc: '开放式车轮 · 空气动力学鼻锥' },
-  { id: 'hw-dragon', name: '黄金暴龙', en: 'Golden Rex', shape: 'hyper', palette: ['#ffd54a', '#b8860b'], desc: '终极隐藏款 · 全金电镀涂装 · 龙翼尾翼' },
+  {
+    id: 'hw-twinflame',
+    name: '双擎烈焰',
+    en: 'Twin Flame',
+    rarity: 'common',
+    unlockStage: 0,
+    cost: 0,
+    palette: ['#ff7a18', '#1b6fff'],
+    desc: '初始座驾 · 金属烈焰橙涂装 · 外露镀铬双机械增压器',
+  },
+  {
+    id: 'hw-boneshaker',
+    name: '骷髅咆哮',
+    en: 'Bone Shaker GT',
+    rarity: 'common',
+    unlockStage: 5,
+    cost: 200,
+    palette: ['#d8d8dc', '#e63946'],
+    desc: '砍顶热棒肌肉车 · 立体镀铬骷髅前格栅 · 四出侧排气管',
+  },
+  {
+    id: 'gt-porsche',
+    name: '911 GT3 RS',
+    en: 'GT3 RS',
+    rarity: 'rare',
+    unlockStage: 15,
+    cost: 450,
+    palette: ['#e01b24', '#f2f2f2'],
+    desc: '碳纤前盖导流风道 · 轮拱鲨鱼鳃百叶窗 · 四点矩阵大灯',
+  },
+  {
+    id: 'jdm-gtr',
+    name: 'Skyline GT-R R34',
+    en: 'GT-R R34',
+    rarity: 'rare',
+    unlockStage: 22,
+    cost: 580,
+    palette: ['#5b2a86', '#39c5f3'],
+    desc: '铆钉宽体叶子板 · 外露铝合金中冷器 · 经典四圆尾灯',
+  },
+  {
+    id: 'gt-hyper',
+    name: '勒芒幻影',
+    en: 'Le Mans Hypercar',
+    rarity: 'epic',
+    unlockStage: 30,
+    cost: 880,
+    palette: ['#1b2b5a', '#24d6c4'],
+    desc: '战斗机水滴全景座舱 · 碳纤维中央鲨鱼鳍 · 文丘里底盘',
+  },
+  {
+    id: 'hw-cyber',
+    name: '赛博激光',
+    en: 'Cyber Blade',
+    rarity: 'epic',
+    unlockStage: 38,
+    cost: 1020,
+    palette: ['#10131f', '#ff2bd6'],
+    desc: '多面体折线隐身装甲 · 贯穿式霓虹激光带 · 等离子喷口',
+  },
+  {
+    id: 'f1-apex',
+    name: '传奇方程式',
+    en: 'Apex GP',
+    rarity: 'legendary',
+    unlockStage: 45,
+    cost: 1400,
+    palette: ['#e10600', '#ffd400'],
+    desc: '开放式碳纤悬挂 · Halo 钛合金座舱架 · 下切雕塑侧箱',
+  },
+  {
+    id: 'hw-dragon',
+    name: '黄金暴龙',
+    en: 'Golden Rex',
+    rarity: 'legendary',
+    unlockStage: 50,
+    cost: 1880,
+    palette: ['#ffd54a', '#b8860b'],
+    desc: '50 关终极殿堂款 · 黄金电镀龙鳞背刺 · 暴龙獠牙车头',
+  },
 ];
+
+/* ------------------------------------------------------------------ */
+/* 4 大改装分类 × 各 4 款高精示范件（普通 / 稀有 / 史诗 / 传奇）       */
+/* ------------------------------------------------------------------ */
 
 export const PARTS = {
   paint: [
-    { id: 'flame-orange', name: '烈焰橙', color: '#ff7a18' },
-    { id: 'gulf-blue', name: '海湾竞速蓝', color: '#1b6fff' },
-    { id: 'neon-green', name: '赛道荧光绿', color: '#7cff3f' },
-    { id: 'black-gold', name: '暗夜黑金', color: '#c8a23a' },
-    { id: 'midnight-purple', name: '午夜赛博紫', color: '#9b4dff' },
-    { id: 'rainbow', name: '彩虹幻彩', color: 'rainbow' },
+    { id: 'flame-orange',    name: '烈焰金属橙', color: '#ff7a18', rarity: 'common',    unlockStage: 0,  cost: 0 },
+    { id: 'gulf-blue',       name: '海湾竞速蓝', color: '#1b6fff', rarity: 'rare',      unlockStage: 6,  cost: 240 },
+    { id: 'midnight-purple', name: '午夜电光紫', color: '#9b4dff', rarity: 'epic',      unlockStage: 20, cost: 520 },
+    { id: 'rainbow',         name: '幻彩极光漆', color: 'rainbow', rarity: 'legendary', unlockStage: 45, cost: 1150 },
   ],
   spoiler: [
-    { id: 'stock', name: '原厂尾翼' },
-    { id: 'gt-wing', name: 'GT 鹅颈大尾翼' },
-    { id: 'rocket-wing', name: '风火轮双层火箭翼' },
-    { id: 'cyber-blade', name: '赛博光刃尾翼' },
+    { id: 'stock',       name: '原厂碳纤鸭尾',   rarity: 'common',    unlockStage: 0,  cost: 0 },
+    { id: 'gt-wing',     name: 'GT 鹅颈碳纤翼',  rarity: 'rare',      unlockStage: 10, cost: 320 },
+    { id: 'rocket-wing', name: '双层火箭推进翼', rarity: 'epic',      unlockStage: 28, cost: 620 },
+    { id: 'cyber-blade', name: '赛博等离子光刃', rarity: 'legendary', unlockStage: 42, cost: 1050 },
   ],
   wheels: [
-    { id: 'five-spoke', name: '五辐竞速轮' },
-    { id: 'bbs-gold', name: 'BBS 金色网状轮' },
-    { id: 'flame-blade', name: '火焰刀锋轮' },
-    { id: 'neon-disc', name: '霓虹发光封闭轮' },
+    { id: 'five-spoke',  name: '五辐锻造竞速轮', rarity: 'common',    unlockStage: 0,  cost: 0 },
+    { id: 'bbs-gold',    name: 'BBS 锻造金网轮', rarity: 'rare',      unlockStage: 8,  cost: 280 },
+    { id: 'flame-blade', name: '火焰旋风刀锋轮', rarity: 'epic',      unlockStage: 25, cost: 580 },
+    { id: 'neon-disc',   name: '赛博涡扇发光轮', rarity: 'legendary', unlockStage: 40, cost: 950 },
   ],
   flame: [
-    { id: 'blue', name: '高压蓝火', color: '#38bdf8' },
-    { id: 'violet', name: '紫罗兰等离子火', color: '#b14cff' },
-    { id: 'gold', name: '黄金烈焰', color: '#ffc42e' },
-    { id: 'rainbow', name: '彩虹音爆火', color: 'rainbow' },
+    { id: 'blue',    name: '高压幽蓝氮气',   color: '#38bdf8', rarity: 'common',    unlockStage: 0,  cost: 0 },
+    { id: 'violet',  name: '紫罗兰等离子焰', color: '#b14cff', rarity: 'rare',      unlockStage: 15, cost: 360 },
+    { id: 'gold',    name: '暗金超音速爆焰', color: '#ffc42e', rarity: 'epic',      unlockStage: 30, cost: 680 },
+    { id: 'rainbow', name: '彩虹音爆星云焰', color: 'rainbow', rarity: 'legendary', unlockStage: 50, cost: 1280 },
   ],
 };
 
-const DEFAULT_PROFILE = () => ({
+/* ------------------------------------------------------------------ */
+/* 能量点产出参数（50 关长线经济平衡）                                 */
+/* ------------------------------------------------------------------ */
+
+export const ECONOMY = {
+  nodeEnergy: 10,          // 锦标赛 Reach 节点充能 (+10 ⚡ × 3 = +30 ⚡/局)
+  lapEnergy: 25,           // 无尽测速台每 10 题赛段空投 (+25 ⚡)
+  overdrivePerHit: 3,      // 加时赛每答对 1 题 (+3 ⚡)
+  firstClearBase: 60,      // 关卡首通基础奖励 (+80 ~ +160 ⚡，随赛区递增)
+  firstClearPerZone: 20,
+  repeatClearEnergy: 20,   // 已通关关卡复刷奖励 (+20 ⚡)
+  highAccBonus: 20,        // 首答率 ≥ 80% 奖励 (+20 ⚡)
+  baseAccBonus: 10,        // 完赛基础奖励 (+10 ⚡)
+};
+
+const LEGACY_PAINT_MAP = {
+  'neon-green': 'gulf-blue',
+  'black-gold': 'rainbow',
+};
+
+export const DEFAULT_PROFILE = () => ({
+  schemaVersion: SCHEMA_VERSION,
   bestVocab: 0,
   bestHP: 100,
   bestScore: 0,
   totalQuestions: 0,
+  energy: 0,
+  clearedStages: [],       // 已通关关卡编号数组 [1, 2, ...]
+  stageStars: {},          // { [stage]: 1 | 2 | 3 }
   unlockedCars: ['hw-twinflame'],
   unlockedParts: {
     paint: ['flame-orange'],
@@ -63,9 +178,115 @@ const DEFAULT_PROFILE = () => ({
     wheels: 'five-spoke',
     flame: 'blue',
   },
-  wrongPool: [],      // { id, dueAt, misses }
+  wrongPool: [],           // { id, dueAt, misses }
   settings: { sound: true, voice: true, motion: true },
 });
+
+/**
+ * 向后兼容存档迁移器（v1 -> v2）
+ * - 映射已精简的旧版涂装 ID（neon-green / black-gold）
+ * - 针对旧版“几局全解锁”存档：若未经过 v2 双轨系统，按历史答题量折算初始能量点并重置未达里程碑的越级解锁件，
+ *   确保 50 关里程碑锁与能量经济一致生效，同时完整保留历史最高纪录、设置与有效错题池。
+ */
+export function migrateProfile(raw) {
+  const def = DEFAULT_PROFILE();
+  if (!raw || typeof raw !== 'object') return def;
+
+  const isV1 = !raw.schemaVersion || raw.schemaVersion < 2;
+  const validCarIds = new Set(CARS.map((c) => c.id));
+  const validPartIds = {
+    paint: new Set(PARTS.paint.map((p) => p.id)),
+    spoiler: new Set(PARTS.spoiler.map((p) => p.id)),
+    wheels: new Set(PARTS.wheels.map((p) => p.id)),
+    flame: new Set(PARTS.flame.map((p) => p.id)),
+  };
+
+  const clearedStages = Array.isArray(raw.clearedStages)
+    ? Array.from(new Set(raw.clearedStages.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 50))).sort((a, b) => a - b)
+    : [];
+  const clearedSet = new Set(clearedStages);
+
+  const totalQuestions = Math.max(0, Number(raw.totalQuestions) || 0);
+  let energy = typeof raw.energy === 'number' && !Number.isNaN(raw.energy)
+    ? Math.max(0, Math.floor(raw.energy))
+    : Math.min(600, Math.round(totalQuestions * 4));
+
+  // 迁移车辆解锁列表
+  let unlockedCars = Array.isArray(raw.unlockedCars)
+    ? raw.unlockedCars.filter((id) => validCarIds.has(id))
+    : [...def.unlockedCars];
+
+  // 迁移改装件解锁列表（含旧涂装 ID 映射）
+  const rawParts = raw.unlockedParts && typeof raw.unlockedParts === 'object' ? raw.unlockedParts : {};
+  const unlockedParts = {};
+  for (const cat of ['paint', 'spoiler', 'wheels', 'flame']) {
+    const src = Array.isArray(rawParts[cat]) ? rawParts[cat] : def.unlockedParts[cat];
+    const mapped = src
+      .map((id) => (cat === 'paint' && LEGACY_PAINT_MAP[id] ? LEGACY_PAINT_MAP[id] : id))
+      .filter((id) => validPartIds[cat].has(id));
+    unlockedParts[cat] = Array.from(new Set([...def.unlockedParts[cat], ...mapped]));
+  }
+
+  // v1 旧存档兼容：校验关卡里程碑门禁，将旧版免费空投越级获得的未达标高阶物品折算为能量点补偿
+  if (isV1) {
+    let refund = 0;
+    unlockedCars = unlockedCars.filter((id) => {
+      const meta = CARS.find((c) => c.id === id);
+      if (!meta || meta.unlockStage === 0 || clearedSet.has(meta.unlockStage)) return true;
+      refund += 60;
+      return false;
+    });
+    for (const cat of ['paint', 'spoiler', 'wheels', 'flame']) {
+      unlockedParts[cat] = unlockedParts[cat].filter((id) => {
+        const meta = PARTS[cat].find((p) => p.id === id);
+        if (!meta || meta.unlockStage === 0 || clearedSet.has(meta.unlockStage)) return true;
+        refund += 40;
+        return false;
+      });
+    }
+    energy += refund;
+  }
+
+  if (!unlockedCars.includes('hw-twinflame')) unlockedCars.unshift('hw-twinflame');
+
+  // 校验当前装车配置（若所装物品未解锁或已映射，则回退至默认标配件）
+  const rawEq = raw.equipped && typeof raw.equipped === 'object' ? raw.equipped : {};
+  const mappedPaintEq = LEGACY_PAINT_MAP[rawEq.paint] || rawEq.paint;
+  const equipped = {
+    car: unlockedCars.includes(rawEq.car) ? rawEq.car : 'hw-twinflame',
+    paint: unlockedParts.paint.includes(mappedPaintEq) ? mappedPaintEq : 'flame-orange',
+    spoiler: unlockedParts.spoiler.includes(rawEq.spoiler) ? rawEq.spoiler : 'stock',
+    wheels: unlockedParts.wheels.includes(rawEq.wheels) ? rawEq.wheels : 'five-spoke',
+    flame: unlockedParts.flame.includes(rawEq.flame) ? rawEq.flame : 'blue',
+  };
+
+  // 过滤旧版 L1-xx 格式的失效错题 ID，保留新版 Sxx-xx 错题记录
+  const wrongPool = Array.isArray(raw.wrongPool)
+    ? raw.wrongPool.filter((w) => w && typeof w.id === 'string' && w.id.startsWith('S'))
+    : [];
+
+  return {
+    ...def,
+    bestVocab: Math.max(0, Math.round(Number(raw.bestVocab) || 0)),
+    bestHP: Math.max(100, Math.round(Number(raw.bestHP) || 100)),
+    bestScore: Math.max(0, Math.round(Number(raw.bestScore) || 0)),
+    totalQuestions,
+    energy,
+    clearedStages,
+    stageStars: raw.stageStars && typeof raw.stageStars === 'object' ? { ...raw.stageStars } : {},
+    unlockedCars: Array.from(new Set(unlockedCars)),
+    unlockedParts,
+    equipped,
+    wrongPool,
+    settings: { ...def.settings, ...(raw.settings || {}) },
+    schemaVersion: SCHEMA_VERSION,
+  };
+}
+
+export function getItemMeta(cat, id) {
+  if (cat === 'car') return CARS.find((c) => c.id === id) || null;
+  return (PARTS[cat] || []).find((p) => p.id === id) || null;
+}
 
 export class Store {
   constructor() {
@@ -73,23 +294,14 @@ export class Store {
   }
 
   load() {
-    const def = DEFAULT_PROFILE();
     try {
       const raw = localStorage.getItem(KEY);
-      if (!raw) return def;
-      const parsed = JSON.parse(raw);
-      return {
-        ...def,
-        ...parsed,
-        unlockedParts: { ...def.unlockedParts, ...(parsed.unlockedParts || {}) },
-        equipped: { ...def.equipped, ...(parsed.equipped || {}) },
-        settings: { ...def.settings, ...(parsed.settings || {}) },
-        wrongPool: Array.isArray(parsed.wrongPool) ? parsed.wrongPool : [],
-        unlockedCars: Array.isArray(parsed.unlockedCars) ? parsed.unlockedCars : def.unlockedCars,
-      };
+      if (!raw) return DEFAULT_PROFILE();
+      const migrated = migrateProfile(JSON.parse(raw));
+      return migrated;
     } catch (err) {
       console.warn('[Store] 存档读取失败，已重置：', err);
-      return def;
+      return DEFAULT_PROFILE();
     }
   }
 
@@ -101,7 +313,66 @@ export class Store {
     }
   }
 
-  /* -------------------------- 记录与成就 -------------------------- */
+  /* -------------------------- 能量点与关卡进度 -------------------------- */
+
+  get energy() { return this.data.energy; }
+  get clearedCount() { return this.data.clearedStages.length; }
+  get highestStage() {
+    return this.data.clearedStages.length ? Math.max(...this.data.clearedStages) : 0;
+  }
+
+  hasClearedStage(stage) {
+    return stage <= 0 || this.data.clearedStages.includes(Number(stage));
+  }
+
+  getStageStars(stage) {
+    return this.data.stageStars[stage] || 0;
+  }
+
+  addEnergy(amount) {
+    const gain = Math.max(0, Math.round(amount || 0));
+    if (!gain) return 0;
+    this.data.energy += gain;
+    this.save();
+    return gain;
+  }
+
+  /**
+   * 结算通关：更新通关列表、星级并发放能量点，同时返回本关刚达成里程碑门槛的新车/改装件提示
+   */
+  completeStage(stage, { accuracy = 1 } = {}) {
+    const st = Number(stage);
+    const firstClear = !this.hasClearedStage(st);
+    const zone = Math.ceil(st / 10);
+    const clearBonus = firstClear
+      ? ECONOMY.firstClearBase + zone * ECONOMY.firstClearPerZone
+      : ECONOMY.repeatClearEnergy;
+    const accBonus = accuracy >= 0.8 ? ECONOMY.highAccBonus : ECONOMY.baseAccBonus;
+    const earned = clearBonus + accBonus;
+
+    if (firstClear && st >= 1 && st <= 50) {
+      this.data.clearedStages.push(st);
+      this.data.clearedStages.sort((a, b) => a - b);
+    }
+    const stars = accuracy >= 0.9 ? 3 : accuracy >= 0.75 ? 2 : 1;
+    this.data.stageStars[st] = Math.max(this.data.stageStars[st] || 0, stars);
+    this.data.energy += earned;
+    this.save();
+
+    // 查找本关首次达成关卡门槛的待解锁车模/零件
+    const newlyAvailable = [];
+    if (firstClear) {
+      for (const c of CARS) {
+        if (c.unlockStage === st && !this.hasCar(c.id)) newlyAvailable.push({ cat: 'car', ...c });
+      }
+      for (const [cat, list] of Object.entries(PARTS)) {
+        for (const p of list) {
+          if (p.unlockStage === st && !this.hasPart(cat, p.id)) newlyAvailable.push({ cat, ...p });
+        }
+      }
+    }
+    return { firstClear, earned, stars, newlyAvailable };
+  }
 
   recordResult({ vocab = 0, hp = 100, score = 0, questions = 0 } = {}) {
     this.data.bestVocab = Math.max(this.data.bestVocab, Math.round(vocab));
@@ -111,10 +382,43 @@ export class Store {
     this.save();
   }
 
-  /* -------------------------- 解锁与装备 -------------------------- */
+  /* -------------------------- 双轨解锁与装车 -------------------------- */
 
   hasCar(id) { return this.data.unlockedCars.includes(id); }
   hasPart(cat, id) { return (this.data.unlockedParts[cat] || []).includes(id); }
+  hasItem(cat, id) { return cat === 'car' ? this.hasCar(id) : this.hasPart(cat, id); }
+
+  /** 检查双轨解锁状态：{ owned, stageMet, energyMet, canUnlock, meta } */
+  inspectItem(cat, id) {
+    const meta = getItemMeta(cat, id);
+    if (!meta) return { owned: false, stageMet: false, energyMet: false, canUnlock: false, meta: null };
+    const owned = this.hasItem(cat, id);
+    const stageMet = this.hasClearedStage(meta.unlockStage);
+    const energyMet = this.data.energy >= meta.cost;
+    return {
+      owned,
+      stageMet,
+      energyMet,
+      canUnlock: !owned && stageMet && energyMet,
+      meta,
+    };
+  }
+
+  /** 消耗能量点解锁并自动装备 */
+  purchaseItem(cat, id) {
+    const status = this.inspectItem(cat, id);
+    if (!status.meta) return { ok: false, reason: 'invalid' };
+    if (status.owned) return { ok: false, reason: 'already', meta: status.meta };
+    if (!status.stageMet) return { ok: false, reason: 'stage', meta: status.meta };
+    if (!status.energyMet) return { ok: false, reason: 'energy', meta: status.meta };
+
+    this.data.energy -= status.meta.cost;
+    if (cat === 'car') this.data.unlockedCars.push(id);
+    else this.data.unlockedParts[cat].push(id);
+    this.data.equipped[cat] = id;
+    this.save();
+    return { ok: true, meta: status.meta };
+  }
 
   unlockCar(id) {
     if (this.hasCar(id)) return false;
@@ -131,7 +435,7 @@ export class Store {
   }
 
   equip(cat, id) {
-    if (cat === 'car' ? !this.hasCar(id) : !this.hasPart(cat, id)) return false;
+    if (!this.hasItem(cat, id)) return false;
     this.data.equipped[cat] = id;
     this.save();
     return true;
@@ -139,24 +443,8 @@ export class Store {
 
   get equipped() { return this.data.equipped; }
 
-  /** 返回下一个尚未解锁的奖励，节点/空投统一调用 */
-  grantNextUnlock(seed = 0) {
-    const parts = [];
-    for (const cat of ['paint', 'spoiler', 'wheels', 'flame']) {
-      for (const p of PARTS[cat]) if (!this.hasPart(cat, p.id)) parts.push({ cat, id: p.id, name: p.name });
-    }
-    const cars = CARS.filter((c) => !this.hasCar(c.id)).map((c) => ({ cat: 'car', id: c.id, name: c.name }));
-    const pool = parts.length ? parts : cars;
-    if (!pool.length) return { cat: 'car', id: 'hw-dragon', name: '全部已解锁', already: true };
-    const reward = pool[seed % pool.length];
-    if (reward.cat === 'car') this.unlockCar(reward.id);
-    else this.unlockPart(reward.cat, reward.id);
-    return reward;
-  }
-
   /* -------------------------- 错题复习池 -------------------------- */
 
-  /** 答错入池：设定在后续 3~6 题后复现 */
   addWrong(wordId, dueAt, missCount = 1) {
     const found = this.data.wrongPool.find((w) => w.id === wordId);
     if (found) {
@@ -168,12 +456,10 @@ export class Store {
     this.save();
   }
 
-  /** 取当前该复现的错题（不删除，由主循环决定何时清除） */
   dueReviews(atIndex) {
     return this.data.wrongPool.filter((w) => w.dueAt <= atIndex);
   }
 
-  /** 复习答对：移出池子 */
   resolveReview(wordId) {
     this.data.wrongPool = this.data.wrongPool.filter((w) => w.id !== wordId);
     this.save();

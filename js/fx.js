@@ -350,7 +350,7 @@ export class FX {
    * @param {function} onArrive 命中引擎回调
    * @param {string} color 主光色
    */
-  spawnNosCan(from, to, onArrive = null, color = '#38bdf8') {
+  spawnNosCan(from, to, onArrive = null, color = '#38bdf8', exhaustTo = null) {
     // 磁吸碰撞挤压变形能量闪光 (Squash & Stretch Impact)
     this._push({ x: from.x, y: from.y, size: 54, color, life: 0.28, maxLife: 0.28, kind: 'squash-flash' });
 
@@ -363,6 +363,7 @@ export class FX {
       from,
       cp,
       to,
+      exhaustTo,
       t: 0,
       dur: 0.56,
       color,
@@ -446,8 +447,10 @@ export class FX {
         this.sparkBurst(c.to.x, c.to.y, c.color, 26, 1.3);
         this.shockwave(c.to.x, c.to.y, c.color, 125);
         this.shockwave(c.to.x, c.to.y, '#ffffff', 75);
-        // 赛车引擎舱在右侧 (~0.70W)，车尾排气管在左侧 (~0.15W)，偏移约 -195px 精准对齐排气管向左侧喷射
-        this.exhaustBlast(c.to.x - 195, c.to.y + 18, c.color, 24);
+        // 优先读取 SVG 排气管精确投影锚点向左侧喷射氮气尾流
+        const exX = c.exhaustTo ? c.exhaustTo.x : c.to.x - 195;
+        const exY = c.exhaustTo ? c.exhaustTo.y : c.to.y + 18;
+        this.exhaustBlast(exX, exY, c.color, 24);
         this.shake(6.5, 0.22);
         if (c.onArrive) c.onArrive();
         this.cans.splice(i, 1);

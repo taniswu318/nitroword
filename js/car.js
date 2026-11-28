@@ -1,442 +1,546 @@
 /**
- * car.js — 风火轮 & GT 传奇赛车精雕分层 SVG 渲染器与物理姿态控制
- * 8 款独立高精度矢量车型 × 6 种涂装 × 4 种尾翼 × 4 种轮毂 × 4 种多级氮气尾焰
- * 独立分层：车身 (body) / 涂装拉花 (livery) / 尾翼 (spoiler) / 悬挂弹簧与卡钳 (suspension) / 车轮 (wheels) / 氮气尾焰 (flame)
- * 受 core.js 弹簧物理驱动：起步抬头、受击压弯、打滑抖动、车身随音乐底鼓节拍律动（Beat Pulse）、Reach 听牌蓄力颤动。
+ * car.js — 高精度工业级模块化分层 SVG 赛车渲染管线与弹簧物理控制
+ *
+ * 架构规范：
+ * 1. 零裁剪宽域视口：viewBox="-150 -20 600 220" + overflow="visible" + userSpaceOnUse 宽域发光滤镜，
+ *    确保在《传奇车库》、主控台与赛道中，最长款彩虹音爆尾焰与动态等离子粒子在 2.4x 喷射倍率下也绝不被裁剪。
+ * 2. 工业级车身光影细节层：多阶金属漆线性渐变 + 曲面清漆径向高光 + 碳纤维编织纹理（前铲/侧裙/扩散器/尾翼） +
+ *    引擎盖进气口/导流槽 + 车窗斜切反射光带 + 车门缝线与隐藏门把手 + 前后 LED 灯组高斯光晕 + 多层地面接触阴影。
+ * 3. 独立高精度轮毂与制动系统：
+ *    - 静止制动层（不随车轮旋转）：避震绞牙弹簧 + 打孔划线通风刹车盘 + 彩色六活塞制动卡钳
+ *    - 旋转轮组层（仅外胎与轮辐旋转）：镂空环形热熔胎与胎壁纹路/字标 + 多层立体轮辐与中央锁止螺母
  */
 
-import { Spring, clamp, rand, lerp } from './core.js';
-import { CARS, PARTS } from './store.js';
+import { Spring, clamp, rand } from './core.js';
+import { CARS } from './store.js';
 
 let UID = 0;
 
+/* SVG 视口常量：左侧预留 150 单位尾焰与粒子空间，总宽 600，高 220 */
+export const CAR_VIEWBOX = { x: -150, y: -20, w: 600, h: 220 };
+
 /* ------------------------------------------------------------------ */
-/* 6 种涂装配色矩阵（主亮色 / 主体色 / 暗部阴影 / 拉花强调色 / 轮眉细节） */
+/* 涂装配色矩阵（含兼容旧存档别名）                                     */
 /* ------------------------------------------------------------------ */
 
 export const PAINT_COLORS = {
   'flame-orange': {
-    stops: ['#ffd080', '#ff7a18', '#b83200'],
+    stops: ['#ffe4a8', '#ff922b', '#f05400', '#7c1d00', '#380b00'],
+    spec: 'rgba(255,244,214,0.52)',
     accent: '#1b6fff',
     trim: '#ffd54a',
+    caliper: '#ef4444',
     glow: '#ff7a18',
   },
   'gulf-blue': {
-    stops: ['#b4e6ff', '#2b8cff', '#0b347a'],
+    stops: ['#dbf4ff', '#4dabf7', '#1864ab', '#08285e', '#04122e'],
+    spec: 'rgba(224,248,255,0.55)',
     accent: '#ff7a18',
-    trim: '#ffffff',
+    trim: '#f8fafc',
+    caliper: '#ff7a18',
     glow: '#38bdf8',
   },
-  'neon-green': {
-    stops: ['#dfffb8', '#7cff3f', '#1c7808'],
-    accent: '#0b1320',
-    trim: '#35d6ff',
-    glow: '#7cff3f',
-  },
-  'black-gold': {
-    stops: ['#4a4e5c', '#181b22', '#07080c'],
-    accent: '#ffd54a',
-    trim: '#d4af37',
-    glow: '#ffd54a',
-  },
   'midnight-purple': {
-    stops: ['#e0b8ff', '#8b2cf5', '#2a085c'],
+    stops: ['#f3d9fa', '#ae3ec9', '#5f159e', '#24054d', '#0f0224'],
+    spec: 'rgba(245,208,254,0.5)',
     accent: '#35d6ff',
     trim: '#ff2bd6',
+    caliper: '#35d6ff',
     glow: '#b14cff',
   },
   rainbow: {
-    stops: ['#ff5f6d', '#ffd400', '#7cff3f', '#38bdf8', '#b14cff'],
+    stops: ['#ff4d6d', '#ff9e00', '#7cff3f', '#00bbf9', '#9b5de5'],
+    spec: 'rgba(255,255,255,0.58)',
     accent: '#ffffff',
     trim: '#ffd54a',
+    caliper: '#ffd54a',
     glow: '#ff2bd6',
+  },
+  // 兼容别名
+  'neon-green': {
+    stops: ['#ecfccb', '#84cc16', '#3f6212', '#1a2e05', '#0a1402'],
+    spec: 'rgba(236,252,203,0.5)',
+    accent: '#0f172a',
+    trim: '#35d6ff',
+    caliper: '#facc15',
+    glow: '#7cff3f',
+  },
+  'black-gold': {
+    stops: ['#64748b', '#272c38', '#11141c', '#07090e', '#020305'],
+    spec: 'rgba(255,235,170,0.38)',
+    accent: '#ffd54a',
+    trim: '#d4af37',
+    caliper: '#ffd54a',
+    glow: '#ffd54a',
   },
 };
 
 /* ------------------------------------------------------------------ */
-/* 4 种氮气尾焰配色                                                    */
+/* 4 款高精氮气尾焰视觉规格                                            */
 /* ------------------------------------------------------------------ */
 
 export const FLAME_COLORS = {
   blue: {
-    outer: ['#0369a1', '#38bdf8', '#e0faff'],
+    outer: ['#0284c7', '#38bdf8', '#bae6fd', '#ffffff'],
+    inner: '#e0faff',
     core: '#ffffff',
     diamond: '#7dd3fc',
-    glow: '#38bdf8',
+    spark: '#38bdf8',
+    len: 72,
+    rings: 0,
   },
   violet: {
-    outer: ['#4c0a8a', '#b14cff', '#f5d0fe'],
+    outer: ['#581c87', '#a855f7', '#f0abfc', '#ffffff'],
+    inner: '#fae8ff',
     core: '#ffffff',
     diamond: '#e879f9',
-    glow: '#d946ef',
+    spark: '#d946ef',
+    len: 84,
+    rings: 1,
   },
   gold: {
-    outer: ['#b45309', '#ffc42e', '#fffbeb'],
+    outer: ['#9a3412', '#f59e0b', '#fde047', '#ffffff'],
+    inner: '#fef9c3',
     core: '#ffffff',
-    diamond: '#fde047',
-    glow: '#fbbf24',
+    diamond: '#facc15',
+    spark: '#fbbf24',
+    len: 92,
+    rings: 1,
   },
   rainbow: {
-    outer: ['#ff2bd6', '#ffd400', '#7cff3f', '#38bdf8', '#ffffff'],
+    outer: ['#ff2bd6', '#ff9e00', '#7cff3f', '#38bdf8', '#ffffff'],
+    inner: '#fffbeb',
     core: '#ffffff',
     diamond: '#ffd54a',
-    glow: '#ff7a18',
+    spark: '#7cff3f',
+    len: 104,
+    rings: 2,
   },
 };
 
 /* ------------------------------------------------------------------ */
-/* 8 款风火轮 & GT 传奇车型独立矢量蓝图                                 */
-/* 坐标系：viewBox="0 0 440 200"，车头朝右 (+X)                        */
+/* 公共工业细节辅助片段（车窗斜切高光 / 前后 LED 灯组）                  */
+/* ------------------------------------------------------------------ */
+
+function glassSheen(poly1, poly2) {
+  return `
+    <polygon points="${poly1}" fill="rgba(255,255,255,0.28)"/>
+    <polygon points="${poly2}" fill="rgba(186,230,253,0.16)"/>
+  `;
+}
+
+function headlightBeam(x, y) {
+  return `<polygon points="${x},${y - 4} ${x + 42},${y - 14} ${x + 42},${y + 16} ${x},${y + 5}" fill="url(#beam-grad)" opacity="0.32" pointer-events="none"/>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* 8 款基础车模高精度工业蓝图（车头朝右 +X，车身分布于 x: 48..418）       */
 /* ------------------------------------------------------------------ */
 
 const CAR_BLUEPRINTS = {
-  /* 1. 风火轮·双擎烈焰 (Twin Flame) —— 经典风火轮橙蓝涂装 + 外露镀铬双机械增压器 */
+  /* 1. 双擎烈焰 (Twin Flame) —— 美式机械增压肌肉超跑 */
   'hw-twinflame': {
     rearWheel: { x: 118, y: 144, r: 30 },
     frontWheel: { x: 332, y: 144, r: 27 },
-    exhaust: { x: 64, y: 132, dual: true },
-    spoilerMount: { x: 82, y: 96 },
-    underGlow: { x1: 88, x2: 356, y: 151 },
+    exhaust: { x: 58, y: 132 },
+    engine: { x: 312, y: 86 },
+    spoilerMount: { x: 80, y: 96 },
+    underGlow: { x1: 86, x2: 360, y: 151 },
     drawBody(u, p) {
       return `
-        <!-- 底盘护板与后扩散器 -->
-        <path d="M 56 138 L 90 148 L 366 148 L 392 138 L 382 128 L 62 128 Z" fill="#0d111a" stroke="#263042" stroke-width="1.2"/>
-        <!-- 主车身：美式流线肌肉 + 前倾鲨鱼鼻 -->
-        <path d="M 62 132 L 68 100 L 136 94 L 172 66 L 252 66 L 288 94 L 368 102 L 396 122 L 390 142 L 366 144
-                 A 33 33 0 0 0 298 144 L 154 144 A 36 36 0 0 0 82 144 L 64 140 Z"
-              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.45)" stroke-width="1.6" stroke-linejoin="round"/>
-        <!-- 风火轮标志性双色烈焰拉花 (Livery Layer) -->
+        <!-- 碳纤维前唇、侧裙与尾部扩散器 -->
+        <path d="M 52 138 L 86 149 L 368 149 L 402 141 L 392 128 L 58 128 Z" fill="url(#${u}-carbon)" stroke="#334155" stroke-width="1.1"/>
+        <line x1="154" y1="146" x2="294" y2="146" stroke="${p.trim}" stroke-width="1.6" opacity="0.8"/>
+        <!-- 主车身金属漆曲面 -->
+        <path d="M 58 132 L 66 98 L 134 92 L 174 64 L 252 64 L 292 92 L 372 100 L 400 121 L 394 142 L 365 144
+                 A 32 32 0 0 0 299 144 L 153 144 A 35 35 0 0 0 83 144 L 58 140 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.48)" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- 清漆曲面径向高光反射 -->
+        <path d="M 66 98 L 134 92 L 174 64 L 252 64 L 292 92 L 372 100 L 396 118 L 62 118 Z"
+              fill="url(#${u}-spec)" opacity="0.85"/>
+        <!-- 侧肩折线高光与引擎盖导流槽 -->
+        <path d="M 68 102 C 150 96, 268 96, 392 117" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.3"/>
+        <polygon points="334,99 364,102 358,108 328,105" fill="#090d16" stroke="rgba(255,255,255,0.3)" stroke-width="0.9"/>
+        <!-- 双色烈焰拉花 -->
         <g class="car-livery">
-          <path d="M 388 122 C 340 108, 300 116, 262 104 C 292 120, 240 124, 184 114 C 220 128, 178 134, 146 132 L 296 138 L 364 134 Z"
+          <path d="M 390 122 C 342 108, 300 116, 260 104 C 290 120, 238 124, 182 114 C 218 128, 176 134, 148 132 L 296 138 L 364 134 Z"
                 fill="${p.accent}" opacity="0.92"/>
-          <path d="M 382 122 C 344 114, 304 118, 274 110 C 296 122, 252 126, 210 120 L 354 132 Z"
+          <path d="M 384 122 C 344 114, 304 118, 274 110 C 296 122, 252 126, 208 120 L 354 132 Z"
                 fill="${p.trim}" opacity="0.9"/>
-          <!-- 引擎盖竞速条纹 -->
-          <path d="M 140 95 L 366 104 L 364 110 L 138 101 Z" fill="rgba(255,255,255,0.32)"/>
         </g>
-        <!-- 座舱防滚架与挡风玻璃 -->
-        <path d="M 178 71 L 248 71 L 278 94 L 154 94 Z" fill="url(#${u}-glass)" stroke="#d8f3ff" stroke-width="1.5"/>
-        <line x1="214" y1="71" x2="204" y2="94" stroke="rgba(15,23,42,0.75)" stroke-width="3"/>
-        <path d="M 184 74 L 242 74 L 252 82 L 176 82 Z" fill="rgba(255,255,255,0.22)"/>
-        <!-- 外露镀铬双机械增压器 (Twin Chrome Superchargers) -->
-        <g class="twin-blowers" filter="url(#${u}-chrome-shadow)">
-          <!-- 后增压塔 -->
-          <rect x="284" y="76" width="22" height="20" rx="3" fill="url(#${u}-chrome)" stroke="#1e293b" stroke-width="1.3"/>
-          <line x1="287" y1="81" x2="303" y2="81" stroke="#334155" stroke-width="1.6"/>
-          <line x1="287" y1="86" x2="303" y2="86" stroke="#334155" stroke-width="1.6"/>
-          <line x1="287" y1="91" x2="303" y2="91" stroke="#334155" stroke-width="1.6"/>
-          <path d="M 280 64 L 308 62 L 308 76 L 280 76 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.3"/>
-          <ellipse cx="307" cy="69" rx="3.5" ry="6.5" fill="#dc2626" stroke="#fff" stroke-width="1"/>
-          <!-- 前增压塔 -->
-          <rect x="312" y="80" width="22" height="18" rx="3" fill="url(#${u}-chrome)" stroke="#1e293b" stroke-width="1.3"/>
-          <line x1="315" y1="85" x2="331" y2="85" stroke="#334155" stroke-width="1.6"/>
-          <line x1="315" y1="90" x2="331" y2="90" stroke="#334155" stroke-width="1.6"/>
-          <path d="M 308 68 L 336 66 L 336 80 L 308 80 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.3"/>
-          <ellipse cx="335" cy="73" rx="3.5" ry="6.5" fill="#dc2626" stroke="#fff" stroke-width="1"/>
+        <!-- 车门缝线、翼子板散热鳃与隐藏式把手 -->
+        <path d="M 182 94 L 176 118 L 180 141 M 274 94 L 278 120 L 272 141" fill="none" stroke="rgba(6,10,20,0.72)" stroke-width="1.3"/>
+        <rect x="190" y="106" width="14" height="2.8" rx="1.4" fill="#0b101d" stroke="rgba(255,255,255,0.4)" stroke-width="0.6"/>
+        <polygon points="154,106 166,105 162,122 150,121" fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.25)" stroke-width="0.8"/>
+        <!-- 座舱玻璃、防滚架与斜切反光带 -->
+        <path d="M 178 69 L 248 69 L 282 93 L 150 93 Z" fill="url(#${u}-glass)" stroke="#d8f3ff" stroke-width="1.4"/>
+        <path d="M 168 92 L 186 73 L 238 73 L 256 92" fill="none" stroke="${p.trim}" stroke-width="1.8" opacity="0.55"/>
+        ${glassSheen('188,70 206,70 184,92 168,92', '214,70 224,70 202,92 192,92')}
+        <line x1="215" y1="69" x2="206" y2="93" stroke="#090d16" stroke-width="3.2"/>
+        <!-- 外露镀铬双机械增压器 -->
+        <g filter="url(#${u}-chrome-shadow)">
+          <rect x="284" y="75" width="22" height="19" rx="2.5" fill="url(#${u}-chrome)" stroke="#1e293b" stroke-width="1.2"/>
+          <path d="M 287 80 H 303 M 287 84.5 H 303 M 287 89 H 303" stroke="#334155" stroke-width="1.4"/>
+          <path d="M 280 63 L 309 61 L 309 75 L 280 75 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.2"/>
+          <ellipse cx="308" cy="68" rx="3.5" ry="6" fill="#dc2626" stroke="#fff" stroke-width="0.9"/>
+          <rect x="312" y="79" width="22" height="17" rx="2.5" fill="url(#${u}-chrome)" stroke="#1e293b" stroke-width="1.2"/>
+          <path d="M 315 84 H 331 M 315 88.5 H 331" stroke="#334155" stroke-width="1.4"/>
+          <path d="M 308 67 L 337 65 L 337 79 L 308 79 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.2"/>
+          <ellipse cx="336" cy="72" rx="3.5" ry="6" fill="#dc2626" stroke="#fff" stroke-width="0.9"/>
         </g>
-        <!-- 双出镀铬尾排气管 -->
-        <path d="M 56 125 L 70 125 L 70 131 L 56 131 Z M 54 133 L 70 133 L 70 139 L 54 139 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
-        <!-- 车头 LED 怒目大灯 + 尾灯 -->
-        <polygon points="384,114 395,121 382,124" fill="#ffffff" filter="url(#${u}-glow)"/>
-        <rect x="61" y="104" width="6" height="14" rx="2" fill="#ff1e42" filter="url(#${u}-glow)"/>
-        <!-- Hot Wheels 68 编号徽章 -->
-        <circle cx="218" cy="118" r="13" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
-        <text x="218" y="123" font-size="14" font-weight="900" font-style="italic" text-anchor="middle" fill="#0f172a" font-family="Arial Black, system-ui">68</text>
+        <!-- 双出镀铬排气管 -->
+        <rect x="50" y="124" width="16" height="6" rx="2" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
+        <rect x="48" y="132" width="18" height="6" rx="2" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
+        <!-- 前后高精 LED 灯组 -->
+        ${headlightBeam(394, 118)}
+        <g filter="url(#${u}-led-glow)">
+          <polygon points="380,111 398,119 382,124" fill="#38bdf8"/>
+          <polygon points="383,113 396,119 384,122" fill="#ffffff"/>
+          <rect x="56" y="102" width="6" height="16" rx="2" fill="#ff1744"/>
+          <rect x="57.5" y="105" width="3" height="10" rx="1" fill="#ffd6de"/>
+        </g>
+        <!-- 68 竞速徽章 -->
+        <circle cx="224" cy="118" r="12" fill="#f8fafc" stroke="#0f172a" stroke-width="1.8"/>
+        <text x="224" y="122.5" font-size="12.5" font-weight="900" font-style="italic" text-anchor="middle" fill="#0f172a" font-family="Arial Black, system-ui">68</text>
       `;
     },
   },
 
-  /* 2. 风火轮·骷髅咆哮 (Bone Shaker GT) —— 美式狂野热棒肌肉车 + 车头立体银色骷髅格栅 + 侧排气管 + 火焰拉花 */
+  /* 2. 骷髅咆哮 (Bone Shaker GT) —— 砍顶热棒肌肉车 + 3D 骷髅头格栅 */
   'hw-boneshaker': {
     rearWheel: { x: 112, y: 142, r: 32 },
     frontWheel: { x: 338, y: 145, r: 26 },
-    exhaust: { x: 64, y: 130, dual: true },
-    spoilerMount: { x: 78, y: 88 },
-    underGlow: { x1: 86, x2: 356, y: 151 },
+    exhaust: { x: 58, y: 130 },
+    engine: { x: 296, y: 94 },
+    spoilerMount: { x: 76, y: 86 },
+    underGlow: { x1: 84, x2: 358, y: 151 },
     drawBody(u, p) {
       return `
-        <!-- 裸露大梁底盘 -->
-        <path d="M 58 136 L 376 142 L 372 149 L 64 146 Z" fill="#111520" stroke="#334155" stroke-width="1.2"/>
-        <!-- Hot Rod 方正低趴砍顶车厢 + 裸露前引擎舱 -->
-        <path d="M 64 138 L 66 86 L 138 82 L 228 82 L 248 102 L 356 106 L 364 140 L 360 144
-                 A 30 30 0 0 0 308 144 L 148 144 A 35 35 0 0 0 78 144 Z"
-              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.4)" stroke-width="1.6" stroke-linejoin="round"/>
-        <!-- 经典美式热棒火焰拉花 -->
+        <!-- 碳纤与铆钉钢管底盘大梁 -->
+        <path d="M 54 136 L 380 142 L 374 150 L 60 147 Z" fill="url(#${u}-carbon)" stroke="#475569" stroke-width="1.2"/>
+        <!-- 砍顶低趴方正座舱 + 敞开式引擎舱 -->
+        <path d="M 60 138 L 64 84 L 138 80 L 228 80 L 248 101 L 358 105 L 366 140 L 362 144
+                 A 29 29 0 0 0 309 144 L 147 144 A 35 35 0 0 0 77 144 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.44)" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 64 84 L 228 80 L 248 101 L 358 105 L 362 118 L 62 114 Z" fill="url(#${u}-spec)" opacity="0.8"/>
+        <!-- 热棒烈焰拉花 -->
         <g class="car-livery">
-          <path d="M 348 112 C 304 106, 266 116, 226 106 C 258 118, 206 124, 156 116 C 194 128, 168 136, 140 134 L 296 138 L 348 130 Z"
+          <path d="M 350 112 C 304 106, 266 116, 226 106 C 258 118, 206 124, 154 116 C 194 128, 168 136, 140 134 L 298 138 L 350 130 Z"
                 fill="${p.trim}" opacity="0.95"/>
           <path d="M 344 116 C 306 110, 272 118, 244 112 C 266 122, 224 126, 184 122 L 336 130 Z"
                 fill="#e11d48" opacity="0.9"/>
         </g>
-        <!-- 砍顶窄窗 (Chopped Roof Window) -->
-        <path d="M 148 87 L 220 87 L 236 102 L 146 102 Z" fill="url(#${u}-glass)" stroke="#cbd5e1" stroke-width="1.5"/>
-        <rect x="92" y="88" width="44" height="14" rx="2" fill="url(#${u}-glass)" stroke="#cbd5e1" stroke-width="1.3"/>
-        <!-- 狂野镀铬四出侧排气管 (Zoomie Side Headers) -->
+        <!-- 车门缝线、铆钉饰条与引擎舱百叶导流槽 -->
+        <path d="M 146 82 L 146 138 M 228 82 L 234 138" fill="none" stroke="rgba(6,10,20,0.75)" stroke-width="1.4"/>
+        <rect x="154" y="108" width="12" height="2.6" rx="1.3" fill="url(#${u}-chrome)"/>
+        <g stroke="#090d16" stroke-width="1.8" stroke-linecap="round">
+          <line x1="258" y1="107" x2="262" y2="113"/><line x1="265" y1="107" x2="269" y2="113"/><line x1="272" y1="107" x2="276" y2="113"/>
+        </g>
+        <!-- 砍顶窄窗与斜切高光 -->
+        <path d="M 150 85 L 222 85 L 238 101 L 150 101 Z" fill="url(#${u}-glass)" stroke="#cbd5e1" stroke-width="1.4"/>
+        ${glassSheen('162,86 178,86 164,100 152,100', '186,86 196,86 182,100 172,100')}
+        <rect x="88" y="86" width="48" height="15" rx="2" fill="url(#${u}-glass)" stroke="#cbd5e1" stroke-width="1.3"/>
+        ${glassSheen('96,87 110,87 100,100 89,100', '114,87 121,87 111,100 104,100')}
+        <!-- 外露 V8 鼓风机进气座 + 四出镀铬侧排气管 -->
         <g filter="url(#${u}-chrome-shadow)">
+          <path d="M 272 84 L 320 86 L 318 105 L 270 104 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.3"/>
+          <ellipse cx="319" cy="95" rx="4" ry="8" fill="#090d16" stroke="#f8fafc" stroke-width="1.2"/>
           <path d="M 256 116 L 236 144 M 270 116 L 250 144 M 284 116 L 264 144 M 298 116 L 278 144"
-                stroke="url(#${u}-chrome)" stroke-width="6.5" stroke-linecap="round"/>
+                stroke="url(#${u}-chrome)" stroke-width="6.2" stroke-linecap="round"/>
           <path d="M 256 116 L 236 144 M 270 116 L 250 144 M 284 116 L 264 144 M 298 116 L 278 144"
-                stroke="rgba(255,255,255,0.7)" stroke-width="1.6" stroke-linecap="round"/>
+                stroke="rgba(255,255,255,0.75)" stroke-width="1.4" stroke-linecap="round"/>
         </g>
-        <!-- 外露 V8 机械增压进气口 -->
-        <path d="M 272 86 L 318 88 L 316 106 L 270 105 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.3"/>
-        <ellipse cx="317" cy="96" rx="4" ry="8" fill="#111827" stroke="#f8fafc" stroke-width="1.2"/>
-        <!-- 车头标志性银色立体骷髅头格栅 (3D Chrome Skull Grille) -->
-        <g transform="translate(358, 100)" filter="url(#${u}-chrome-shadow)">
-          <!-- 骷髅头骨 -->
-          <path d="M 0 10 C 0 -2, 24 -2, 26 12 C 28 20, 22 26, 20 34 L 4 34 L 2 24 Z"
-                fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.6"/>
-          <!-- 恶魔眼窝 -->
-          <circle cx="15" cy="14" r="4.5" fill="#090d16"/>
-          <circle cx="16" cy="14" r="2" fill="#ff2a2a" filter="url(#${u}-glow)"/>
-          <!-- 鼻腔与獠牙格栅 -->
+        <!-- 车头立体银色骷髅格栅 + LED 红瞳与尾灯 -->
+        <g transform="translate(360, 99)" filter="url(#${u}-chrome-shadow)">
+          <path d="M 0 10 C 0 -3, 25 -3, 27 12 C 29 20, 23 26, 21 35 L 4 35 L 2 24 Z"
+                fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.5"/>
+          <circle cx="15.5" cy="14" r="4.8" fill="#090d16"/>
           <polygon points="22,19 25,24 19,24" fill="#090d16"/>
-          <line x1="7" y1="27" x2="7" y2="34" stroke="#090d16" stroke-width="1.8"/>
-          <line x1="12" y1="27" x2="12" y2="34" stroke="#090d16" stroke-width="1.8"/>
-          <line x1="17" y1="27" x2="17" y2="34" stroke="#090d16" stroke-width="1.8"/>
+          <path d="M 7 27 V 35 M 12 27 V 35 M 17 27 V 35" stroke="#090d16" stroke-width="1.8"/>
         </g>
-        <!-- 门板骷髅交叉骨徽章 -->
-        <circle cx="182" cy="122" r="12" fill="rgba(10,14,24,0.8)" stroke="${p.trim}" stroke-width="1.5"/>
-        <text x="182" y="127" font-size="14" text-anchor="middle" fill="#ffffff">☠</text>
+        ${headlightBeam(384, 114)}
+        <g filter="url(#${u}-led-glow)">
+          <circle cx="376" cy="113" r="2.6" fill="#ff1744"/>
+          <rect x="56" y="96" width="5.5" height="18" rx="2" fill="#ff1744"/>
+        </g>
+        <rect x="48" y="125" width="16" height="9" rx="2.5" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
       `;
     },
   },
 
-  /* 3. 911 GT3 RS 赛道版 (gt-porsche) —— 经典蛙眼圆灯 + 前翼子板鲨鱼鳃导流孔 + 宽体侧进气口 + 巨型鹅颈尾翼 */
+  /* 3. 911 GT3 RS (gt-porsche) —— 赛道空气动力学标杆 */
   'gt-porsche': {
     rearWheel: { x: 118, y: 144, r: 29 },
     frontWheel: { x: 326, y: 144, r: 28 },
-    exhaust: { x: 64, y: 136, dual: true },
-    spoilerMount: { x: 80, y: 92 },
-    underGlow: { x1: 88, x2: 356, y: 150 },
+    exhaust: { x: 58, y: 136 },
+    engine: { x: 96, y: 112 },
+    spoilerMount: { x: 78, y: 92 },
+    underGlow: { x1: 88, x2: 358, y: 150 },
     drawBody(u, p) {
       return `
-        <!-- 碳纤维前唇、侧裙与后中置扩散器 -->
-        <path d="M 56 140 L 84 148 L 368 148 L 398 142 L 396 135 L 58 134 Z" fill="#10141d" stroke="#2d3748" stroke-width="1.2"/>
-        <!-- 911 标志性溜背泪滴流线车身 -->
-        <path d="M 60 134 C 60 112, 76 102, 108 98 C 138 92, 162 66, 206 64 C 248 62, 276 76, 304 98
-                 C 336 100, 374 108, 394 126 L 394 140 L 362 144 A 33 33 0 0 0 292 144 L 152 144 A 34 34 0 0 0 84 144 L 60 140 Z"
-              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.48)" stroke-width="1.6" stroke-linejoin="round"/>
-        <!-- GT3 RS 侧裙黑色拉花与赛道色块 -->
+        <!-- 碳纤维前铲风刀、侧裙与尾部双通道扩散器 -->
+        <path d="M 52 140 L 82 149 L 372 149 L 404 142 L 398 133 L 56 133 Z" fill="url(#${u}-carbon)" stroke="#334155" stroke-width="1.1"/>
+        <!-- 911 经典泪滴溜背金属漆车身 -->
+        <path d="M 58 134 C 58 110, 76 100, 108 96 C 138 90, 162 64, 208 62 C 250 60, 278 76, 306 96
+                 C 338 98, 376 107, 396 125 L 396 140 L 362 144 A 32 32 0 0 0 292 144 L 152 144 A 33 33 0 0 0 84 144 L 58 140 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.5)" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M 74 104 C 136 88, 170 62, 226 63 C 272 64, 332 98, 392 122 L 66 120 Z" fill="url(#${u}-spec)" opacity="0.88"/>
+        <!-- 碳纤维前盖双导流孔 + 后翼子板 NACA 进气道 + 侧裙拉花 -->
+        <polygon points="318,99 348,103 342,110 312,106" fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.3)" stroke-width="0.9"/>
+        <path d="M 156 106 L 186 104 L 180 123 L 150 121 Z" fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.35)" stroke-width="1"/>
         <g class="car-livery">
-          <path d="M 152 130 L 292 130 L 290 140 L 154 140 Z" fill="#0d111a" opacity="0.88"/>
-          <text x="222" y="138" font-size="8.5" font-weight="900" font-style="italic" letter-spacing="1.5" text-anchor="middle" fill="${p.trim}" font-family="Arial Black, system-ui">GT3 RS</text>
-          <path d="M 104 102 C 160 98, 240 100, 356 112" fill="none" stroke="${p.accent}" stroke-width="2.5" opacity="0.85"/>
+          <path d="M 152 130 L 292 130 L 290 141 L 154 141 Z" fill="url(#${u}-carbon)"/>
+          <text x="222" y="138.5" font-size="8.2" font-weight="900" font-style="italic" letter-spacing="1.5" text-anchor="middle" fill="${p.trim}" font-family="Arial Black, system-ui">GT3 RS</text>
+          <path d="M 100 101 C 164 96, 246 99, 360 112" fill="none" stroke="${p.accent}" stroke-width="2.2" opacity="0.88"/>
         </g>
-        <!-- 911 弧形座舱玻璃与防滚架 -->
-        <path d="M 146 92 C 166 72, 194 68, 242 68 C 264 68, 282 80, 296 96 L 146 96 Z"
-              fill="url(#${u}-glass)" stroke="#e2f2ff" stroke-width="1.5"/>
-        <path d="M 176 96 L 192 72 L 234 72 L 246 96" fill="none" stroke="rgba(255,122,24,0.65)" stroke-width="2.2"/>
-        <line x1="226" y1="68" x2="220" y2="96" stroke="#0f172a" stroke-width="3"/>
-        <!-- 碳纤维后轮前侧 NACA 进气口 -->
-        <path d="M 158 106 L 188 104 L 182 122 L 152 120 Z" fill="#0b0f19" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
-        <!-- 前后轮拱上方 RS 鲨鱼鳃百叶窗导流孔 (Louvers) -->
-        <g stroke="#0b0f19" stroke-width="2" stroke-linecap="round">
-          <line x1="316" y1="104" x2="322" y2="110"/>
-          <line x1="322" y1="104" x2="328" y2="110"/>
-          <line x1="328" y1="104" x2="334" y2="110"/>
-          <line x1="112" y1="102" x2="118" y2="108"/>
-          <line x1="118" y1="102" x2="124" y2="108"/>
+        <!-- 车门缝线、把手与轮拱鲨鱼鳃百叶窗 -->
+        <path d="M 188 95 L 184 120 L 188 140 M 278 96 L 282 120 L 276 140" fill="none" stroke="rgba(6,10,20,0.72)" stroke-width="1.3"/>
+        <rect x="196" y="108" width="13" height="2.6" rx="1.3" fill="#0b101d" stroke="rgba(255,255,255,0.42)" stroke-width="0.6"/>
+        <g stroke="#090d16" stroke-width="2" stroke-linecap="round">
+          <line x1="316" y1="104" x2="322" y2="110"/><line x1="323" y1="104" x2="329" y2="110"/><line x1="330" y1="104" x2="336" y2="110"/>
+          <line x1="110" y1="101" x2="116" y2="107"/><line x1="117" y1="101" x2="123" y2="107"/>
         </g>
-        <!-- 保时捷倾斜蛙眼四点式矩阵 LED 大灯 -->
-        <ellipse cx="374" cy="116" rx="11" ry="6" transform="rotate(18 374 116)" fill="#e0f7ff" stroke="#0f172a" stroke-width="1.2" filter="url(#${u}-glow)"/>
-        <!-- 贯穿式尾灯带 -->
-        <path d="M 60 112 L 82 112 L 80 117 L 60 117 Z" fill="#ff1744" filter="url(#${u}-glow)"/>
-        <!-- 中置双筒钛合金排气管 -->
-        <circle cx="63" cy="136" r="4" fill="#1e293b" stroke="url(#${u}-chrome)" stroke-width="2"/>
+        <!-- 弧形座舱车窗、防滚架与高光带 -->
+        <path d="M 144 93 C 164 70, 194 66, 242 66 C 266 66, 284 79, 298 96 L 144 96 Z"
+              fill="url(#${u}-glass)" stroke="#e2f2ff" stroke-width="1.4"/>
+        <path d="M 172 95 L 190 71 L 236 71 L 248 95" fill="none" stroke="${p.accent}" stroke-width="2.1" opacity="0.72"/>
+        ${glassSheen('182,68 202,67 178,95 160,95', '210,67 220,67 196,95 186,95')}
+        <line x1="226" y1="66" x2="220" y2="96" stroke="#090d16" stroke-width="3.2"/>
+        <!-- 保时捷四点矩阵蛙眼 LED 大灯 + 贯穿尾灯 + 中置双出钛排 -->
+        ${headlightBeam(386, 118)}
+        <g filter="url(#${u}-led-glow)">
+          <ellipse cx="375" cy="115" rx="11" ry="6" transform="rotate(18 375 115)" fill="#0c192c" stroke="#bae6fd" stroke-width="1.2"/>
+          <circle cx="371" cy="113" r="1.7" fill="#fff"/><circle cx="378" cy="114" r="1.7" fill="#fff"/>
+          <circle cx="372" cy="117" r="1.7" fill="#fff"/><circle cx="379" cy="118" r="1.7" fill="#fff"/>
+          <path d="M 58 110 L 84 110 L 82 115.5 L 58 115.5 Z" fill="#ff1744"/>
+          <line x1="60" y1="112.7" x2="81" y2="112.7" stroke="#ffd6de" stroke-width="1.3"/>
+        </g>
+        <circle cx="57" cy="136" r="4.2" fill="#0f172a" stroke="url(#${u}-chrome)" stroke-width="2"/>
+        <circle cx="65" cy="136" r="4.2" fill="#0f172a" stroke="url(#${u}-chrome)" stroke-width="2"/>
       `;
     },
   },
 
-  /* 4. Skyline GT-R R34 宽体 (jdm-gtr) —— 硬朗方正 JDM 宽体 + 四圆尾灯 + 前置大中冷器 + 霓虹底盘灯 */
+  /* 4. Skyline GT-R R34 (jdm-gtr) —— JDM 宽体战神 */
   'jdm-gtr': {
     rearWheel: { x: 118, y: 144, r: 28 },
     frontWheel: { x: 326, y: 144, r: 28 },
-    exhaust: { x: 60, y: 136, dual: false },
-    spoilerMount: { x: 78, y: 94 },
-    underGlow: { x1: 80, x2: 364, y: 152, forceNeon: '#39c5f3' },
+    exhaust: { x: 54, y: 136 },
+    engine: { x: 332, y: 102 },
+    spoilerMount: { x: 76, y: 94 },
+    underGlow: { x1: 80, x2: 366, y: 152, forceNeon: '#39c5f3' },
     drawBody(u, p) {
       return `
-        <!-- JDM 碳纤维前铲、侧裙与后扰流 -->
-        <path d="M 54 140 L 82 149 L 372 149 L 402 143 L 396 134 L 58 134 Z" fill="#0b0e17" stroke="#38bdf8" stroke-width="1"/>
-        <!-- R34 标志性硬朗三厢 GT 棱线车身 -->
-        <path d="M 60 136 L 62 96 L 122 94 L 158 66 L 248 66 L 284 94 L 382 100 L 392 122 L 392 140 L 362 144
-                 A 33 33 0 0 0 292 144 L 152 144 A 33 33 0 0 0 84 144 L 60 140 Z"
-              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.48)" stroke-width="1.6" stroke-linejoin="round"/>
-        <!-- Bayside 竞速拉花与宽体铆钉轮眉 -->
+        <!-- 碳纤维宽体前铲、侧裙与后下扰流 -->
+        <path d="M 50 140 L 80 150 L 374 150 L 406 143 L 398 133 L 56 133 Z" fill="url(#${u}-carbon)" stroke="#38bdf8" stroke-width="1.1"/>
+        <!-- R34 硬朗三厢宽体金属漆轮廓 -->
+        <path d="M 58 136 L 60 95 L 122 93 L 158 65 L 248 65 L 286 93 L 384 99 L 394 122 L 394 140 L 361 144
+                 A 32 32 0 0 0 293 144 L 151 144 A 32 32 0 0 0 85 144 L 58 140 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.48)" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M 60 95 L 122 93 L 158 65 L 248 65 L 286 93 L 384 99 L 392 116 L 59 116 Z" fill="url(#${u}-spec)" opacity="0.84"/>
+        <!-- 碳纤维引擎盖 NACA 进气口 + 铆钉宽体轮眉 + 闪电拉花 -->
+        <polygon points="314,95 356,98 350,104 308,101" fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.3)" stroke-width="0.9"/>
         <g class="car-livery">
-          <!-- 侧面闪电速度拉花 -->
           <polygon points="146,120 296,108 286,118 328,114 272,130 280,121 142,130" fill="${p.accent}" opacity="0.92"/>
           <polygon points="156,124 282,114 274,122 152,130" fill="${p.trim}" opacity="0.88"/>
-          <!-- 前后铆钉宽体叶子板 (Overfenders) -->
-          <path d="M 78 142 A 40 40 0 0 1 158 142" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="3"/>
-          <path d="M 286 142 A 40 40 0 0 1 366 142" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="3"/>
+          <path d="M 78 142 A 40 40 0 0 1 158 142 M 286 142 A 40 40 0 0 1 366 142" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2.8"/>
         </g>
-        <!-- R34 硬朗座舱车窗 + B柱 -->
-        <path d="M 164 71 L 244 71 L 276 94 L 134 94 Z" fill="url(#${u}-glass)" stroke="#d8f3ff" stroke-width="1.5"/>
-        <line x1="202" y1="71" x2="196" y2="94" stroke="#0b0f19" stroke-width="4"/>
-        <!-- 车头外露大型铝合金中冷器 (Front-Mount Intercooler) + 风刀 -->
-        <rect x="376" y="122" width="16" height="15" rx="2" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.2"/>
-        <line x1="378" y1="126" x2="390" y2="126" stroke="#334155" stroke-width="1.2"/>
-        <line x1="378" y1="130" x2="390" y2="130" stroke="#334155" stroke-width="1.2"/>
-        <line x1="378" y1="134" x2="390" y2="134" stroke="#334155" stroke-width="1.2"/>
-        <path d="M 374 128 L 398 134 M 372 134 L 398 140" stroke="#111827" stroke-width="2.5" stroke-linecap="round"/>
-        <!-- 凌厉氙气前大灯 -->
-        <polygon points="372,104 391,108 389,116 370,114" fill="#e0faff" stroke="#38bdf8" stroke-width="1.2" filter="url(#${u}-glow)"/>
-        <!-- R34 灵魂：一大一小双圆尾灯 -->
-        <circle cx="67" cy="108" r="5.5" fill="#ff1744" stroke="#fff" stroke-width="0.8" filter="url(#${u}-glow)"/>
-        <circle cx="78" cy="110" r="4" fill="#ff1744" stroke="#fff" stroke-width="0.8" filter="url(#${u}-glow)"/>
-        <!-- 粗壮钛合金烤蓝大炮筒排气管 -->
-        <path d="M 50 132 L 66 132 L 66 141 L 50 141 Z" rx="3" fill="url(#${u}-chrome)" stroke="#38bdf8" stroke-width="1.4"/>
+        <!-- 车门缝线与把手 -->
+        <path d="M 186 94 L 184 140 M 274 94 L 274 140" fill="none" stroke="rgba(6,10,20,0.74)" stroke-width="1.3"/>
+        <rect x="194" y="106" width="13" height="2.6" rx="1.3" fill="#0b101d" stroke="rgba(255,255,255,0.4)" stroke-width="0.6"/>
+        <!-- 座舱玻璃与斜切高光 -->
+        <path d="M 162 70 L 244 70 L 278 93 L 132 93 Z" fill="url(#${u}-glass)" stroke="#d8f3ff" stroke-width="1.4"/>
+        ${glassSheen('172,71 192,71 168,92 150,92', '200,71 210,71 186,92 176,92')}
+        <line x1="204" y1="70" x2="198" y2="93" stroke="#090d16" stroke-width="3.8"/>
+        <!-- 外露中冷器 + 碳纤风刀 -->
+        <rect x="376" y="121" width="17" height="16" rx="2" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.2"/>
+        <path d="M 378 125 H 391 M 378 129 H 391 M 378 133 H 391" stroke="#334155" stroke-width="1.2"/>
+        <path d="M 372 128 L 400 134 M 370 134 L 400 140" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+        <!-- 氙气双透镜前灯 + R34 大小四圆 LED 尾灯 + 钛合金烤蓝炮筒 -->
+        ${headlightBeam(392, 111)}
+        <g filter="url(#${u}-led-glow)">
+          <polygon points="370,103 392,107 390,116 368,113" fill="#38bdf8"/>
+          <polygon points="373,105 390,108 388,114 372,112" fill="#ffffff"/>
+          <circle cx="65" cy="107" r="5.5" fill="#ff1744" stroke="#ffd6de" stroke-width="1.1"/>
+          <circle cx="77" cy="109" r="4" fill="#ff1744" stroke="#ffd6de" stroke-width="1"/>
+        </g>
+        <rect x="46" y="131" width="18" height="9.5" rx="3" fill="url(#${u}-chrome)" stroke="#38bdf8" stroke-width="1.4"/>
       `;
     },
   },
 
-  /* 5. 勒芒幻影原型车 (gt-hyper) —— 水滴形战斗机座舱 + 贯通式中央鲨鱼鳍导流板 + 高耸轮拱 */
+  /* 5. 勒芒幻影 (gt-hyper) —— LMP 水滴座舱 + 碳纤中央鲨鱼鳍 */
   'gt-hyper': {
     rearWheel: { x: 116, y: 144, r: 29 },
     frontWheel: { x: 328, y: 144, r: 29 },
-    exhaust: { x: 58, y: 130, dual: true },
-    spoilerMount: { x: 74, y: 92 },
-    underGlow: { x1: 82, x2: 364, y: 151 },
+    exhaust: { x: 54, y: 129 },
+    engine: { x: 172, y: 94 },
+    spoilerMount: { x: 72, y: 92 },
+    underGlow: { x1: 82, x2: 366, y: 151 },
     drawBody(u, p) {
       return `
-        <!-- LMP1 碳纤维文丘里底盘风道 -->
-        <path d="M 50 138 L 78 148 L 374 148 L 406 138 L 392 128 L 58 128 Z" fill="#090d16" stroke="#24d6c4" stroke-width="1.2"/>
-        <!-- 中央巨型空气动力学鲨鱼鳍 (LMP Shark Fin) -->
-        <path d="M 72 86 L 194 64 L 194 98 L 72 104 Z" fill="#0e172a" stroke="${p.accent}" stroke-width="1.8"/>
-        <line x1="92" y1="90" x2="176" y2="74" stroke="${p.trim}" stroke-width="2" opacity="0.85"/>
-        <!-- 勒芒双峰高耸轮拱与低趴中段车身 -->
-        <path d="M 58 132 L 64 102 C 92 86, 134 86, 160 104 L 284 104 C 310 86, 354 88, 398 124
-                 L 402 138 L 364 144 A 34 34 0 0 0 292 144 L 152 144 A 34 34 0 0 0 80 144 L 58 138 Z"
-              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.5)" stroke-width="1.6" stroke-linejoin="round"/>
-        <!-- 战斗机水滴形全景座舱罩 (Teardrop Canopy) -->
-        <path d="M 158 102 C 176 60, 246 58, 286 102 Z" fill="url(#${u}-glass)" stroke="#a5f3fc" stroke-width="1.6"/>
-        <path d="M 178 90 C 194 68, 236 68, 262 90" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2"/>
-        <!-- 勒芒原型车流线拉花与号码牌 -->
+        <!-- 文丘里碳纤底盘风道 -->
+        <path d="M 48 138 L 76 149 L 376 149 L 410 138 L 394 127 L 56 127 Z" fill="url(#${u}-carbon)" stroke="#24d6c4" stroke-width="1.2"/>
+        <!-- 碳纤维中央空气动力学鲨鱼鳍 -->
+        <path d="M 70 85 L 196 62 L 196 98 L 70 104 Z" fill="url(#${u}-carbon)" stroke="${p.accent}" stroke-width="1.6"/>
+        <line x1="88" y1="89" x2="180" y2="72" stroke="${p.trim}" stroke-width="2" opacity="0.88"/>
+        <!-- 双峰高耸轮拱与低趴流线车体 -->
+        <path d="M 56 132 L 62 101 C 92 84, 134 84, 160 103 L 284 103 C 310 84, 356 86, 400 124
+                 L 404 138 L 364 144 A 33 33 0 0 0 293 144 L 151 144 A 33 33 0 0 0 80 144 L 56 138 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.5)" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M 62 101 C 92 84, 134 84, 160 103 L 284 103 C 310 84, 356 86, 400 124 L 58 122 Z" fill="url(#${u}-spec)" opacity="0.86"/>
+        <!-- 轮拱泄压百叶槽 + 蝶翼门缝线 -->
+        <g stroke="#090d16" stroke-width="1.9" stroke-linecap="round">
+          <line x1="320" y1="95" x2="328" y2="100"/><line x1="328" y1="96" x2="336" y2="101"/>
+          <line x1="108" y1="93" x2="116" y2="98"/><line x1="116" y1="94" x2="124" y2="99"/>
+        </g>
+        <path d="M 184 103 L 178 139 M 272 103 L 278 139" fill="none" stroke="rgba(6,10,20,0.75)" stroke-width="1.3"/>
+        <!-- 水滴形全景座舱玻璃与斜切反光 -->
+        <path d="M 156 102 C 174 58, 248 56, 288 102 Z" fill="url(#${u}-glass)" stroke="#a5f3fc" stroke-width="1.5"/>
+        ${glassSheen('184,68 206,65 182,101 164,101', '214,65 226,67 202,101 190,101')}
+        <line x1="226" y1="62" x2="236" y2="102" stroke="#090d16" stroke-width="2.6"/>
+        <!-- 勒芒耐力赛拉花与 01 赛号牌 -->
         <g class="car-livery">
-          <path d="M 154 114 C 210 104, 270 104, 386 126 L 366 134 C 266 116, 206 116, 154 124 Z" fill="${p.accent}" opacity="0.9"/>
-          <rect x="206" y="108" width="32" height="20" rx="3" fill="#ffffff" stroke="${p.trim}" stroke-width="1.5"/>
-          <text x="222" y="123" font-size="13" font-weight="900" text-anchor="middle" fill="#090d16" font-family="Arial Black, system-ui">01</text>
+          <path d="M 154 114 C 210 104, 270 104, 388 126 L 368 134 C 266 116, 206 116, 154 124 Z" fill="${p.accent}" opacity="0.9"/>
+          <rect x="206" y="108" width="32" height="20" rx="3" fill="#f8fafc" stroke="${p.trim}" stroke-width="1.5"/>
+          <text x="222" y="122.5" font-size="12.5" font-weight="900" text-anchor="middle" fill="#090d16" font-family="Arial Black, system-ui">01</text>
         </g>
-        <!-- 四道激光竖条前大灯 -->
-        <g stroke="#e0faff" stroke-width="2.4" stroke-linecap="round" filter="url(#${u}-glow)">
-          <line x1="364" y1="106" x2="378" y2="116"/>
-          <line x1="372" y1="108" x2="386" y2="118"/>
+        <!-- 四道激光剑前灯 + 竖向能量尾灯带 -->
+        ${headlightBeam(392, 118)}
+        <g filter="url(#${u}-led-glow)">
+          <line x1="364" y1="104" x2="380" y2="115" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="373" y1="106" x2="389" y2="117" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="57" y1="104" x2="57" y2="128" stroke="#ff1744" stroke-width="4.2" stroke-linecap="round"/>
         </g>
-        <!-- 贯穿式尾翼端板灯带 -->
-        <line x1="60" y1="106" x2="60" y2="128" stroke="#ff1744" stroke-width="4" stroke-linecap="round" filter="url(#${u}-glow)"/>
+        <rect x="47" y="124" width="14" height="9" rx="2" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
       `;
     },
   },
 
-  /* 6. 风火轮·赛博激光 (hw-cyber) —— 未来极端折线楔形超跑 + 贯穿式霓虹灯带 + 发光装甲缝隙 */
+  /* 6. 赛博激光 (hw-cyber) —— 多面体隐身折线概念超跑 */
   'hw-cyber': {
     rearWheel: { x: 116, y: 144, r: 29 },
     frontWheel: { x: 330, y: 144, r: 29 },
-    exhaust: { x: 56, y: 128, dual: true },
-    spoilerMount: { x: 74, y: 94 },
-    underGlow: { x1: 76, x2: 374, y: 152, forceNeon: '#ff2bd6' },
+    exhaust: { x: 52, y: 128 },
+    engine: { x: 204, y: 92 },
+    spoilerMount: { x: 72, y: 94 },
+    underGlow: { x1: 76, x2: 376, y: 152, forceNeon: '#ff2bd6' },
     drawBody(u, p) {
       return `
-        <!-- 赛博装甲底盘 -->
-        <polygon points="48,136 78,149 378,149 408,136 392,126 56,126" fill="#070913" stroke="#ff2bd6" stroke-width="1.4"/>
-        <!-- 极端楔形多边形折线车身 (Origami Wedge Polygon) -->
-        <path d="M 52 132 L 72 96 L 182 70 L 266 70 L 404 124 L 396 140 L 364 144
-                 A 34 34 0 0 0 294 144 L 152 144 A 34 34 0 0 0 80 144 L 54 138 Z"
-              fill="url(#${u}-paint)" stroke="#35d6ff" stroke-width="1.6" stroke-linejoin="bevel"/>
-        <!-- 装甲折面高光与暗面 -->
-        <polygon points="72,96 182,70 266,70 342,100 156,104" fill="rgba(255,255,255,0.14)"/>
-        <polygon points="154,116 300,112 328,128 148,132" fill="#070a14" stroke="${p.accent}" stroke-width="1.2"/>
-        <!-- 赛博装甲合成激光座舱窗 -->
-        <polygon points="184,75 262,75 314,98 164,98" fill="url(#${u}-glass)" stroke="#ff2bd6" stroke-width="1.6"/>
-        <!-- 贯穿式霓虹脉冲激光灯带 (Full-Width Cyber Laser Strip) -->
-        <g class="car-livery" filter="url(#${u}-glow)">
-          <polyline points="56,114 144,104 316,104 400,124" fill="none" stroke="#ff2bd6" stroke-width="3.2"/>
-          <polyline points="56,114 144,104 316,104 400,124" fill="none" stroke="#ffffff" stroke-width="1.2"/>
-          <line x1="176" y1="122" x2="278" y2="120" stroke="#35d6ff" stroke-width="2.5"/>
+        <!-- 碳纤赛博装甲底盘 -->
+        <polygon points="46,136 76,150 380,150 412,136 394,125 54,125" fill="url(#${u}-carbon)" stroke="#ff2bd6" stroke-width="1.3"/>
+        <!-- 折纸多面体楔形主车身 -->
+        <path d="M 50 132 L 70 95 L 182 68 L 268 68 L 408 124 L 398 140 L 364 144
+                 A 33 33 0 0 0 295 144 L 151 144 A 33 33 0 0 0 80 144 L 52 138 Z"
+              fill="url(#${u}-paint)" stroke="#35d6ff" stroke-width="1.5" stroke-linejoin="bevel"/>
+        <!-- 折面明暗切割层与碳纤侧进气舱 -->
+        <polygon points="70,95 182,68 268,68 346,100 154,104" fill="url(#${u}-spec)" opacity="0.9"/>
+        <polygon points="152,115 302,111 330,128 146,133" fill="url(#${u}-carbon)" stroke="${p.accent}" stroke-width="1.2"/>
+        <!-- 剪刀门装甲缝线 -->
+        <polyline points="178,98 168,120 176,141" fill="none" stroke="#050811" stroke-width="1.6"/>
+        <polyline points="282,98 296,120 284,141" fill="none" stroke="#050811" stroke-width="1.6"/>
+        <!-- 合成激光装甲窗与斜切高光 -->
+        <polygon points="184,73 264,73 318,98 162,98" fill="url(#${u}-glass)" stroke="#ff2bd6" stroke-width="1.5"/>
+        ${glassSheen('194,74 214,74 190,97 172,97', '222,74 234,74 210,97 198,97')}
+        <!-- 贯穿式霓虹激光灯带 + 等离子推进器 -->
+        ${headlightBeam(400, 124)}
+        <g filter="url(#${u}-led-glow)">
+          <polyline points="52,113 144,103 318,103 404,124" fill="none" stroke="#ff2bd6" stroke-width="3.6"/>
+          <polyline points="52,113 144,103 318,103 404,124" fill="none" stroke="#ffffff" stroke-width="1.3"/>
+          <line x1="176" y1="122" x2="278" y2="120" stroke="#35d6ff" stroke-width="2.4"/>
         </g>
-        <!-- 等离子推进尾喷口 -->
-        <polygon points="48,120 64,118 64,134 48,132" fill="#090d1a" stroke="#35d6ff" stroke-width="1.8" filter="url(#${u}-glow)"/>
+        <polygon points="44,119 62,117 62,135 44,133" fill="#090d1a" stroke="#35d6ff" stroke-width="1.8" filter="url(#${u}-led-glow)"/>
       `;
     },
   },
 
-  /* 7. F1 传奇方程式 (f1-apex) —— 开放式车轮 + 空气动力学下垂鼻锥 + Halo 钛合金座舱保护架 + 侧箱与高耸进气道 */
+  /* 7. 传奇方程式 (f1-apex) —— 开放式车轮空气动力学巅峰 */
   'f1-apex': {
     rearWheel: { x: 112, y: 142, r: 31 },
     frontWheel: { x: 336, y: 142, r: 30 },
-    exhaust: { x: 54, y: 126, dual: false },
-    spoilerMount: { x: 68, y: 88 },
-    underGlow: { x1: 88, x2: 364, y: 151 },
+    exhaust: { x: 50, y: 126 },
+    engine: { x: 186, y: 92 },
+    spoilerMount: { x: 66, y: 88 },
+    underGlow: { x1: 88, x2: 366, y: 151 },
     drawBody(u, p) {
       return `
-        <!-- 碳纤维底板 (Floor & Plank) 与前鼻翼托架 -->
-        <path d="M 60 142 L 352 142 L 360 136 L 64 136 Z" fill="#0b0e17" stroke="#334155" stroke-width="1.2"/>
-        <!-- F1 高耸引擎进气道 (Airbox) + 鲨鱼鳍 + 下沉式侧箱 + 细长下垂前鼻锥 -->
-        <path d="M 64 134 L 70 112 L 138 106 L 176 70 L 204 70 L 214 96 L 266 102 L 382 122 L 408 130 L 406 136
+        <!-- 碳纤维文丘里底板与破风端板 -->
+        <path d="M 56 143 L 356 143 L 366 135 L 62 135 Z" fill="url(#${u}-carbon)" stroke="#475569" stroke-width="1.2"/>
+        <!-- 高耸进气道 + 鲨鱼鳍 + 下垂空气动力学鼻锥 -->
+        <path d="M 62 134 L 68 110 L 138 104 L 176 68 L 206 68 L 216 95 L 268 101 L 386 121 L 412 130 L 410 136
                  L 292 136 L 278 138 L 146 138 Z"
-              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.5)" stroke-width="1.5" stroke-linejoin="round"/>
-        <!-- 侧箱空气动力学下切雕塑风道 (Sidepod Undercut) -->
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.5)" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M 138 104 L 176 68 L 206 68 L 216 95 L 386 121 L 142 118 Z" fill="url(#${u}-spec)" opacity="0.85"/>
+        <!-- 下切雕塑侧箱风道与散热百叶 -->
         <g class="car-livery">
-          <path d="M 152 114 C 190 108, 240 110, 286 122 L 276 136 L 148 136 Z" fill="#0d1322" stroke="${p.trim}" stroke-width="1.5"/>
-          <path d="M 140 106 L 182 72 L 194 72 L 166 106 Z" fill="${p.accent}"/>
-          <path d="M 266 108 L 392 126 L 386 131 L 264 114 Z" fill="${p.trim}"/>
+          <path d="M 150 113 C 190 107, 242 109, 288 122 L 278 137 L 146 137 Z" fill="url(#${u}-carbon)" stroke="${p.trim}" stroke-width="1.4"/>
+          <path d="M 140 105 L 182 70 L 196 70 L 166 105 Z" fill="${p.accent}"/>
+          <path d="M 266 107 L 396 126 L 390 131 L 264 114 Z" fill="${p.trim}"/>
         </g>
-        <!-- 开放式前后碳纤维多连杆叉臂悬挂 -->
+        <g stroke="#334155" stroke-width="1.6">
+          <line x1="176" y1="116" x2="182" y2="122"/><line x1="184" y1="116" x2="190" y2="122"/><line x1="192" y1="116" x2="198" y2="122"/>
+        </g>
+        <!-- 碳纤维双叉臂推杆悬挂 -->
         <g stroke="#1e293b" stroke-width="2.6" stroke-linecap="round">
-          <line x1="296" y1="120" x2="336" y2="138"/>
-          <line x1="296" y1="132" x2="336" y2="144"/>
-          <line x1="146" y1="118" x2="112" y2="138"/>
-          <line x1="146" y1="132" x2="112" y2="144"/>
+          <line x1="296" y1="119" x2="336" y2="138"/><line x1="296" y1="132" x2="336" y2="144"/>
+          <line x1="146" y1="117" x2="112" y2="138"/><line x1="146" y1="132" x2="112" y2="144"/>
         </g>
-        <!-- 车手头盔与 Halo 钛合金安全拱架 -->
-        <circle cx="226" cy="94" r="9.5" fill="${p.trim}" stroke="#ffffff" stroke-width="1.5"/>
-        <path d="M 228 90 L 236 92 L 235 97 L 227 96 Z" fill="#090d16"/>
-        <path d="M 206 96 C 222 80, 246 82, 264 102 M 238 86 L 244 100"
-              fill="none" stroke="#e2e8f0" stroke-width="3.5" stroke-linecap="round"/>
-        <!-- 多层碳纤维前定风翼 (Multi-Element Front Wing) -->
-        <path d="M 366 132 L 416 128 L 418 142 L 364 142 Z" fill="#0f172a" stroke="${p.trim}" stroke-width="1.5"/>
-        <line x1="370" y1="137" x2="414" y2="135" stroke="${p.accent}" stroke-width="2"/>
-        <!-- FIA 尾部高频闪烁雨灯 + 中置单出涡轮排气管 -->
-        <rect x="55" y="128" width="6" height="10" rx="1.5" fill="#ff1744" filter="url(#${u}-glow)"/>
-        <path d="M 52 120 L 66 120 L 66 127 L 52 127 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
-        <!-- 鼻锥冠军 1 号 -->
-        <text x="312" y="123" font-size="13" font-weight="900" font-style="italic" fill="#ffffff" font-family="Arial Black, system-ui">1</text>
+        <!-- 车手头盔与钛合金 Halo 拱架 -->
+        <circle cx="226" cy="93" r="9.5" fill="${p.trim}" stroke="#ffffff" stroke-width="1.4"/>
+        <path d="M 228 89 L 236 91 L 235 96 L 227 95 Z" fill="url(#${u}-glass)"/>
+        <path d="M 206 95 C 222 79, 246 81, 266 101 M 238 85 L 244 99" fill="none" stroke="url(#${u}-chrome)" stroke-width="3.6" stroke-linecap="round"/>
+        <!-- 三层碳纤维前定风翼 -->
+        <path d="M 366 131 L 420 127 L 422 142 L 364 142 Z" fill="url(#${u}-carbon)" stroke="${p.trim}" stroke-width="1.4"/>
+        <line x1="370" y1="136.5" x2="418" y2="134.5" stroke="${p.accent}" stroke-width="2"/>
+        <!-- FIA 尾部高频 LED 雨灯 + 中置涡轮排气管 -->
+        <g filter="url(#${u}-led-glow)">
+          <rect x="52" y="128" width="6" height="10" rx="1.5" fill="#ff1744"/>
+          <circle cx="414" cy="131" r="2" fill="#38bdf8"/>
+        </g>
+        <rect x="46" y="119" width="18" height="7.5" rx="2" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
+        <text x="312" y="122" font-size="12.5" font-weight="900" font-style="italic" fill="#ffffff" font-family="Arial Black, system-ui">1</text>
       `;
     },
   },
 
-  /* 8. 风火轮·黄金暴龙 (hw-dragon) —— 终极隐藏款：暴龙装甲头骨车头 + 背脊金色龙鳞棘刺 + 龙翼尾翼 + 黄金电镀光泽 */
+  /* 8. 黄金暴龙 (hw-dragon) —— 50 关终极传奇装甲神兽 */
   'hw-dragon': {
     rearWheel: { x: 116, y: 144, r: 31 },
     frontWheel: { x: 332, y: 144, r: 28 },
-    exhaust: { x: 56, y: 128, dual: true },
-    spoilerMount: { x: 78, y: 90 },
-    underGlow: { x1: 82, x2: 368, y: 152, forceNeon: '#ffd54a' },
+    exhaust: { x: 52, y: 128 },
+    engine: { x: 248, y: 88 },
+    spoilerMount: { x: 76, y: 90 },
+    underGlow: { x1: 82, x2: 370, y: 152, forceNeon: '#ffd54a' },
     drawBody(u, p) {
       return `
-        <!-- 龙爪底盘与后部黄金排刺 -->
-        <path d="M 52 138 L 80 149 L 372 149 L 398 138 L 386 126 L 60 126 Z" fill="#1c1406" stroke="#ffd54a" stroke-width="1.4"/>
-        <!-- 背脊一排黄金暴龙背刺 (Golden Dorsal Spikes) -->
-        <path d="M 96 92 L 112 72 L 124 88 L 144 64 L 158 82 L 180 56 L 196 76 L 218 54 L 234 76 Z"
-              fill="url(#${u}-gold-chrome)" stroke="#fff3b0" stroke-width="1.3"/>
-        <!-- 暴龙装甲流线车身 + 巨口獠牙车头 -->
-        <path d="M 58 134 L 68 94 L 144 84 L 194 68 L 266 72 L 322 92 L 396 104 L 378 118 L 402 126 L 386 140 L 364 144
-                 A 33 33 0 0 0 296 144 L 152 144 A 36 36 0 0 0 80 144 L 58 138 Z"
-              fill="url(#${u}-paint)" stroke="#fff3b0" stroke-width="1.8" stroke-linejoin="round"/>
-        <!-- 黄金电镀龙翼侧甲拉花 -->
-        <g class="car-livery">
-          <path d="M 148 118 L 246 96 L 232 112 L 292 104 L 262 122 L 312 118 L 254 134 L 146 132 Z"
+        <!-- 碳纤黑金龙爪底盘与后扩散刺 -->
+        <path d="M 48 138 L 78 150 L 374 150 L 402 138 L 388 125 L 56 125 Z" fill="url(#${u}-carbon)" stroke="#ffd54a" stroke-width="1.4"/>
+        <!-- 黄金电镀龙鳞背脊棘刺 -->
+        <path d="M 94 92 L 110 70 L 122 87 L 144 62 L 158 81 L 180 54 L 196 75 L 220 52 L 236 75 Z"
+              fill="url(#${u}-gold-chrome)" stroke="#fffbeb" stroke-width="1.3" filter="url(#${u}-chrome-shadow)"/>
+        <!-- 暴龙重装流线车身 + 巨颚獠牙前鼻 -->
+        <path d="M 54 134 L 66 93 L 144 83 L 194 67 L 268 71 L 324 91 L 400 104 L 380 118 L 406 126 L 388 140 L 364 144
+                 A 32 32 0 0 0 296 144 L 152 144 A 35 35 0 0 0 80 144 L 54 138 Z"
+              fill="url(#${u}-paint)" stroke="#fff3b0" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M 66 93 L 194 67 L 268 71 L 396 104 L 380 118 L 58 118 Z" fill="url(#${u}-spec)" opacity="0.9"/>
+        <!-- 龙鳃导流风道 + 装甲门缝线 + 黄金电镀龙翼侧甲 -->
+        <path d="M 182 94 L 174 122 L 182 140 M 280 94 L 288 120 L 278 140" fill="none" stroke="rgba(10,6,0,0.75)" stroke-width="1.5"/>
+        <g class="car-livery" filter="url(#${u}-chrome-shadow)">
+          <path d="M 148 118 L 246 96 L 232 112 L 294 104 L 262 122 L 314 118 L 254 134 L 146 132 Z"
                 fill="url(#${u}-gold-chrome)" stroke="#ffffff" stroke-width="1"/>
         </g>
-        <!-- 琥珀红龙晶座舱玻璃 -->
-        <path d="M 196 73 L 262 76 L 298 94 L 176 94 Z" fill="url(#${u}-glass)" stroke="#fde047" stroke-width="1.6"/>
-        <!-- 暴龙怒目激光眼 + 镀金上下颚獠牙 -->
-        <polygon points="354,100 376,104 362,111" fill="#ff1744" stroke="#fde047" stroke-width="1.2" filter="url(#${u}-glow)"/>
-        <polygon points="374,116 380,125 385,117 391,126 396,118" fill="url(#${u}-chrome)" stroke="#78350f" stroke-width="1"/>
-        <!-- 龙息双排气管 -->
-        <path d="M 46 120 L 66 118 L 66 136 L 46 134 Z" fill="url(#${u}-gold-chrome)" stroke="#fff" stroke-width="1.2"/>
+        <!-- 龙晶座舱玻璃与斜切高光 -->
+        <path d="M 196 72 L 264 75 L 302 94 L 174 94 Z" fill="url(#${u}-glass)" stroke="#fde047" stroke-width="1.5"/>
+        ${glassSheen('206,73 226,74 202,93 184,93', '234,74 244,75 220,93 210,93')}
+        <!-- 暴龙激光竖瞳 + 镀铬利齿 + 龙息双排气管 -->
+        ${headlightBeam(396, 108)}
+        <g filter="url(#${u}-led-glow)">
+          <polygon points="354,99 380,104 364,112" fill="#ff1744" stroke="#fde047" stroke-width="1.1"/>
+          <polygon points="360,101 375,104 365,109" fill="#ffffff"/>
+          <path d="M 55 102 L 72 99 L 68 112 L 54 112 Z" fill="#ff1744"/>
+        </g>
+        <polygon points="376,116 382,126 388,117 394,127 400,118" fill="url(#${u}-chrome)" stroke="#78350f" stroke-width="1"/>
+        <path d="M 42 119 L 64 117 L 64 137 L 42 135 Z" fill="url(#${u}-gold-chrome)" stroke="#ffffff" stroke-width="1.2"/>
       `;
     },
   },
@@ -486,26 +590,46 @@ export class Car {
   setWheels(id) { this.setConfig({ wheels: id }); }
   setFlame(id) { this.setConfig({ flame: id }); }
 
-  /** Reach 听牌时刻：赛车原地拉高转速蓄力高频颤动 */
   setReach(on) {
     this.reachMode = !!on;
   }
 
-  /** 音乐底鼓触发的车身节拍律动 */
   pulseBeat(strength = 1) {
     this.beatPulse = Math.max(this.beatPulse, strength);
     this.susp.impulse(-38 * strength);
     this.squash.set(1 + 0.045 * strength);
   }
 
+  /**
+   * 将当前车模的引擎舱与排气管 SVG 坐标精确换算为舞台像素坐标（供 NOS 合体与尾焰粒子对齐）
+   */
+  getStageAnchors(stageEl) {
+    if (!this.svg || !stageEl) return null;
+    const sr = stageEl.getBoundingClientRect();
+    const cr = this.svg.getBoundingClientRect();
+    const bp = this.blueprint || CAR_BLUEPRINTS['hw-twinflame'];
+    const mapPt = (pt) => ({
+      x: cr.left - sr.left + ((pt.x - CAR_VIEWBOX.x) / CAR_VIEWBOX.w) * cr.width,
+      y: cr.top - sr.top + ((pt.y - CAR_VIEWBOX.y) / CAR_VIEWBOX.h) * cr.height,
+    });
+    return {
+      engine: mapPt(bp.engine || { x: 310, y: 92 }),
+      exhaust: mapPt(bp.exhaust || { x: 56, y: 132 }),
+    };
+  }
+
   /* -------------------------------------------------------------- */
-  /* 分层 SVG 构建                                                   */
+  /* 模块化分层 SVG 构建                                             */
   /* -------------------------------------------------------------- */
 
   _build() {
     if (!this.container) return;
+    this.container.style.overflow = 'visible';
+
     const model = CARS.find((c) => c.id === this.config.car) || CARS[0];
     const bp = CAR_BLUEPRINTS[model.id] || CAR_BLUEPRINTS['hw-twinflame'];
+    this.blueprint = bp;
+
     const paint = PAINT_COLORS[this.config.paint] || PAINT_COLORS['flame-orange'];
     const flame = FLAME_COLORS[this.config.flame] || FLAME_COLORS.blue;
     const u = this.uid;
@@ -521,113 +645,112 @@ export class Car {
     const underColor = bp.underGlow.forceNeon
       || (this.config.wheels === 'neon-disc' ? '#ff2bd6' : paint.glow);
 
+    const { x: vx, y: vy, w: vw, h: vh } = CAR_VIEWBOX;
+
     this.container.innerHTML = `
-<svg class="car-svg" viewBox="0 0 440 200" xmlns="http://www.w3.org/2000/svg" aria-label="${model.name}">
+<svg class="car-svg" viewBox="${vx} ${vy} ${vw} ${vh}" overflow="visible" style="overflow:visible" xmlns="http://www.w3.org/2000/svg" aria-label="${model.name}">
   <defs>
-    <!-- 车身主涂装渐变 -->
-    <linearGradient id="${u}-paint" x1="0.1" y1="0" x2="0.25" y2="1">
+    <!-- 金属车漆多阶线性渐变 -->
+    <linearGradient id="${u}-paint" x1="0.12" y1="0" x2="0.22" y2="1">
       ${paintStops}
     </linearGradient>
-    <!-- 高光镀铬渐变 -->
+    <!-- 清漆曲面径向高光层 -->
+    <radialGradient id="${u}-spec" cx="0.56" cy="0.16" r="0.62">
+      <stop offset="0%" stop-color="${paint.spec}"/>
+      <stop offset="55%" stop-color="rgba(255,255,255,0.08)"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+    </radialGradient>
+    <!-- 碳纤维斜纹编织图案 -->
+    <pattern id="${u}-carbon" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+      <rect width="6" height="6" fill="#090d16"/>
+      <rect x="0" y="0" width="3" height="3" fill="#1e293b"/>
+      <rect x="3" y="3" width="3" height="3" fill="#172033"/>
+      <line x1="0" y1="0" x2="6" y2="0" stroke="rgba(255,255,255,0.07)" stroke-width="0.6"/>
+    </pattern>
+    <!-- 高对比天际线镀铬渐变 -->
     <linearGradient id="${u}-chrome" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="38%" stop-color="#cbd5e1"/>
-      <stop offset="52%" stop-color="#475569"/>
-      <stop offset="85%" stop-color="#f1f5f9"/>
-      <stop offset="100%" stop-color="#64748b"/>
+      <stop offset="36%" stop-color="#dbeafe"/>
+      <stop offset="50%" stop-color="#334155"/>
+      <stop offset="82%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#475569"/>
     </linearGradient>
     <!-- 黄金电镀渐变 -->
-    <linearGradient id="${u}-gold-chrome" x1="0" y1="0" x2="0.2" y2="1">
+    <linearGradient id="${u}-gold-chrome" x1="0" y1="0" x2="0.18" y2="1">
       <stop offset="0%" stop-color="#fffbeb"/>
-      <stop offset="35%" stop-color="#ffd54a"/>
-      <stop offset="55%" stop-color="#b45309"/>
-      <stop offset="85%" stop-color="#fde047"/>
+      <stop offset="34%" stop-color="#ffd54a"/>
+      <stop offset="52%" stop-color="#92400e"/>
+      <stop offset="84%" stop-color="#fde047"/>
       <stop offset="100%" stop-color="#78350f"/>
     </linearGradient>
-    <!-- 座舱防炫目玻璃渐变 -->
-    <linearGradient id="${u}-glass" x1="0" y1="0" x2="0.2" y2="1">
-      <stop offset="0%" stop-color="#e0faff" stop-opacity="0.95"/>
-      <stop offset="45%" stop-color="#38bdf8" stop-opacity="0.82"/>
-      <stop offset="100%" stop-color="#0b1e36" stop-opacity="0.96"/>
-    </linearGradient>
-    <!-- 轮胎橡胶径向渐变 -->
-    <radialGradient id="${u}-tire">
-      <stop offset="55%" stop-color="#1e2430"/>
-      <stop offset="82%" stop-color="#0f131a"/>
-      <stop offset="96%" stop-color="#283040"/>
-      <stop offset="100%" stop-color="#07090e"/>
+    <!-- 制动盘拉丝钢径向渐变 -->
+    <radialGradient id="${u}-rotor">
+      <stop offset="30%" stop-color="#1e293b"/>
+      <stop offset="55%" stop-color="#94a3b8"/>
+      <stop offset="82%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#475569"/>
     </radialGradient>
-    <!-- 氮气尾焰渐变 -->
-    <linearGradient id="${u}-flame" x1="1" y1="0" x2="0" y2="0">
+    <!-- 防炫目镀膜座舱玻璃渐变 -->
+    <linearGradient id="${u}-glass" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0%" stop-color="#e0faff" stop-opacity="0.96"/>
+      <stop offset="42%" stop-color="#0ea5e9" stop-opacity="0.84"/>
+      <stop offset="100%" stop-color="#061124" stop-opacity="0.97"/>
+    </linearGradient>
+    <!-- 车头大灯投射光束渐变 -->
+    <linearGradient id="beam-grad" x1="0" y1="0.5" x2="1" y2="0.5">
+      <stop offset="0%" stop-color="#e0faff" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+    <!-- 地面多层环境遮蔽接触阴影渐变 -->
+    <radialGradient id="${u}-ao">
+      <stop offset="0%" stop-color="rgba(0,0,0,0.82)"/>
+      <stop offset="58%" stop-color="rgba(0,0,0,0.46)"/>
+      <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
+    </radialGradient>
+    <!-- 氮气尾焰水平能量渐变 -->
+    <linearGradient id="${u}-flame" x1="1" y1="0.5" x2="0" y2="0.5">
       ${flameStops}
     </linearGradient>
-    <!-- 霓虹发光滤镜 -->
-    <filter id="${u}-glow" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="4.5" result="b"/>
+    <!-- 宽域 userSpaceOnUse LED 与尾焰发光滤镜（彻底杜绝滤镜边界裁剪） -->
+    <filter id="${u}-led-glow" filterUnits="userSpaceOnUse" x="-40" y="-10" width="520" height="210">
+      <feGaussianBlur stdDeviation="3.8" result="b"/>
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
-    <!-- 镀铬零件投影 -->
-    <filter id="${u}-chrome-shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.55"/>
+    <filter id="${u}-flame-glow" filterUnits="userSpaceOnUse" x="-340" y="20" width="440" height="190">
+      <feGaussianBlur stdDeviation="5.2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="${u}-chrome-shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.4" flood-color="#000000" flood-opacity="0.58"/>
     </filter>
   </defs>
 
-  <!-- 赛道地面接触阴影与霓虹底盘反射 -->
-  <ellipse cx="228" cy="174" rx="168" ry="13" fill="rgba(0,0,0,0.58)"/>
-  <ellipse class="car-underglow" cx="228" cy="171" rx="142" ry="7" fill="${underColor}" opacity="0.38" filter="url(#${u}-glow)"/>
+  <!-- ==================== LAYER 0: 多层地面接触阴影与霓虹底盘漫反射 ==================== -->
+  <ellipse cx="228" cy="176" rx="184" ry="16" fill="url(#${u}-ao)"/>
+  <ellipse cx="${bp.rearWheel.x}" cy="${bp.rearWheel.y + bp.rearWheel.r + 1}" rx="34" ry="5.5" fill="rgba(0,0,0,0.75)"/>
+  <ellipse cx="${bp.frontWheel.x}" cy="${bp.frontWheel.y + bp.frontWheel.r + 1}" rx="32" ry="5.5" fill="rgba(0,0,0,0.75)"/>
+  <ellipse class="car-underglow" cx="226" cy="171" rx="146" ry="7.5" fill="${underColor}" opacity="0.4" filter="url(#${u}-led-glow)"/>
 
-  <!-- 整体侧倾旋转层 (Roll / Tilt Layer) -->
+  <!-- 整体侧倾旋转层 -->
   <g class="car-tilt" style="transform-origin:224px 136px">
 
-    <!-- ==================== LAYER 1: 独立氮气尾焰层 (Nitro Flame Layer — 车尾向左侧 -X 猛烈喷射) ==================== -->
-    <g class="car-flame" style="transform-origin:${bp.exhaust.x}px ${bp.exhaust.y}px" filter="url(#${u}-glow)">
-      <!-- 外层超音速等离子火舌（向左侧 -X 延伸拉长） -->
-      <path d="M ${bp.exhaust.x} ${bp.exhaust.y - 12}
-               C ${bp.exhaust.x - 32} ${bp.exhaust.y - 20}, ${bp.exhaust.x - 74} ${bp.exhaust.y - 10}, -14 ${bp.exhaust.y}
-               C ${bp.exhaust.x - 74} ${bp.exhaust.y + 10}, ${bp.exhaust.x - 32} ${bp.exhaust.y + 20}, ${bp.exhaust.x} ${bp.exhaust.y + 12} Z"
-            fill="url(#${u}-flame)" opacity="0.96"/>
-      <!-- 次外层后掠流光焰尾 -->
-      <path d="M ${bp.exhaust.x} ${bp.exhaust.y - 8}
-               C ${bp.exhaust.x - 24} ${bp.exhaust.y - 12}, ${bp.exhaust.x - 56} ${bp.exhaust.y - 5}, 0 ${bp.exhaust.y}
-               C ${bp.exhaust.x - 56} ${bp.exhaust.y + 5}, ${bp.exhaust.x - 24} ${bp.exhaust.y + 12}, ${bp.exhaust.x} ${bp.exhaust.y + 8} Z"
-            fill="url(#${u}-flame)" opacity="0.88"/>
-      <!-- 高温白炽内芯 -->
-      <path d="M ${bp.exhaust.x} ${bp.exhaust.y - 5.5}
-               L ${Math.max(8, bp.exhaust.x - 52)} ${bp.exhaust.y}
-               L ${bp.exhaust.x} ${bp.exhaust.y + 5.5} Z"
-            fill="${flame.core}" opacity="0.95"/>
-      <!-- 马赫环激波菱形晶格 (Shock Diamonds，沿左侧尾流排列) -->
-      <polygon points="${bp.exhaust.x - 14},${bp.exhaust.y} ${bp.exhaust.x - 22},${bp.exhaust.y - 4.2} ${bp.exhaust.x - 30},${bp.exhaust.y} ${bp.exhaust.x - 22},${bp.exhaust.y + 4.2}"
-               fill="${flame.diamond}" opacity="0.92"/>
-      <polygon points="${bp.exhaust.x - 33},${bp.exhaust.y} ${bp.exhaust.x - 40},${bp.exhaust.y - 3.2} ${bp.exhaust.x - 47},${bp.exhaust.y} ${bp.exhaust.x - 40},${bp.exhaust.y + 3.2}"
-               fill="#ffffff" opacity="0.88"/>
-      <polygon points="${bp.exhaust.x - 49},${bp.exhaust.y} ${bp.exhaust.x - 54},${bp.exhaust.y - 2.2} ${bp.exhaust.x - 59},${bp.exhaust.y} ${bp.exhaust.x - 54},${bp.exhaust.y + 2.2}"
-               fill="${flame.diamond}" opacity="0.78"/>
-    </g>
+    <!-- ==================== LAYER 1: 零裁剪高能氮气尾焰与动态等离子粒子层 ==================== -->
+    ${this._flameLayer(bp.exhaust.x, bp.exhaust.y, flame, u)}
 
-    <!-- ==================== LAYER 2: 独立悬挂弹簧与刹车盘卡钳层 (Suspension Layer) ==================== -->
-    <g class="car-suspension">
-      ${this._suspensionUnit(bp.rearWheel.x, bp.rearWheel.y, bp.rearWheel.r, paint.accent)}
-      ${this._suspensionUnit(bp.frontWheel.x, bp.frontWheel.y, bp.frontWheel.r, paint.accent)}
-    </g>
-
-    <!-- ==================== LAYER 3: 独立车身、尾翼与涂装层 (Body + Spoiler + Livery Layer) ==================== -->
+    <!-- ==================== LAYER 2: 独立车身、碳纤维空气套件、尾翼与涂装层 ==================== -->
     <g class="car-body" style="transform-origin:220px 140px">
-      <!-- 独立尾翼改装层 (Spoiler Layer) -->
       <g class="car-spoiler">
-        ${this._spoiler(bp.spoilerMount.x, bp.spoilerMount.y, paint)}
+        ${this._spoiler(bp.spoilerMount.x, bp.spoilerMount.y, paint, u)}
       </g>
-      <!-- 车型专属矢量车身与涂装 -->
       ${bp.drawBody(u, paint)}
-      <!-- 底盘霓虹灯管 -->
       <line x1="${bp.underGlow.x1}" y1="${bp.underGlow.y}" x2="${bp.underGlow.x2}" y2="${bp.underGlow.y}"
-            stroke="${underColor}" stroke-width="2.8" stroke-linecap="round" opacity="0.92" filter="url(#${u}-glow)"/>
+            stroke="${underColor}" stroke-width="2.8" stroke-linecap="round" opacity="0.92" filter="url(#${u}-led-glow)"/>
     </g>
 
-    <!-- ==================== LAYER 4: 独立前后车轮旋转层 (Wheels Layer) ==================== -->
+    <!-- ==================== LAYER 3: 独立高精度制动盘、静止卡钳与旋转轮毂外胎系统 ==================== -->
     <g class="car-wheels">
-      ${this._wheel(bp.rearWheel.x, bp.rearWheel.y, bp.rearWheel.r)}
-      ${this._wheel(bp.frontWheel.x, bp.frontWheel.y, bp.frontWheel.r)}
+      ${this._wheelAssembly(bp.rearWheel.x, bp.rearWheel.y, bp.rearWheel.r, false, paint, u)}
+      ${this._wheelAssembly(bp.frontWheel.x, bp.frontWheel.y, bp.frontWheel.r, true, paint, u)}
     </g>
 
   </g>
@@ -635,150 +758,238 @@ export class Car {
 
     this.svg = this.container.querySelector('svg');
     this.bodyEl = this.svg.querySelector('.car-body');
-    this.suspEl = this.svg.querySelector('.car-suspension');
     this.tiltEl = this.svg.querySelector('.car-tilt');
     this.flameEl = this.svg.querySelector('.car-flame');
+    this.flameParticles = Array.from(this.svg.querySelectorAll('.flame-spark'));
     this.underglowEl = this.svg.querySelector('.car-underglow');
+    this.suspEls = Array.from(this.svg.querySelectorAll('.wheel-strut'));
     this.wheelEls = Array.from(this.svg.querySelectorAll('.wheel-spin'));
   }
 
   /* -------------------------------------------------------------- */
-  /* 独立悬挂减震筒 + 打孔通风刹车盘 + 竞速卡钳                        */
+  /* 4 款氮气尾焰改装件（含马赫激波环与实时流动等离子粒子）            */
   /* -------------------------------------------------------------- */
 
-  _suspensionUnit(x, y, r, caliperColor) {
-    const discR = Math.round(r * 0.56);
+  _flameLayer(ex, ey, flame, u) {
+    const L = flame.len;
+    let shockRings = '';
+    for (let i = 0; i < flame.rings; i++) {
+      const rx = ex - 18 - i * 24;
+      shockRings += `<ellipse cx="${rx}" cy="${ey}" rx="4.5" ry="${11 - i * 2}" fill="none" stroke="${flame.diamond}" stroke-width="1.8" opacity="0.82"/>`;
+    }
+
+    let sparks = '';
+    for (let i = 0; i < 6; i++) {
+      const sy = ey + (i % 2 === 0 ? -1 : 1) * (2 + (i * 2.1) % 8);
+      const r = 1.6 + (i % 3) * 0.9;
+      const col = i % 2 === 0 ? '#ffffff' : flame.spark;
+      sparks += `<circle class="flame-spark" data-idx="${i}" cx="${ex - 16 - i * 15}" cy="${sy.toFixed(1)}" r="${r}" fill="${col}" opacity="0.9"/>`;
+    }
+
     return `
-      <g transform="translate(${x} ${y})">
-        <!-- 螺旋避震弹簧 (Coilover Spring) -->
-        <line x1="0" y1="${-r * 0.85}" x2="0" y2="0" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
-        <path d="M -4 ${-r * 0.72} L 4 ${-r * 0.62} L -4 ${-r * 0.52} L 4 ${-r * 0.42} L -4 ${-r * 0.32}"
-              fill="none" stroke="${caliperColor}" stroke-width="2" stroke-linejoin="round"/>
-        <!-- 打孔通风碳陶刹车盘 -->
-        <circle r="${discR}" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
-        <circle r="${discR * 0.7}" fill="none" stroke="#1e293b" stroke-width="1.2" stroke-dasharray="3 3"/>
-        <!-- 高性能四活塞刹车卡钳 (固定不随车轮旋转) -->
-        <path d="M ${-discR - 2} -7 L ${-discR + 5} -9 L ${-discR + 5} 3 L ${-discR - 2} 2 Z"
-              fill="#ff2a2a" stroke="#ffffff" stroke-width="0.8"/>
+      <g class="car-flame" style="transform-origin:${ex}px ${ey}px" filter="url(#${u}-flame-glow)">
+        <!-- 外层超音速等离子火舌 -->
+        <path d="M ${ex} ${ey - 12}
+                 C ${ex - L * 0.34} ${ey - 22}, ${ex - L * 0.78} ${ey - 11}, ${ex - L} ${ey}
+                 C ${ex - L * 0.78} ${ey + 11}, ${ex - L * 0.34} ${ey + 22}, ${ex} ${ey + 12} Z"
+              fill="url(#${u}-flame)" opacity="0.95"/>
+        <!-- 次外层高热激波流束 -->
+        <path d="M ${ex} ${ey - 8}
+                 C ${ex - L * 0.28} ${ey - 13}, ${ex - L * 0.65} ${ey - 6}, ${ex - L * 0.82} ${ey}
+                 C ${ex - L * 0.65} ${ey + 6}, ${ex - L * 0.28} ${ey + 13}, ${ex} ${ey + 8} Z"
+              fill="url(#${u}-flame)" opacity="0.9"/>
+        <!-- 白炽高温喷口核心 -->
+        <path d="M ${ex} ${ey - 5.2} L ${ex - L * 0.56} ${ey} L ${ex} ${ey + 5.2} Z"
+              fill="${flame.core}" opacity="0.96"/>
+        <!-- 马赫激波晶格与音爆环 -->
+        <polygon points="${ex - 14},${ey} ${ex - 23},${ey - 4.4} ${ex - 32},${ey} ${ex - 23},${ey + 4.4}" fill="${flame.diamond}" opacity="0.92"/>
+        <polygon points="${ex - 35},${ey} ${ex - 43},${ey - 3.3} ${ex - 51},${ey} ${ex - 43},${ey + 3.3}" fill="#ffffff" opacity="0.88"/>
+        <polygon points="${ex - 54},${ey} ${ex - 60},${ey - 2.3} ${ex - 66},${ey} ${ex - 60},${ey + 2.3}" fill="${flame.diamond}" opacity="0.8"/>
+        ${shockRings}
+        <!-- 动态尾流等离子火星粒子 -->
+        <g class="flame-particles">${sparks}</g>
       </g>`;
   }
 
   /* -------------------------------------------------------------- */
-  /* 4 款轮毂改装件                                                  */
+  /* 独立高精度轮毂与制动总成（卡钳/刹车盘静止，外胎纹路+多层轮辐旋转） */
   /* -------------------------------------------------------------- */
 
-  _wheel(x, y, r) {
-    const rimR = Math.round(r * 0.72);
-    let spokes = '';
+  _wheelAssembly(x, y, r, isFront, paint, u) {
+    const rimR = Math.round(r * 0.71);
+    const tireMidR = ((r + rimR) / 2).toFixed(1);
+    const tireThick = (r - rimR).toFixed(1);
+    const rotorR = (rimR * 0.78).toFixed(1);
 
+    // 打孔划线通风制动盘孔位
+    let drillHoles = '';
+    for (let i = 0; i < 6; i++) {
+      const a = i * 60;
+      drillHoles += `
+        <g transform="rotate(${a})">
+          <line x1="0" y1="${-rimR * 0.42}" x2="0" y2="${-rimR * 0.72}" stroke="#1e293b" stroke-width="1.3" stroke-linecap="round"/>
+          <circle cx="3.2" cy="${(-rimR * 0.56).toFixed(1)}" r="1" fill="#0f172a"/>
+        </g>`;
+    }
+
+    // 刹车卡钳安装角：前轮靠后侧（155°）、后轮靠前侧（25°），模拟中置重心布局，且严格在 .wheel-spin 之外保持静止！
+    const caliperAngle = isFront ? 152 : 28;
+    const cr = Number(rotorR);
+
+    // 4 款多层立体轮辐结构
+    let spokes = '';
     switch (this.config.wheels) {
       case 'bbs-gold': {
-        // BBS 金色 Y 字交叉网状轮毂
         for (let i = 0; i < 10; i++) {
           const a = i * 36;
-          spokes += `<path d="M 0 -4 L -3 ${-rimR + 2} M 0 -4 L 3 ${-rimR + 2}" transform="rotate(${a})" stroke="#ffd54a" stroke-width="1.8" stroke-linecap="round"/>`;
+          spokes += `
+            <g transform="rotate(${a})">
+              <path d="M 0 -4.5 L -3.6 ${-rimR + 2} M 0 -4.5 L 3.6 ${-rimR + 2}" stroke="#78350f" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M 0 -4.5 L -3.4 ${-rimR + 2.2} M 0 -4.5 L 3.4 ${-rimR + 2.2}" stroke="#ffd54a" stroke-width="1.5" stroke-linecap="round"/>
+            </g>`;
         }
-        spokes += `<circle r="${rimR}" fill="none" stroke="#fde047" stroke-width="2.4"/>`;
-        spokes += `<circle r="6" fill="#b45309" stroke="#ffd54a" stroke-width="1.5"/>`;
+        spokes += `
+          <circle r="${rimR}" fill="none" stroke="#e2e8f0" stroke-width="2.4"/>
+          <circle r="${rimR - 1.8}" fill="none" stroke="#ffd54a" stroke-width="1.2"/>
+          <circle r="6.2" fill="#991b1b" stroke="#ffd54a" stroke-width="1.6"/>
+          <circle r="2.2" fill="#fffbeb"/>`;
         break;
       }
       case 'flame-blade': {
-        // 风火轮火焰旋风刀锋轮毂
         for (let i = 0; i < 5; i++) {
-          spokes += `<path d="M 0 -4 C 9 -8, 14 -14, 12 ${-rimR + 1} C 5 ${-rimR + 3}, 1 -13, -3 -5 Z"
-                           transform="rotate(${i * 72})" fill="#ff7a18" stroke="#fde047" stroke-width="0.9"/>`;
+          spokes += `
+            <g transform="rotate(${i * 72})">
+              <path d="M -1 -5 C 8 -8, 13 -14, 11 ${-rimR + 1.5} C 5 ${-rimR + 3}, 1 -13, -3.5 -5.5 Z"
+                    fill="#9a3412" stroke="#431407" stroke-width="0.9"/>
+              <path d="M 0 -5.5 C 7 -8.5, 11.5 -14, 9.8 ${-rimR + 2.2} C 5.2 ${-rimR + 3.2}, 2 -12.5, -2 -5.5 Z"
+                    fill="#ff7a18" stroke="#fde047" stroke-width="0.7"/>
+            </g>`;
         }
-        spokes += `<circle r="${rimR}" fill="none" stroke="#ff7a18" stroke-width="2.2"/>`;
-        spokes += `<circle r="5.5" fill="#fff" stroke="#ff7a18" stroke-width="1.5"/>`;
+        spokes += `
+          <circle r="${rimR}" fill="none" stroke="#ff7a18" stroke-width="2.3"/>
+          <circle r="6" fill="#0f172a" stroke="#fde047" stroke-width="1.6"/>
+          <circle r="2.2" fill="#ff7a18"/>`;
         break;
       }
       case 'neon-disc': {
-        // 赛博霓虹涡扇发光封闭轮
+        // 半透明烟熏碳纤涡扇罩，既展现未来封闭涡扇质感，又隐约透出内部静止发光卡钳
+        let fins = '';
+        for (let i = 0; i < 8; i++) {
+          fins += `<line x1="0" y1="${-rimR + 2}" x2="3" y2="${-rimR + 7}" transform="rotate(${i * 45})" stroke="#35d6ff" stroke-width="1.5"/>`;
+        }
         spokes = `
-          <circle r="${rimR}" fill="#0d0b1e" stroke="#ff2bd6" stroke-width="2.6"/>
-          <circle r="${rimR * 0.62}" fill="none" stroke="#35d6ff" stroke-width="2" stroke-dasharray="8 5"/>
-          <path d="M ${-rimR + 3} 0 L ${rimR - 3} 0 M 0 ${-rimR + 3} L 0 ${rimR - 3}" stroke="#ff2bd6" stroke-width="1.8"/>
-          <circle r="6" fill="#ff2bd6"/>
-        `;
+          <circle r="${rimR - 1}" fill="#090718" fill-opacity="0.62"/>
+          ${fins}
+          <circle r="${rimR}" fill="none" stroke="#ff2bd6" stroke-width="2.5"/>
+          <circle r="${(rimR * 0.58).toFixed(1)}" fill="none" stroke="#35d6ff" stroke-width="1.8" stroke-dasharray="7 4"/>
+          <circle r="5.8" fill="#ff2bd6" stroke="#ffffff" stroke-width="1.1"/>`;
         break;
       }
       default: {
-        // 经典五辐星形竞速轮毂 (five-spoke)
+        // five-spoke 双层切削五辐竞速轮
         for (let i = 0; i < 5; i++) {
-          spokes += `<polygon points="-2.8,-5 2.8,-5 4.6,${-rimR + 1} -4.6,${-rimR + 1}" transform="rotate(${i * 72})" fill="#e2e8f0" stroke="#475569" stroke-width="0.8"/>`;
+          spokes += `
+            <g transform="rotate(${i * 72})">
+              <polygon points="-3.6,-5 3.6,-5 5.2,${-rimR + 1.5} -5.2,${-rimR + 1.5}" fill="#334155"/>
+              <polygon points="-2.4,-5.5 0.4,-5.5 3.4,${-rimR + 2} 0.8,${-rimR + 2}" fill="#f8fafc"/>
+              <polygon points="-0.4,-5.5 2.4,-5.5 -0.8,${-rimR + 2} -3.4,${-rimR + 2}" fill="#cbd5e1"/>
+            </g>`;
         }
-        spokes += `<circle r="${rimR}" fill="none" stroke="#cbd5e1" stroke-width="2.2"/>`;
-        spokes += `<circle r="5.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.5"/>`;
+        spokes += `
+          <circle r="${rimR}" fill="none" stroke="#e2e8f0" stroke-width="2.2"/>
+          <circle r="6" fill="#0f172a" stroke="#cbd5e1" stroke-width="1.5"/>
+          <circle r="2" fill="${paint.caliper}"/>`;
       }
     }
 
     return `
       <g class="wheel-unit" transform="translate(${x} ${y})">
-        <!-- 热熔胎外圈 + 风火轮高速胎壁线 -->
-        <circle r="${r}" fill="url(#${this.uid}-tire)" stroke="#090c12" stroke-width="2"/>
-        <circle r="${r - 3.5}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.2" stroke-dasharray="14 8"/>
-        <!-- 旋转轮毂层 -->
+        <!-- 轮拱深色内衬背景 -->
+        <circle r="${r + 2}" fill="#050811"/>
+        <!-- 静止悬挂减震器（随车身小幅压缩，不旋转） -->
+        <g class="wheel-strut">
+          <line x1="0" y1="${(-r * 0.9).toFixed(1)}" x2="0" y2="0" stroke="#334155" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M -3.5 ${(-r * 0.76).toFixed(1)} L 3.5 ${(-r * 0.66).toFixed(1)} L -3.5 ${(-r * 0.56).toFixed(1)} L 3.5 ${(-r * 0.46).toFixed(1)}"
+                fill="none" stroke="${paint.caliper}" stroke-width="1.6" stroke-linejoin="round"/>
+        </g>
+        <!-- 静止内部制动刹车盘 + 彩色六活塞刹车卡钳（行驶时保持静止！） -->
+        <g class="wheel-brake-static">
+          <circle r="${rotorR}" fill="url(#${u}-rotor)" stroke="#64748b" stroke-width="1"/>
+          ${drillHoles}
+          <circle r="${(rimR * 0.34).toFixed(1)}" fill="#1e293b" stroke="#94a3b8" stroke-width="1"/>
+          <g transform="rotate(${caliperAngle})">
+            <path d="M ${(-cr - 1.5).toFixed(1)} -7.5
+                     C ${(-cr - 2.5).toFixed(1)} -2, ${(-cr - 2.5).toFixed(1)} 2, ${(-cr - 1.5).toFixed(1)} 7.5
+                     L ${(-cr + 6).toFixed(1)} 5.5 L ${(-cr + 6).toFixed(1)} -5.5 Z"
+                  fill="${paint.caliper}" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round"/>
+            <line x1="${(-cr + 1.5).toFixed(1)}" y1="-4" x2="${(-cr + 1.5).toFixed(1)}" y2="4" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/>
+          </g>
+        </g>
+        <!-- 旋转层：镂空环形外胎 + 胎壁防滑纹路/竞速涂装线 + 多层轮辐 -->
         <g class="wheel-spin" style="transform-origin:0px 0px">
+          <!-- 镂空环形橡胶外胎（不遮挡内部刹车盘与卡钳） -->
+          <circle r="${tireMidR}" fill="none" stroke="#141923" stroke-width="${tireThick}"/>
+          <!-- 外胎胎肩热熔块纹路 -->
+          <circle r="${(r - 1.2).toFixed(1)}" fill="none" stroke="#283244" stroke-width="2.2" stroke-dasharray="5 4"/>
+          <circle r="${r}" fill="none" stroke="#070a10" stroke-width="1.4"/>
+          <!-- 胎壁风火轮竞速彩条与字标弧线 -->
+          <circle r="${(r - 3.6).toFixed(1)}" fill="none" stroke="${paint.trim}" stroke-width="1.1" stroke-dasharray="18 26" opacity="0.82"/>
+          <circle r="${(r - 3.6).toFixed(1)}" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="0.9" stroke-dasharray="8 36" stroke-dashoffset="22"/>
+          <!-- 多层立体轮辐 -->
           ${spokes}
         </g>
       </g>`;
   }
 
   /* -------------------------------------------------------------- */
-  /* 4 款尾翼改装套件                                                */
+  /* 4 款高精度尾翼套件                                              */
   /* -------------------------------------------------------------- */
 
-  _spoiler(mx, my, paint) {
+  _spoiler(mx, my, paint, u) {
     switch (this.config.spoiler) {
       case 'gt-wing':
-        // GT3 鹅颈式高耸碳纤维大尾翼 (Swan-Neck GT Wing)
         return `
-          <path d="M ${mx + 6} ${my + 8} C ${mx + 2} ${my - 14}, ${mx + 8} ${my - 24}, ${mx + 18} ${my - 22}
-                   M ${mx + 26} ${my + 8} C ${mx + 22} ${my - 14}, ${mx + 28} ${my - 24}, ${mx + 36} ${my - 22}"
-                fill="none" stroke="#1e293b" stroke-width="4.5" stroke-linecap="round"/>
-          <path d="M ${mx - 14} ${my - 22} L ${mx + 48} ${my - 26} L ${mx + 44} ${my - 16} L ${mx - 10} ${my - 14} Z"
-                fill="#0f172a" stroke="${paint.trim}" stroke-width="1.6"/>
-          <polygon points="${mx - 16},${my - 25} ${mx - 4},${my - 25} ${mx - 8},${my - 10} ${mx - 20},${my - 10}"
+          <path d="M ${mx + 6} ${my + 8} C ${mx + 1} ${my - 14}, ${mx + 8} ${my - 26}, ${mx + 18} ${my - 23}
+                   M ${mx + 26} ${my + 8} C ${mx + 21} ${my - 14}, ${mx + 28} ${my - 26}, ${mx + 36} ${my - 23}"
+                fill="none" stroke="#334155" stroke-width="4.2" stroke-linecap="round"/>
+          <path d="M ${mx - 16} ${my - 23} L ${mx + 50} ${my - 28} L ${mx + 46} ${my - 17} L ${mx - 12} ${my - 14} Z"
+                fill="url(#${u}-carbon)" stroke="${paint.trim}" stroke-width="1.5"/>
+          <polygon points="${mx - 18},${my - 27} ${mx - 4},${my - 27} ${mx - 8},${my - 10} ${mx - 22},${my - 10}"
                    fill="${paint.accent}" stroke="#ffffff" stroke-width="1"/>
         `;
       case 'rocket-wing':
-        // 风火轮双层火箭推进翼 (Twin-Deck Rocket Booster Wing)
         return `
-          <path d="M ${mx + 4} ${my + 8} L ${mx - 6} ${my - 24} M ${mx + 28} ${my + 8} L ${mx + 20} ${my - 24}"
-                stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
-          <!-- 下层主翼 + 火箭助推筒 -->
-          <path d="M ${mx - 20} ${my - 14} L ${mx + 44} ${my - 20} L ${mx + 40} ${my - 10} L ${mx - 16} ${my - 5} Z"
-                fill="#ff7a18" stroke="#ffffff" stroke-width="1.4"/>
-          <!-- 上层副翼 -->
-          <path d="M ${mx - 24} ${my - 28} L ${mx + 38} ${my - 33} L ${mx + 34} ${my - 23} L ${mx - 20} ${my - 19} Z"
-                fill="#1b6fff" stroke="#ffd54a" stroke-width="1.4"/>
-          <rect x="${mx - 22}" y="${my - 18}" width="16" height="7" rx="3" fill="url(#${this.uid}-chrome)" stroke="#0f172a" stroke-width="1"/>
+          <path d="M ${mx + 4} ${my + 8} L ${mx - 6} ${my - 26} M ${mx + 28} ${my + 8} L ${mx + 20} ${my - 26}"
+                stroke="#1e293b" stroke-width="4.8" stroke-linecap="round"/>
+          <path d="M ${mx - 22} ${my - 14} L ${mx + 44} ${my - 20} L ${mx + 40} ${my - 10} L ${mx - 18} ${my - 5} Z"
+                fill="#ff7a18" stroke="#ffffff" stroke-width="1.3"/>
+          <path d="M ${mx - 26} ${my - 29} L ${mx + 38} ${my - 34} L ${mx + 34} ${my - 24} L ${mx - 22} ${my - 20} Z"
+                fill="#1b6fff" stroke="#ffd54a" stroke-width="1.3"/>
+          <rect x="${mx - 26}" y="${my - 19}" width="18" height="7.5" rx="3.5" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
+          <circle cx="${mx - 26}" cy="${my - 15.2}" r="2.8" fill="#38bdf8" filter="url(#${u}-led-glow)"/>
         `;
       case 'cyber-blade':
-        // 赛博等离子光刃尾翼 (Cyber Laser Blade Wing)
         return `
-          <path d="M ${mx + 2} ${my + 8} L ${mx - 12} ${my - 20} L ${mx + 8} ${my - 20} L ${mx + 22} ${my + 8} Z"
-                fill="#0b0f1d" stroke="#35d6ff" stroke-width="1.5"/>
-          <path d="M ${mx - 28} ${my - 18} L ${mx + 52} ${my - 30} L ${mx + 44} ${my - 18} L ${mx - 22} ${my - 8} Z"
-                fill="#090d1a" stroke="#ff2bd6" stroke-width="2.2" filter="url(#${this.uid}-glow)"/>
-          <line x1="${mx - 20}" y1="${my - 14}" x2="${mx + 44}" y2="${my - 24}" stroke="#ffffff" stroke-width="1.4"/>
+          <polygon points="${mx + 2},${my + 8} ${mx - 12},${my - 22} ${mx + 8},${my - 22} ${mx + 22},${my + 8}"
+                   fill="url(#${u}-carbon)" stroke="#35d6ff" stroke-width="1.4"/>
+          <path d="M ${mx - 30} ${my - 19} L ${mx + 54} ${my - 32} L ${mx + 46} ${my - 19} L ${mx - 24} ${my - 8} Z"
+                fill="#090d1a" stroke="#ff2bd6" stroke-width="2.2" filter="url(#${u}-led-glow)"/>
+          <line x1="${mx - 22}" y1="${my - 14}" x2="${mx + 46}" y2="${my - 25}" stroke="#ffffff" stroke-width="1.5"/>
         `;
       default:
-        // 原厂运动小尾翼 (Stock Ducktail / Low Wing)
         return `
-          <path d="M ${mx + 4} ${my + 6} L ${mx + 2} ${my - 6} M ${mx + 24} ${my + 6} L ${mx + 22} ${my - 6}"
-                stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>
-          <path d="M ${mx - 8} ${my - 8} L ${mx + 36} ${my - 11} L ${mx + 34} ${my - 3} L ${mx - 6} ${my - 1} Z"
-                fill="#111827" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"/>
+          <path d="M ${mx + 4} ${my + 6} L ${mx + 1} ${my - 7} M ${mx + 24} ${my + 6} L ${mx + 21} ${my - 7}"
+                stroke="#1e293b" stroke-width="3.8" stroke-linecap="round"/>
+          <path d="M ${mx - 10} ${my - 9} L ${mx + 36} ${my - 12} L ${mx + 34} ${my - 3} L ${mx - 7} ${my - 1} Z"
+                fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.5)" stroke-width="1.2"/>
         `;
     }
   }
 
   /* -------------------------------------------------------------- */
-  /* 弹簧物理姿态驱动                                                */
+  /* 弹簧物理姿态与尾焰动态粒子驱动                                  */
   /* -------------------------------------------------------------- */
 
-  /** 起步 / 救车回正抬头 */
   wheelie() {
     this.pitch.impulse(-225);
     this.susp.impulse(-95);
@@ -786,7 +997,6 @@ export class Car {
     this.boostTimer = Math.max(this.boostTimer, 0.75);
   }
 
-  /** 答错轮胎打滑抖动 + 受击压弯 */
   skid() {
     this.tilt.impulse(rand(-320, 320));
     this.pitch.impulse(140);
@@ -794,7 +1004,6 @@ export class Car {
     this.squash.set(0.88);
   }
 
-  /** 氮气罐合体射入引擎：抬头冲刺 + 排气管猛烈喷火 */
   boost() {
     this.wheelie();
     this.susp.impulse(-180);
@@ -814,7 +1023,6 @@ export class Car {
     this.beatPulse = Math.max(0, this.beatPulse - dt * 4.5);
     this.spin = (this.spin + (speed * 1.45 + (this.reachMode ? 260 : 0)) * dt * 0.1) % 360;
 
-    // 1. 引擎怠速震动 + Gear 7+ 随底鼓节拍律动 (Beat Pulse) + Reach 听牌蓄力高频颤动
     const bpmFreq = (114 + gear * 2.5) / 60;
     const autoBeat = gear >= 7 ? Math.pow(Math.max(0, Math.sin(this.time * Math.PI * 2 * bpmFreq)), 6) * (0.9 + (gear - 7) * 0.45) : 0;
     const reachJitter = this.reachMode ? Math.sin(this.time * 75) * 2.2 : 0;
@@ -836,19 +1044,32 @@ export class Car {
       this.bodyEl.style.transform =
         `translateY(${this.susp.value.toFixed(2)}px) rotate(${this.pitch.value.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
     }
-    if (this.suspEl) {
-      this.suspEl.style.transform = `translateY(${(this.susp.value * 0.45).toFixed(2)}px)`;
+    for (const s of this.suspEls) {
+      s.style.transform = `translateY(${(this.susp.value * 0.45).toFixed(2)}px)`;
     }
     if (this.tiltEl) {
       this.tiltEl.style.transform = `rotate(${this.tilt.value.toFixed(2)}deg)`;
     }
     if (this.flameEl) {
-      const flicker = 0.78 + Math.sin(this.time * 48) * 0.15 + Math.random() * 0.22;
-      const boostAdd = this.boostTimer > 0 ? 0.95 : this.reachMode ? 0.55 : 0;
-      const powerX = clamp((0.55 + gear * 0.14 + boostAdd + autoBeat * 0.35) * flicker, 0.28, 2.35);
-      const powerY = clamp(0.85 + (this.boostTimer > 0 ? 0.35 : 0) + Math.sin(this.time * 60) * 0.12, 0.7, 1.45);
+      const flicker = 0.8 + Math.sin(this.time * 48) * 0.14 + Math.random() * 0.18;
+      const boostAdd = this.boostTimer > 0 ? 0.72 : this.reachMode ? 0.42 : 0;
+      // 最大拉伸控制在 1.85x，使最长 104 单位尾焰延伸至 x ≈ -135，仍在 viewBox(-150) 留白内，配合 overflow:visible 双重防裁切
+      const powerX = clamp((0.52 + gear * 0.11 + boostAdd + autoBeat * 0.25) * flicker, 0.3, 1.85);
+      const powerY = clamp(0.86 + (this.boostTimer > 0 ? 0.28 : 0) + Math.sin(this.time * 60) * 0.1, 0.72, 1.38);
       this.flameEl.style.transform = `scale(${powerX.toFixed(2)}, ${powerY.toFixed(2)})`;
-      this.flameEl.style.opacity = String(clamp(0.38 + gear * 0.07 + boostAdd * 0.4, 0, 1));
+      this.flameEl.style.opacity = String(clamp(0.45 + gear * 0.065 + boostAdd * 0.4, 0, 1));
+
+      const ex = this.blueprint?.exhaust.x ?? 56;
+      const ey = this.blueprint?.exhaust.y ?? 132;
+      for (let i = 0; i < this.flameParticles.length; i++) {
+        const p = this.flameParticles[i];
+        const phase = (this.time * 2.6 + i * 0.19) % 1;
+        const px = ex - 10 - phase * 92;
+        const py = ey + Math.sin(this.time * 18 + i * 2.1) * (2.5 + phase * 7.5);
+        p.setAttribute('cx', px.toFixed(1));
+        p.setAttribute('cy', py.toFixed(1));
+        p.setAttribute('opacity', (1 - phase * 0.88).toFixed(2));
+      }
     }
     if (this.underglowEl) {
       const glowAlpha = clamp(0.32 + gear * 0.04 + autoBeat * 0.25 + (this.boostTimer > 0 ? 0.25 : 0), 0.25, 0.9);

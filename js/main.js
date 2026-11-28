@@ -1,20 +1,20 @@
 /**
- * main.js — 游戏主控制器
- * 模式流转 / 答题判定 / 磁吸合体编排 / 救车回正 / 自适应难度 / 结算与车库
+ * main.js — 游戏主控制器（阶段一升级版）
+ * 50 关主题锦标赛 / 一词多义防歧义出题 / 零裁剪高精赛车联动 / 双轨稀有度车库经济系统
  */
 
 import {
-  Clock, TweenManager, Ease, clamp, randInt, shuffle, pick,
+  Clock, TweenManager, Ease, randInt, shuffle, pick,
 } from './core.js';
 import {
-  getWordsByLevel, getWordsByTier, getWordById, makeQuestion, LEVEL_NAMES,
+  ZONES, getStageMeta, isStageReady, getWordsByStage, getWordsByTier, makeQuestion,
 } from './vocab.js';
 import {
   championshipE, overdriveE, endlessE, gearFromE,
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js';
-import { Store, CARS, PARTS } from './store.js';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js';
 import { audio } from './audio.js';
 import { FX } from './fx.js';
 import { Background } from './bg.js';
@@ -37,6 +37,7 @@ const dom = {
   wordEn: $('#word-en'),
   wordIpa: $('#word-ipa'),
   wordPos: $('#word-pos'),
+  wordPoly: $('#word-poly'),
   options: $('#options-grid'),
   feedback: $('#feedback-line'),
   hudGear: $('#hud-gear'),
@@ -53,7 +54,11 @@ const dom = {
   reach: $('#reach-overlay'),
   countdown: $('#big-countdown'),
   toast: $('#toast'),
+  zoneTabs: $('#zone-tabs'),
   levelPicker: $('#level-picker'),
+  campaignSummary: $('#campaign-summary'),
+  campaignBarFill: $('#campaign-bar-fill'),
+  btnChampionship: $('#btn-championship'),
   resultTrophy: $('#result-trophy'),
   resultKicker: $('#result-kicker'),
   resultTitle: $('#result-title'),
@@ -66,9 +71,12 @@ const dom = {
   resTime: $('#res-time'),
   resultUnlocks: $('#result-unlocks'),
   btnOverdrive: $('#btn-overdrive'),
+  btnNextStage: $('#btn-next-stage'),
   garageCars: $('#garage-cars'),
   garageParts: $('#garage-parts'),
   garageCar: $('#garage-car'),
+  garageEnergy: $('#garage-energy'),
+  garageMilestone: $('#garage-milestone'),
 };
 
 /* ------------------------------------------------------------------ */
@@ -91,9 +99,10 @@ const S = {
   screen: 'title',
   mode: null,          // championship | endless | overdrive
   resultFrom: null,
-  selectedLevel: 1,
-  level: 1,
-  N: 15,
+  selectedZone: 1,
+  selectedStage: 1,
+  stage: 1,
+  N: 12,
   queue: [],
   pendingReviews: [],
   reviewActive: new Set(),
@@ -119,12 +128,14 @@ const S = {
   tier: 3,
   lap: 0,
   qInLap: 0,
-  nextReachAt: 4,
+  reachMilestones: [4, 8, 12],
+  reachTriggered: new Set(),
   reachOn: false,
-  nodeIndex: 0,
-  unlocksThisRun: [],
+  energyEarnedRun: 0,
+  milestoneTipsRun: [],
   speed: 0,
   vocabEstimate: 0,
+  previewConfig: null, // 车库内临时预览状态
 };
 
 /* ------------------------------------------------------------------ */
@@ -134,12 +145,18 @@ const S = {
 function showScreen(name) {
   S.screen = name;
   $$('.screen').forEach((el) => el.classList.toggle('active', el.id === `screen-${name}`));
-  if (name === 'race') requestAnimationFrame(resizeCanvases);
+  if (name === 'race') {
+    raceCar.setConfig(store.equipped);
+    requestAnimationFrame(resizeCanvases);
+  }
   if (name === 'title') {
     refreshTitle();
     titleCar.setConfig(store.equipped);
   }
-  if (name === 'garage') renderGarage();
+  if (name === 'garage') {
+    S.previewConfig = { ...store.equipped };
+    renderGarage();
+  }
 }
 
 function resizeCanvases() {
@@ -155,29 +172,32 @@ function centerInStage(el) {
   return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 };
 }
 
-function enginePoint() {
+function carStageAnchors() {
+  const anchors = raceCar.getStageAnchors(dom.stage);
+  if (anchors) return anchors;
   const r = dom.carLayer.getBoundingClientRect();
   const s = dom.stage.getBoundingClientRect();
-  // 赛车正侧面朝右行驶 (+X)，前引擎舱 / 双机械增压器位于车体右侧约 70% 处
   return {
-    x: r.left - s.left + r.width * 0.7,
-    y: r.top - s.top + r.height * 0.44,
+    engine: { x: r.left - s.left + r.width * 0.76, y: r.top - s.top + r.height * 0.48 },
+    exhaust: { x: r.left - s.left + r.width * 0.34, y: r.top - s.top + r.height * 0.68 },
   };
 }
 
+let toastTimer = null;
 function toast(msg) {
   dom.toast.textContent = msg;
   dom.toast.classList.add('show');
-  tweens.wait(1.9, () => dom.toast.classList.remove('show'));
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => dom.toast.classList.remove('show'), 2200);
 }
 
-function showAirdrop(title, sub = '零件已直接飞入车库') {
+function showAirdrop(title, sub = '能量已实时入账') {
   dom.airdrop.innerHTML = `<strong>${title}</strong><small>${sub}</small>`;
   dom.airdrop.classList.remove('hidden');
   dom.airdrop.style.animation = 'none';
   void dom.airdrop.offsetWidth;
   dom.airdrop.style.animation = '';
-  tweens.wait(2.8, () => dom.airdrop.classList.add('hidden'));
+  tweens.wait(2.5, () => dom.airdrop.classList.add('hidden'));
 }
 
 function timeString(ms) {
@@ -185,7 +205,6 @@ function timeString(ms) {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-/** 用 Tween 驱动 DOM transform，避免 CSS transition 与物理动画打架 */
 function tweenTransform(el, target, duration, ease = Ease.outCubic, onComplete = null, delay = 0) {
   const o = { dx: 0, dy: 0, s: 1, r: 0 };
   const apply = () => {
@@ -195,11 +214,10 @@ function tweenTransform(el, target, duration, ease = Ease.outCubic, onComplete =
 }
 
 /* ------------------------------------------------------------------ */
-/* 初始化                                                              */
+/* 初始化与 50 关主题赛区面板                                           */
 /* ------------------------------------------------------------------ */
 
 function init() {
-  // 设置
   const settings = store.settings;
   $('#set-sound').checked = settings.sound;
   $('#set-voice').checked = settings.voice;
@@ -217,36 +235,33 @@ function init() {
     });
   });
 
-  // 首个用户手势解锁 AudioContext
   document.addEventListener('pointerdown', () => { audio.resume(); }, { once: true });
 
-  // 关卡选择
-  for (let lv = 1; lv <= 6; lv++) {
-    const btn = document.createElement('button');
-    btn.className = 'level-btn' + (lv === 1 ? ' selected' : '');
-    btn.dataset.level = lv;
-    btn.textContent = `L${lv}`;
-    btn.title = LEVEL_NAMES[lv];
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      S.selectedLevel = lv;
-      $$('.level-btn').forEach((b) => b.classList.toggle('selected', +b.dataset.level === lv));
-    });
-    dom.levelPicker.appendChild(btn);
-  }
-
-  $('#btn-championship').addEventListener('click', () => startChampionship(S.selectedLevel));
+  dom.btnChampionship.addEventListener('click', () => {
+    if (!isStageReady(S.selectedStage)) {
+      toast(`第 ${S.selectedStage} 关词库将在第二阶段扩充开放，请先挑战第 1～10 关！`);
+      return;
+    }
+    startChampionship(S.selectedStage);
+  });
   $('#btn-endless').addEventListener('click', () => startEndless());
   $('#btn-garage').addEventListener('click', () => showScreen('garage'));
   $('#btn-garage-back').addEventListener('click', () => showScreen('title'));
   $('#btn-speak').addEventListener('click', () => { if (S.question) audio.speak(S.question.word.en); });
   dom.pitBtn.addEventListener('click', () => finishEndless());
   $('#btn-overdrive').addEventListener('click', () => startOverdrive());
+  dom.btnNextStage.addEventListener('click', () => {
+    const nextSt = S.stage + 1;
+    if (isStageReady(nextSt)) {
+      S.selectedStage = nextSt;
+      S.selectedZone = Math.ceil(nextSt / 10);
+      startChampionship(nextSt);
+    }
+  });
   $('#btn-again').addEventListener('click', () => {
     audio.stopMusic();
-    if (S.resultFrom === 'overdrive') startChampionship(S.level);
-    else if (S.resultFrom === 'endless') startEndless();
-    else startChampionship(S.level);
+    if (S.resultFrom === 'endless') startEndless();
+    else startChampionship(S.stage);
   });
   $('#btn-home').addEventListener('click', () => { audio.stopMusic(); audio.setReach(false); showScreen('title'); });
 
@@ -263,9 +278,74 @@ function init() {
   showScreen('title');
 }
 
+function renderZoneAndStages() {
+  dom.zoneTabs.innerHTML = ZONES.map((z) => {
+    const [a, b] = z.stages;
+    let clearedInZone = 0;
+    let readyInZone = 0;
+    for (let st = a; st <= b; st++) {
+      if (store.hasClearedStage(st)) clearedInZone++;
+      if (isStageReady(st)) readyInZone++;
+    }
+    const active = S.selectedZone === z.id;
+    return `<button type="button" class="zone-tab ${active ? 'active' : ''} ${readyInZone === 0 ? 'pending' : ''}" data-zone="${z.id}">
+      <strong>${z.name}</strong>
+      <small>${readyInZone ? `${clearedInZone}/10 已通` : `${a}-${b} 待扩充`}</small>
+    </button>`;
+  }).join('');
+
+  dom.zoneTabs.querySelectorAll('[data-zone]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const zid = Number(btn.dataset.zone);
+      S.selectedZone = zid;
+      const firstStage = (zid - 1) * 10 + 1;
+      if (Math.ceil(S.selectedStage / 10) !== zid) S.selectedStage = firstStage;
+      renderZoneAndStages();
+    });
+  });
+
+  const startSt = (S.selectedZone - 1) * 10 + 1;
+  const endSt = startSt + 9;
+  let html = '';
+  for (let st = startSt; st <= endSt; st++) {
+    const meta = getStageMeta(st);
+    const cleared = store.hasClearedStage(st);
+    const stars = store.getStageStars(st);
+    const selected = S.selectedStage === st;
+    const badge = !meta.ready ? '🔒' : cleared ? '★'.repeat(stars || 1) : (meta.polysemyCount ? `多义×${meta.polysemyCount}` : '');
+    html += `<button type="button" class="level-btn ${selected ? 'selected' : ''} ${cleared ? 'cleared' : ''} ${meta.ready ? '' : 'stage-unready'}" data-stage="${st}">
+      <span class="st-num">S${String(st).padStart(2, '0')}</span>
+      <span class="st-title">${meta.title}</span>
+      <span class="st-badge">${badge}</span>
+    </button>`;
+  }
+  dom.levelPicker.innerHTML = html;
+
+  dom.levelPicker.querySelectorAll('[data-stage]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const st = Number(btn.dataset.stage);
+      S.selectedStage = st;
+      if (!isStageReady(st)) {
+        toast(`第 ${st} 关属于后续扩充赛区，当前可畅玩第 1～10 关！`);
+      }
+      renderZoneAndStages();
+    });
+  });
+
+  const curMeta = getStageMeta(S.selectedStage);
+  dom.btnChampionship.textContent = curMeta.ready
+    ? `发车 · 挑战第 ${curMeta.stage} 关（${curMeta.title}）`
+    : `第 ${curMeta.stage} 关（第二阶段扩充开放）`;
+}
+
 function refreshTitle() {
+  $('#title-energy').textContent = store.energy.toLocaleString('en-US');
+  $('#title-stage-prog').textContent = `${store.clearedCount}/50`;
   $('#title-best-vocab').textContent = store.data.bestVocab.toLocaleString('en-US');
   $('#title-best-hp').textContent = store.data.bestHP.toLocaleString('en-US');
+  dom.campaignSummary.textContent = `已通关 ${store.clearedCount} / 50 关`;
+  dom.campaignBarFill.style.width = `${((store.clearedCount / 50) * 100).toFixed(1)}%`;
+  renderZoneAndStages();
 }
 
 /* ------------------------------------------------------------------ */
@@ -275,9 +355,9 @@ function refreshTitle() {
 function onFrame(dt) {
   tweens.update(dt);
   if (S.screen === 'title') {
-    titleCar.update(dt, { speed: 18, gear: 2 });
+    titleCar.update(dt, { speed: 22, gear: 3 });
   } else if (S.screen === 'garage') {
-    garageCar.update(dt, { speed: 36, gear: 4 });
+    garageCar.update(dt, { speed: 42, gear: 5 });
   }
 
   if (S.screen !== 'race') return;
@@ -332,9 +412,9 @@ function prepareRun({ resetScore = true } = {}) {
   S.tier = 3;
   S.lap = 0;
   S.qInLap = 0;
-  S.nextReachAt = 4;
-  S.nodeIndex = 0;
-  S.unlocksThisRun = [];
+  S.reachTriggered.clear();
+  S.energyEarnedRun = 0;
+  S.milestoneTipsRun = [];
   S.vocabEstimate = 0;
   S.E = 0.08;
   S.gear = 1;
@@ -348,15 +428,26 @@ function prepareRun({ resetScore = true } = {}) {
   audio.setGear(1);
 }
 
-function startChampionship(level) {
+function startChampionship(stage) {
+  const words = getWordsByStage(stage);
+  if (!words.length) {
+    toast(`第 ${stage} 关词库尚未开放`);
+    return;
+  }
   audio.stopMusic();
   prepareRun();
   S.mode = 'championship';
-  S.level = level;
-  S.N = 15;
-  S.queue = shuffle(getWordsByLevel(level)).map((word) => ({ word, primary: true, review: false }));
+  S.stage = stage;
+  S.N = Math.min(15, words.length);
+  S.reachMilestones = [
+    Math.max(1, Math.round(S.N / 3)),
+    Math.max(2, Math.round((S.N * 2) / 3)),
+    S.N,
+  ];
+  S.queue = shuffle(words).slice(0, S.N).map((word) => ({ word, primary: true, review: false }));
+  const meta = getStageMeta(stage);
   dom.pitBtn.classList.add('hidden');
-  dom.modeTag.textContent = LEVEL_NAMES[level];
+  dom.modeTag.textContent = `第 ${stage} 关 · ${meta.title}`;
   renderLapDots();
   showScreen('race');
   audio.startMusic();
@@ -379,8 +470,12 @@ function startEndless() {
 function startOverdrive() {
   audio.stopMusic();
   const keepScore = S.score;
+  const keepEnergy = S.energyEarnedRun;
+  const keepTips = [...S.milestoneTipsRun];
   prepareRun({ resetScore: false });
   S.score = keepScore;
+  S.energyEarnedRun = keepEnergy;
+  S.milestoneTipsRun = keepTips;
   S.mode = 'overdrive';
   S.N = 0;
   S.overdriveLeft = OVERDRIVE_MS;
@@ -394,17 +489,17 @@ function startOverdrive() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 出题                                                                */
+/* 出题（支持一词多义锁定词性与防冲突干扰项）                           */
 /* ------------------------------------------------------------------ */
 
 function reviewIndex() {
   return S.mode === 'championship' ? S.primaryDone : S.totalAnswered;
 }
 
-function addReview(word, dueAt) {
+function addReview(word, senseIndex, dueAt) {
   if (S.reviewActive.has(word.id)) return;
   S.reviewActive.add(word.id);
-  S.pendingReviews.push({ word, dueAt });
+  S.pendingReviews.push({ word, senseIndex, dueAt });
   store.addWrong(word.id, dueAt);
 }
 
@@ -414,8 +509,8 @@ function collectDueReviews() {
   if (!due.length) return;
   S.pendingReviews = S.pendingReviews.filter((r) => r.dueAt > idx);
   due.reverse().forEach((r) => {
-    S.reviewActive.delete(r.word.id); // 允许本次复习再次答错时重新排期
-    S.queue.unshift({ word: r.word, primary: false, review: true });
+    S.reviewActive.delete(r.word.id);
+    S.queue.unshift({ word: r.word, senseIndex: r.senseIndex, primary: false, review: true });
   });
 }
 
@@ -430,7 +525,7 @@ function nextQuestion() {
 
   let item = S.queue.shift();
   if (!item && (S.mode === 'endless' || S.mode === 'overdrive')) {
-    let pool = getWordsByTier(S.mode === 'endless' ? cat.tier : S.level > 3 ? 7 : 4);
+    const pool = getWordsByTier(S.mode === 'endless' ? cat.tier : Math.min(10, Math.ceil(S.stage / 3) + 1));
     let word = pick(pool);
     if (S.question && word.id === S.question.word.id) {
       const alt = pool.filter((w) => w.id !== word.id);
@@ -440,17 +535,25 @@ function nextQuestion() {
   }
   if (!item) { finishChampionship(); return; }
 
-  S.question = makeQuestion(item.word);
+  S.question = makeQuestion(item.word, {
+    senseIndex: typeof item.senseIndex === 'number' ? item.senseIndex : undefined,
+  });
   S.question.item = item;
   S.answered = false;
   S.waitingRescue = false;
   S.question.firstTryCorrect = false;
   resetVisuals();
 
+  const { targetSense, isPolysemy } = S.question;
   dom.wordEn.textContent = item.word.en;
-  dom.wordIpa.textContent = item.word.ipa;
-  dom.wordPos.textContent = item.word.pos;
-  dom.feedback.textContent = item.review ? '错题复现 · 这次一次点对！' : '看英文，点中文';
+  dom.wordIpa.textContent = targetSense.ipa || item.word.ipa;
+  dom.wordPos.textContent = targetSense.pos;
+  dom.wordPoly.classList.toggle('hidden', !isPolysemy);
+  dom.feedback.textContent = item.review
+    ? '错题复现 · 瞄准词性一次点对！'
+    : isPolysemy
+      ? `一词多义 · 请选【${targetSense.pos}】对应的正确中文`
+      : '看英文，点中文';
 
   dom.options.innerHTML = '';
   dom.options.classList.add('pointer-locked');
@@ -470,14 +573,14 @@ function nextQuestion() {
     dom.options.appendChild(btn);
   });
 
-  // 鼠标只要发生真实移动，立即解除切题后的驻留悬停锁，恢复丝滑 hover 反馈
   window.addEventListener('pointermove', () => {
     dom.options.classList.remove('pointer-locked');
   }, { once: true, passive: true });
 
-  // Reach 听牌时刻（第 5/10/15 题前），需在 resetVisuals 之后点亮卡片
-  if (S.mode === 'championship' && S.primaryDone === S.nextReachAt && S.nextReachAt <= 14) {
-    S.nextReachAt += 5;
+  // Reach 听牌时刻（第 1/3、2/3、冲线题前触发）
+  const upcomingNumber = S.primaryDone + 1;
+  if (S.mode === 'championship' && item.primary && S.reachMilestones.includes(upcomingNumber) && !S.reachTriggered.has(upcomingNumber)) {
+    S.reachTriggered.add(upcomingNumber);
     triggerReach();
   }
 
@@ -518,7 +621,6 @@ function onOptionClick(index) {
   const btn = dom.options.children[index];
   if (!btn) return;
 
-  // 答错后等待救车：只有点亮的 correct 卡片有效
   if (S.answered && S.waitingRescue) {
     if (opt.correct) rescue(btn);
     else {
@@ -560,7 +662,7 @@ function handleCorrect(btn) {
   if (S.reachOn) endReach(true);
 
   btn.classList.add('is-correct');
-  Array.from(dom.options.children).forEach((el, i) => { if (el !== btn) el.classList.add('dimmed'); });
+  Array.from(dom.options.children).forEach((el) => { if (el !== btn) el.classList.add('dimmed'); });
 
   if (item.review) {
     store.resolveReview(item.word.id);
@@ -571,12 +673,12 @@ function handleCorrect(btn) {
     S.extraScore += gain;
     S.score += gain;
     S.odK++;
-    fx.floatingText(centerInStage(btn).x, centerInStage(btn).y - 20, `+${gain}`, '#ffd400', 30);
+    const ep = store.addEnergy(ECONOMY.overdrivePerHit);
+    S.energyEarnedRun += ep;
+    fx.floatingText(centerInStage(btn).x, centerInStage(btn).y - 20, `+${gain} · ⚡+${ep}`, '#ffd400', 28);
   }
 
-  // 磁吸碰撞 → NOS 合体 → 射入引擎
   mergeAndBoost(btn);
-
   computeAndApplyIntensity();
   updateHUD();
 }
@@ -592,17 +694,18 @@ function handleWrong(btn) {
   btn.classList.add('is-wrong');
   const answerBtn = dom.options.children[S.question.answerIndex];
   answerBtn.classList.add('is-target');
-  Array.from(dom.options.children).forEach((el, i) => {
+  Array.from(dom.options.children).forEach((el) => {
     if (el !== btn && el !== answerBtn) el.classList.add('dimmed');
   });
 
   const answerWord = S.question.item.word;
+  const targetSense = S.question.targetSense;
   const due = S.mode === 'championship'
-    ? Math.min(S.N - 1, S.primaryDone + randInt(3, 6))
+    ? Math.min(S.N - 1, S.primaryDone + randInt(3, 5))
     : S.totalAnswered + randInt(3, 6);
-  addReview(answerWord, due);
+  addReview(answerWord, S.question.senseIndex, due);
 
-  dom.feedback.textContent = `${answerWord.emoji} ${answerWord.zh} — 点亮的卡片，点击救车回正！`;
+  dom.feedback.textContent = `${targetSense.emoji} [${targetSense.pos}] ${targetSense.zh} — 点亮的卡片，点击救车回正！`;
   S.waitingRescue = true;
   updateHUD();
 }
@@ -642,27 +745,28 @@ function mergeAndBoost(answerBtn) {
   tweens.wait(0.34, () => {
     const flameColors = { blue: '#38bdf8', violet: '#b14cff', gold: '#ffc42e', rainbow: '#ff2bd6' };
     const nosColor = flameColors[store.equipped.flame] || '#38bdf8';
+    const { engine, exhaust } = carStageAnchors();
     fx.sparkBurst(mid.x, mid.y, '#ffffff', 18, 1.0);
     fx.shockwave(mid.x, mid.y, nosColor, 105);
     if (S.gear >= 5) fx.shake(4.5, 0.16);
     audio.nitro();
-    fx.spawnNosCan(mid, enginePoint(), () => {
+    fx.spawnNosCan(mid, engine, () => {
       raceCar.boost();
       audio.turbo();
-      if (S.gear >= 3) fx.confetti(enginePoint().x, enginePoint().y, S.gear >= 5 ? 36 : 16);
+      if (S.gear >= 3) fx.confetti(engine.x, engine.y, S.gear >= 5 ? 36 : 16);
       if (S.gear >= 5) fx.sideStreamers(12);
       if (S.gear >= 7) {
-        fx.starRain(enginePoint().x, enginePoint().y - 30, 18);
+        fx.starRain(engine.x, engine.y - 30, 18);
         fx.fireworks(centerInStage(dom.stage).x, 120, S.gear >= 9 ? 3 : 2);
       }
       if (S.gear >= 9) fx.coinRain(centerInStage(dom.stage).x, 80, 16);
       tweens.wait(0.18, () => { S.transitioning = false; advance(); });
-    }, nosColor);
+    }, nosColor, exhaust);
   });
 }
 
 /* ------------------------------------------------------------------ */
-/* 推进 / 节点 / Reach                                                 */
+/* 推进 / 能量节点 / Reach                                             */
 /* ------------------------------------------------------------------ */
 
 function advance() {
@@ -686,11 +790,11 @@ function advance() {
     if (S.totalAnswered % 10 === 0) onLapComplete();
   }
 
-  if (S.mode === 'championship' && [5, 10, 15].includes(S.primaryDone)) {
-    grantUnlock(`节点 ${S.primaryDone} 题 · 锻造解锁`);
+  if (S.mode === 'championship' && item.primary && S.reachMilestones.includes(S.primaryDone)) {
+    grantNodeEnergy(`赛段节点 ${S.primaryDone}/${S.N}`, ECONOMY.nodeEnergy);
   }
 
-  if (S.mode === 'championship' && S.primaryDone >= S.N) {
+  if (S.mode === 'championship' && S.primaryDone >= S.N && !S.queue.length) {
     finishChampionship();
     return;
   }
@@ -703,18 +807,18 @@ function onLapComplete() {
   bg.flashFinish();
   audio.milestone();
   fx.fireworks(centerInStage(dom.stage).x, 90, 3);
-  grantUnlock(`LAP ${S.lap} 冲线 · 空投盲盒`);
+  grantNodeEnergy(`LAP ${S.lap} 冲线空投`, ECONOMY.lapEnergy);
   renderLapDots();
 }
 
-function grantUnlock(title) {
-  const reward = store.grantNextUnlock(S.nodeIndex++);
-  S.unlocksThisRun.push(reward);
+function grantNodeEnergy(title, amount) {
+  const gain = store.addEnergy(amount);
+  S.energyEarnedRun += gain;
   audio.crate();
-  showAirdrop(`${title}：${reward.name}`, '已直接存入传奇车库 · 不打断做题');
+  showAirdrop(`${title} · ⚡ +${gain} 能量点`, `当前车库能量余额：⚡ ${store.energy} EP`);
   const r = dom.stage.getBoundingClientRect();
   fx.fireworks(r.width / 2, r.height * 0.22, 2);
-  fx.forge(r.width / 2, r.height * 0.3, '#ffd54a');
+  fx.forge(r.width / 2, r.height * 0.3, '#35d6ff');
 }
 
 function triggerReach() {
@@ -769,7 +873,7 @@ function updateOverdrive(dt) {
 /* ------------------------------------------------------------------ */
 
 function renderLapDots() {
-  const total = S.mode === 'championship' ? 15 : 10;
+  const total = S.mode === 'championship' ? S.N : 10;
   dom.lapDots.innerHTML = Array.from({ length: total }, (_, i) => `<span class="lap-dot" data-i="${i}"></span>`).join('');
 }
 
@@ -787,7 +891,7 @@ function updateHUD() {
   } else if (S.mode === 'overdrive') {
     dom.meterLabel.textContent = '多巴胺马力';
     dom.hudMeter.textContent = hp.display();
-    dom.stageProgress.textContent = `加时得分 ${S.extraScore}`;
+    dom.stageProgress.textContent = `加时得分 +${S.extraScore}`;
   } else {
     dom.meterLabel.textContent = '多巴胺马力';
     dom.hudMeter.textContent = hp.display();
@@ -816,12 +920,19 @@ function finishChampionship() {
   if (S.screen === 'result') return;
   S.score = BASE_SCORE + S.extraScore;
   S.resultFrom = 'championship';
+  const accRatio = S.firstCorrect / Math.max(1, S.N);
+  const stageRes = store.completeStage(S.stage, { accuracy: accRatio });
+  S.energyEarnedRun += stageRes.earned;
+  S.milestoneTipsRun = stageRes.newlyAvailable;
+
+  const meta = getStageMeta(S.stage);
+  const fullHouse = canUnlockOverdrive(S.firstCorrect, S.N);
   showResult({
-    trophy: S.firstCorrect >= 12 ? '🏆' : '🏁',
-    kicker: 'CHAMPIONSHIP RESULT',
-    title: S.firstCorrect >= 12 ? '大满贯冲线！' : '冲线完成',
-    sub: `${LEVEL_NAMES[S.level]} · 基础 15 题满分 100 已入账`,
-    accuracyBase: 15,
+    trophy: fullHouse ? '🏆' : '🏁',
+    kicker: `STAGE ${S.stage} / 50 COMPLETE`,
+    title: fullHouse ? '大满贯冲线！' : '赛段通关',
+    sub: `第 ${S.stage} 关 · ${meta.title}（${stageRes.firstClear ? '首次通关奖励' : '复刷充能奖励'}已发放）`,
+    accuracyBase: S.N,
   });
 }
 
@@ -843,7 +954,7 @@ function finishOverdrive() {
     trophy: '🔥',
     kicker: 'OVERDRIVE COMPLETE',
     title: '加时赛结束',
-    sub: `加时得分 +${S.extraScore} · 已并入总成绩`,
+    sub: `加时得分 +${S.extraScore} · 已并入本关总成绩`,
     accuracyBase: S.totalAnswered,
   });
 }
@@ -858,7 +969,9 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
   S.elapsed = performance.now() - S.startTime;
   const answered = Math.max(1, accuracyBase || S.totalAnswered || 1);
   const accuracy = Math.round((S.firstCorrect / answered) * 100);
-  S.vocabEstimate = S.mode === 'endless' ? cat.estimate() : Math.max(store.data.bestVocab, Math.round(1200 + S.firstCorrect * 55));
+  S.vocabEstimate = S.mode === 'endless'
+    ? cat.estimate()
+    : Math.max(store.data.bestVocab, Math.round(900 + S.stage * 35 + S.firstCorrect * 42));
 
   dom.resultTrophy.textContent = trophy;
   dom.resultKicker.textContent = kicker;
@@ -871,93 +984,140 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
   dom.resVocab.textContent = `${S.vocabEstimate.toLocaleString('en-US')} 词`;
   dom.resTime.textContent = timeString(S.elapsed);
 
-  dom.resultUnlocks.innerHTML = S.unlocksThisRun.length
-    ? S.unlocksThisRun.map((u) => `<span class="unlock-chip">🎁 ${u.name}</span>`).join('')
-    : '<span class="unlock-chip" style="background:#22304a;color:#9fb3d0">本局暂无新解锁 · 再跑几题</span>';
+  const chips = [`<span class="unlock-chip">⚡ 本局获得 +${S.energyEarnedRun} EP（车库余额 ${store.energy} EP）</span>`];
+  for (const item of S.milestoneTipsRun) {
+    chips.push(`<span class="unlock-chip gold">🔓 已达第 ${item.unlockStage} 关门槛：${item.name}（车库可耗能解锁）</span>`);
+  }
+  dom.resultUnlocks.innerHTML = chips.join('');
 
   const canOverdrive = S.resultFrom === 'championship'
     && S.extraScore === 0
-    && canUnlockOverdrive(S.firstCorrect, 15);
+    && canUnlockOverdrive(S.firstCorrect, S.N);
   dom.btnOverdrive.classList.toggle('hidden', !canOverdrive);
 
-  store.recordResult({ vocab: S.vocabEstimate, hp: hp.value, score: S.score, questions: S.totalAnswered });
-  if (S.unlocksThisRun.length) {
-    toast(`本局锻造 ${S.unlocksThisRun.length} 件新装备，已存入车库`);
+  const showNext = (S.resultFrom === 'championship' || S.resultFrom === 'overdrive') && isStageReady(S.stage + 1);
+  dom.btnNextStage.classList.toggle('hidden', !showNext);
+  if (showNext) {
+    const nextMeta = getStageMeta(S.stage + 1);
+    dom.btnNextStage.textContent = `下一关 · 第 ${nextMeta.stage} 关（${nextMeta.title}）→`;
   }
+
+  store.recordResult({ vocab: S.vocabEstimate, hp: hp.value, score: S.score, questions: S.totalAnswered });
   showScreen('result');
   refreshTitle();
 }
 
 /* ------------------------------------------------------------------ */
-/* 车库                                                                */
+/* 传奇车库（双轨解锁：关卡里程碑 + 能量点消耗 + 实时装车预览）        */
 /* ------------------------------------------------------------------ */
 
-function renderGarage() {
-  garageCar.setConfig(store.equipped);
+function rarityBadge(rarityKey) {
+  const r = RARITIES[rarityKey] || RARITIES.common;
+  return `<span class="rarity-pill rarity-${r.id}">${r.label}</span>`;
+}
 
-  dom.garageCars.innerHTML = CARS.map((c) => {
-    const unlocked = store.hasCar(c.id);
-    const equipped = store.equipped.car === c.id;
-    return `<button class="car-tile ${unlocked ? '' : 'locked'} ${equipped ? 'equipped' : ''}" data-car="${c.id}">
-      <div class="tile-en">${c.en}</div>
-      <div class="tile-name">${c.name}</div>
-      <div class="tile-desc">${c.desc}</div>
-      <span class="tile-state">${equipped ? '● 出战中' : unlocked ? '点击出战' : '🔒 节点 / 空投解锁'}</span>
-    </button>`;
-  }).join('');
+function formatLockLabel(status, isEquipped, equipWord = '点击出战') {
+  if (isEquipped) return `● ${equipWord === '装车' ? '已装' : '出战中'}`;
+  if (status.owned) return equipWord;
+  if (status.canUnlock) return `🔓 ⚡${status.meta.cost} 解锁`;
+  if (!status.stageMet) return `🔒 第${status.meta.unlockStage}关 · ⚡${status.meta.cost}`;
+  return `🔒 需 ⚡${status.meta.cost} EP`;
+}
 
-  dom.garageCars.querySelectorAll('[data-car]').forEach((el) => {
-    el.addEventListener('click', () => {
-      const id = el.dataset.car;
-      if (!store.equip('car', id)) {
-        garageCar.setCar(id);
-        garageCar.wheelie();
-        audio.turbo();
-        toast('🔍 预览座驾（锦标赛节点或赛段空投可永久解锁出战）');
-        return;
-      }
+function handleGarageItemAction(cat, id) {
+  const status = store.inspectItem(cat, id);
+  if (!status.meta) return;
+
+  // 1. 已拥有：直接装车出战
+  if (status.owned) {
+    store.equip(cat, id);
+    S.previewConfig = { ...store.equipped };
+    garageCar.setConfig(store.equipped);
+    raceCar.setConfig(store.equipped);
+    titleCar.setConfig(store.equipped);
+    if (cat === 'car' || cat === 'flame') garageCar.boost();
+    else garageCar.wheelie();
+    audio.nitro();
+    renderGarage();
+    toast(`${status.meta.name} 已装车生效！`);
+    return;
+  }
+
+  // 2. 达成关卡门槛且能量点充足：消耗能量点永久解锁并装备
+  if (status.canUnlock) {
+    const res = store.purchaseItem(cat, id);
+    if (res.ok) {
+      S.previewConfig = { ...store.equipped };
       garageCar.setConfig(store.equipped);
       raceCar.setConfig(store.equipped);
       titleCar.setConfig(store.equipped);
       garageCar.boost();
-      audio.nitro();
+      audio.crate();
       renderGarage();
-      toast('出战座驾已更新');
-    });
+      refreshTitle();
+      toast(`🎉 消耗 ⚡${res.meta.cost} EP 成功解锁【${res.meta.name}】！`);
+    }
+    return;
+  }
+
+  // 3. 未达成里程碑或能量不足：实时装上展台供玩家欣赏，并提示具体双轨条件
+  S.previewConfig = { ...(S.previewConfig || store.equipped), [cat]: id };
+  garageCar.setConfig(S.previewConfig);
+  if (cat === 'car' || cat === 'flame') garageCar.boost();
+  else garageCar.wheelie();
+  audio.combo(3);
+
+  if (!status.stageMet) {
+    toast(`🔍 展台预览中 · 需先通关第 ${status.meta.unlockStage} 关并消耗 ⚡${status.meta.cost} EP 解锁`);
+  } else {
+    toast(`🔍 展台预览中 · 里程碑已达成，还差 ⚡${status.meta.cost - store.energy} EP 即可解锁`);
+  }
+}
+
+function renderGarage() {
+  dom.garageEnergy.textContent = store.energy.toLocaleString('en-US');
+  dom.garageMilestone.textContent = store.clearedCount;
+  garageCar.setConfig(S.previewConfig || store.equipped);
+
+  dom.garageCars.innerHTML = CARS.map((c) => {
+    const status = store.inspectItem('car', c.id);
+    const equipped = store.equipped.car === c.id;
+    const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
+    return `<button type="button" class="car-tile ${stateCls}" data-car="${c.id}">
+      <div class="car-tile-top">
+        <span class="tile-en">${c.en}</span>
+        ${rarityBadge(c.rarity)}
+      </div>
+      <div class="tile-name">${c.name}</div>
+      <div class="tile-desc">${c.desc}</div>
+      <span class="tile-state">${formatLockLabel(status, equipped, '点击出战')}</span>
+    </button>`;
+  }).join('');
+
+  dom.garageCars.querySelectorAll('[data-car]').forEach((el) => {
+    el.addEventListener('click', () => handleGarageItemAction('car', el.dataset.car));
   });
 
   dom.garageParts.innerHTML = Object.entries(PARTS).map(([cat, list]) => {
     const title = { paint: '涂装配色', spoiler: '尾翼套件', wheels: '轮毂样式', flame: '氮气尾焰' }[cat];
     return `<div class="part-group"><h4>${title}</h4>${list.map((p) => {
-      const unlocked = store.hasPart(cat, p.id);
+      const status = store.inspectItem(cat, p.id);
       const equipped = store.equipped[cat] === p.id;
+      const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
       const swatch = p.color
-        ? `<span class="swatch" style="background:${p.color === 'rainbow' ? 'linear-gradient(135deg,#ff5f6d,#ffd400,#7cff3f,#38bdf8,#b14cff)' : p.color}"></span>`
+        ? `<span class="swatch" style="background:${p.color === 'rainbow' ? 'linear-gradient(135deg,#ff4d6d,#ff9e00,#7cff3f,#00bbf9,#9b5de5)' : p.color}"></span>`
         : '';
-      return `<button class="part-option ${equipped ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" data-cat="${cat}" data-id="${p.id}">
-        ${swatch}<span>${p.name}</span><span style="margin-left:auto;color:${equipped ? '#ffd54a' : '#6f829e'}">${equipped ? '● 已装' : unlocked ? '装车' : '🔒 预览'}</span>
+      return `<button type="button" class="part-option ${stateCls}" data-cat="${cat}" data-id="${p.id}">
+        ${swatch}
+        <span class="part-name">${p.name}</span>
+        ${rarityBadge(p.rarity)}
+        <span class="part-status">${formatLockLabel(status, equipped, '装车')}</span>
       </button>`;
     }).join('')}</div>`;
   }).join('');
 
   dom.garageParts.querySelectorAll('[data-cat]').forEach((el) => {
-    el.addEventListener('click', () => {
-      const { cat, id } = el.dataset;
-      if (store.equip(cat, id)) {
-        garageCar.setConfig(store.equipped);
-        raceCar.setConfig(store.equipped);
-        titleCar.setConfig(store.equipped);
-        garageCar.wheelie();
-        audio.rescue();
-        renderGarage();
-        toast('改装件已装车');
-      } else {
-        garageCar.setConfig({ [cat]: id });
-        garageCar.wheelie();
-        audio.combo(3);
-        toast('🔍 实时预览改装件（刷题节点或空投可解锁装车）');
-      }
-    });
+    el.addEventListener('click', () => handleGarageItemAction(el.dataset.cat, el.dataset.id));
   });
 }
 

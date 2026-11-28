@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#060912">
   <title>NitroWord · 极速词力</title>
-  <link rel="stylesheet" href="./style.css?v=5">
+  <link rel="stylesheet" href="./style.css?v=6">
 </head>
 <body>
 <div id="app">
@@ -20,6 +20,14 @@
         <span class="brand-cn">极速词力</span>
       </div>
       <div class="record-plates">
+        <div class="plate energy-plate">
+          <span class="plate-key">氮气能量点</span>
+          <span class="plate-val"><strong id="title-energy">0</strong><em>⚡ EP</em></span>
+        </div>
+        <div class="plate stage-plate">
+          <span class="plate-key">锦标赛进度</span>
+          <span class="plate-val"><strong id="title-stage-prog">0/50</strong><em>关</em></span>
+        </div>
         <div class="plate">
           <span class="plate-key">最高词汇量</span>
           <span class="plate-val"><strong id="title-best-vocab">0</strong><em>词</em></span>
@@ -34,9 +42,9 @@
     <main class="title-main">
       <div class="hero">
         <div class="hero-copy">
-          <p class="hero-kicker">看英文 · 选中文 · 一脚油门冲进词汇量</p>
+          <p class="hero-kicker">看英文 · 辨词性 · 一脚油门冲进词汇量</p>
           <h1>把单词<span class="ink">踩成</span>氮气。</h1>
-          <p class="hero-desc">每次答对都是一次磁吸合体：英文卡片与中文卡片撞成氮气罐，直喷赛车引擎。答错不扣分——点亮的那个词，就是你的救车回正。</p>
+          <p class="hero-desc">每次答对都是一次磁吸合体：英文卡片与中文卡片撞成氮气罐，直喷赛车引擎。遇到多义词请留意词性提示，答错不扣分——点亮的那个词就是你的救车回正。</p>
         </div>
         <div class="hero-car" id="title-car" aria-hidden="true"></div>
         <div class="hero-badge" aria-hidden="true">START<br>YOUR<br>ENGINE</div>
@@ -46,11 +54,16 @@
         <div class="mode-card championship">
           <div class="mode-head">
             <span class="mode-glyph">🏆</span>
-            <div>
-              <h2>等级锦标赛</h2>
-              <p>15 题冲线 · 首答率 ≥ 80% 解锁 30 秒氮气狂暴加时赛</p>
+            <div class="mode-head-body">
+              <div class="mode-title-line">
+                <h2>50 关主题锦标赛</h2>
+                <span class="campaign-summary" id="campaign-summary">已通关 0 / 50 关</span>
+              </div>
+              <p>5 大主题赛区 × 10 关 · 首答率 ≥ 80% 激活 30 秒狂暴加时赛 · 里程碑解锁传奇座驾</p>
+              <div class="campaign-bar"><div id="campaign-bar-fill"></div></div>
             </div>
           </div>
+          <div class="zone-tabs" id="zone-tabs" role="tablist" aria-label="主题赛区"></div>
           <div class="level-picker" id="level-picker"></div>
           <button class="primary-btn" id="btn-championship">发车 · 开始锦标赛</button>
         </div>
@@ -60,20 +73,21 @@
             <span class="mode-glyph">⚡</span>
             <div>
               <h2>无尽测速台</h2>
-              <p>自适应升降档 · 每 10 题空投零件盲盒 · 实时预估词汇量</p>
+              <p>自适应升降档 · 每 10 题赛段空投能量点 · 实时评估词汇量并智能辨析一词多义</p>
             </div>
           </div>
           <div class="tier-preview">
             <span class="tier-chip">Tier 3 起步</span>
             <span class="tier-chip">CAT 动态评估</span>
-            <span class="tier-chip">无惩罚续跑</span>
+            <span class="tier-chip">一词多义防歧义</span>
+            <span class="tier-chip">每圈 +25 ⚡ EP</span>
           </div>
           <button class="primary-btn alt" id="btn-endless">发车 · 进入测速台</button>
         </div>
       </div>
 
       <footer class="title-footer">
-        <button class="ghost-btn" id="btn-garage">🔧 传奇车库</button>
+        <button class="ghost-btn garage-entry-btn" id="btn-garage">🔧 传奇车库 · 改装解锁</button>
         <div class="settings">
           <label><input type="checkbox" id="set-sound" checked><span>音效</span></label>
           <label><input type="checkbox" id="set-voice" checked><span>英文发音</span></label>
@@ -118,7 +132,11 @@
         <div class="word-card" id="word-card">
           <button class="speak-btn" id="btn-speak" aria-label="重听发音">🔊</button>
           <div class="word-en" id="word-en">READY</div>
-          <div class="word-meta"><span id="word-ipa"></span><span class="pos-tag" id="word-pos"></span></div>
+          <div class="word-meta">
+            <span id="word-ipa"></span>
+            <span class="pos-tag" id="word-pos"></span>
+            <span class="poly-tag hidden" id="word-poly">多义词 · 看词性</span>
+          </div>
         </div>
         <div class="options-grid" id="options-grid"></div>
         <div class="feedback-line" id="feedback-line" aria-live="polite"></div>
@@ -131,7 +149,7 @@
       </div>
 
       <div class="airdrop-banner hidden" id="airdrop-banner"></div>
-      <div class="reach-overlay hidden" id="reach-overlay"><span>REACH</span><small>听牌时刻 · 答对锻造传奇零件</small></div>
+      <div class="reach-overlay hidden" id="reach-overlay"><span>REACH</span><small>听牌时刻 · 答对触发高能氮气充能</small></div>
       <div class="big-countdown hidden" id="big-countdown"></div>
     </div>
   </section>
@@ -159,10 +177,11 @@
 
       <button class="overdrive-btn hidden" id="btn-overdrive">
         <span class="od-flash">🔥</span>
-        <span><strong>30 秒氮气狂暴加时赛</strong><small>每答一题 10 + 5×k 分 · 上不封顶</small></span>
+        <span><strong>30 秒氮气狂暴加时赛</strong><small>每答一题 10 + 5×k 分 · 额外产出 ⚡ 能量点</small></span>
       </button>
 
       <div class="result-actions">
+        <button class="primary-btn hidden" id="btn-next-stage">下一关 →</button>
         <button class="primary-btn" id="btn-again">再跑一局</button>
         <button class="ghost-btn" id="btn-home">返回主控台</button>
       </div>
@@ -176,17 +195,23 @@
         <div>
           <span class="result-kicker">HOT WHEELS &amp; GT GARAGE</span>
           <h2>传奇车库</h2>
-          <p>刷题节点与赛段空投锻造零件，点选已解锁的改装件即刻装车。</p>
+          <p>达成锦标赛里程碑关卡并消耗 ⚡ 能量点，永久解锁稀有、史诗与传奇座驾及高精改装套件（未解锁项点击可实时装车预览）。</p>
         </div>
-        <button class="ghost-btn" id="btn-garage-back">← 返回主控台</button>
+        <div class="garage-head-right">
+          <div class="garage-wallet">
+            <span class="wallet-chip energy">⚡ <strong id="garage-energy">0</strong> EP</span>
+            <span class="wallet-chip stage">🏁 已通 <strong id="garage-milestone">0</strong> / 50 关</span>
+          </div>
+          <button class="ghost-btn" id="btn-garage-back">← 返回主控台</button>
+        </div>
       </header>
 
       <div class="garage-preview" id="garage-car" aria-hidden="true"></div>
 
-      <h3 class="garage-section-title">车模收集展架</h3>
+      <h3 class="garage-section-title">车模收集展架（普通 · 稀有 · 史诗 · 传奇）</h3>
       <div class="car-grid" id="garage-cars"></div>
 
-      <h3 class="garage-section-title">改装台</h3>
+      <h3 class="garage-section-title">高精度改装台（每种分类 4 阶示范套件）</h3>
       <div class="parts-grid" id="garage-parts"></div>
     </div>
   </section>
