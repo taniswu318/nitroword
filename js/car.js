@@ -13,6 +13,13 @@
 
 import { Spring, clamp, rand } from './core.js';
 import { CARS } from './store.js';
+import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js';
+import {
+  EXTRA_PAINT_COLORS,
+  EXTRA_FLAME_COLORS,
+  renderExtraSpoiler,
+  renderExtraWheelSpokes,
+} from './car-extra-parts.js';
 
 let UID = 0;
 
@@ -20,10 +27,11 @@ let UID = 0;
 export const CAR_VIEWBOX = { x: -150, y: -20, w: 600, h: 220 };
 
 /* ------------------------------------------------------------------ */
-/* 涂装配色矩阵（含兼容旧存档别名）                                     */
+/* 涂装配色矩阵（12 款金属渐变漆）                                     */
 /* ------------------------------------------------------------------ */
 
 export const PAINT_COLORS = {
+  ...EXTRA_PAINT_COLORS,
   'flame-orange': {
     stops: ['#ffe4a8', '#ff922b', '#f05400', '#7c1d00', '#380b00'],
     spec: 'rgba(255,244,214,0.52)',
@@ -76,10 +84,11 @@ export const PAINT_COLORS = {
 };
 
 /* ------------------------------------------------------------------ */
-/* 4 款高精氮气尾焰视觉规格                                            */
+/* 10 款高精氮气尾焰视觉规格                                           */
 /* ------------------------------------------------------------------ */
 
 export const FLAME_COLORS = {
+  ...EXTRA_FLAME_COLORS,
   blue: {
     outer: ['#0284c7', '#38bdf8', '#bae6fd', '#ffffff'],
     inner: '#e0faff',
@@ -134,10 +143,11 @@ function headlightBeam(x, y) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 8 款基础车模高精度工业蓝图（车头朝右 +X，车身分布于 x: 48..418）       */
+/* 14 款传奇车模高精度工业蓝图（车头朝右 +X，车身分布于 x: 44..424）    */
 /* ------------------------------------------------------------------ */
 
-const CAR_BLUEPRINTS = {
+export const CAR_BLUEPRINTS = {
+  ...EXTRA_CAR_BLUEPRINTS,
   /* 1. 双擎烈焰 (Twin Flame) —— 美式机械增压肌肉超跑 */
   'hw-twinflame': {
     rearWheel: { x: 118, y: 144, r: 30 },
@@ -643,7 +653,9 @@ export class Car {
       .join('');
 
     const underColor = bp.underGlow.forceNeon
-      || (this.config.wheels === 'neon-disc' ? '#ff2bd6' : paint.glow);
+      || (this.config.wheels === 'neon-disc' ? '#ff2bd6'
+        : this.config.wheels === 'plasma-reactor' ? '#35d6ff'
+          : paint.glow);
 
     const { x: vx, y: vy, w: vw, h: vh } = CAR_VIEWBOX;
 
@@ -836,9 +848,9 @@ export class Car {
     const caliperAngle = isFront ? 152 : 28;
     const cr = Number(rotorR);
 
-    // 4 款多层立体轮辐结构
-    let spokes = '';
-    switch (this.config.wheels) {
+    // 10 款多层立体轮辐结构
+    let spokes = renderExtraWheelSpokes(this.config.wheels, rimR, paint, u) || '';
+    if (!spokes) switch (this.config.wheels) {
       case 'bbs-gold': {
         for (let i = 0; i < 10; i++) {
           const a = i * 36;
@@ -942,10 +954,12 @@ export class Car {
   }
 
   /* -------------------------------------------------------------- */
-  /* 4 款高精度尾翼套件                                              */
+  /* 10 款高精度尾翼套件                                             */
   /* -------------------------------------------------------------- */
 
   _spoiler(mx, my, paint, u) {
+    const extra = renderExtraSpoiler(this.config.spoiler, mx, my, paint, u);
+    if (extra) return extra;
     switch (this.config.spoiler) {
       case 'gt-wing':
         return `

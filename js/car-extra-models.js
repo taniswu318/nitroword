@@ -1,0 +1,496 @@
+/**
+ * car-extra-models.js — 6 款扩展高精度工业级分层 SVG 车模蓝图
+ *
+ * 复用主渲染管线 (car.js) 提供的 SVG <defs> ID：
+ *   ${u}-paint / ${u}-spec / ${u}-carbon / ${u}-chrome / ${u}-gold-chrome
+ *   ${u}-glass / ${u}-led-glow / ${u}-chrome-shadow / beam-grad
+ */
+
+/* ------------------------------------------------------------------ */
+/* 本地工业细节辅助片段（独立内联，避免与 car.js 循环引用）             */
+/* ------------------------------------------------------------------ */
+
+function glassSheen(poly1, poly2) {
+  return `
+    <polygon points="${poly1}" fill="rgba(255,255,255,0.28)"/>
+    <polygon points="${poly2}" fill="rgba(186,230,253,0.16)"/>
+  `;
+}
+
+function headlightBeam(x, y) {
+  return `<polygon points="${x},${y - 4} ${x + 42},${y - 14} ${x + 42},${y + 16} ${x},${y + 5}" fill="url(#beam-grad)" opacity="0.32" pointer-events="none"/>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* 6 款扩展车模高精度工业蓝图（车头朝右 +X，车身分布于 x: 44..424）       */
+/* ------------------------------------------------------------------ */
+
+export const EXTRA_CAR_BLUEPRINTS = {
+  /* 1. 雷霆肌肉皮卡 (us-muscle-pickup) —— 经典美式肌肉皮卡 */
+  'us-muscle-pickup': {
+    rearWheel: { x: 114, y: 142, r: 31 },
+    frontWheel: { x: 334, y: 142, r: 31 },
+    exhaust: { x: 54, y: 132 },
+    engine: { x: 326, y: 94 },
+    spoilerMount: { x: 74, y: 94 },
+    underGlow: { x1: 80, x2: 368, y: 150 },
+    drawBody(u, p) {
+      return `
+        <!-- 碳纤维前唇下护板、后扩散底梁与重型侧踏杠底架 -->
+        <path d="M 52 138 L 76 149 L 374 149 L 404 141 L 398 130 L 58 130 Z"
+              fill="url(#${u}-carbon)" stroke="#334155" stroke-width="1.2"/>
+        <!-- 开放式货斗内壁凹槽 + 双发发光氮气罐 (NOS) -->
+        <path d="M 66 95 L 172 95 L 172 108 L 68 108 Z"
+              fill="#070b14" stroke="#334155" stroke-width="1.1"/>
+        <g filter="url(#${u}-led-glow)">
+          <rect x="88" y="84" width="42" height="10" rx="4.5" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.1"/>
+          <rect x="94" y="86.5" width="26" height="3.2" rx="1.5" fill="#7dd3fc"/>
+          <rect x="128" y="85.5" width="7" height="7" rx="1.5" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="0.8"/>
+          <rect x="96" y="74" width="38" height="9.5" rx="4.2" fill="#0284c7" stroke="#bae6fd" stroke-width="1.1"/>
+          <rect x="102" y="76.2" width="22" height="3" rx="1.4" fill="#e0f2fe"/>
+          <rect x="132" y="75.5" width="6.5" height="6.5" rx="1.5" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="0.8"/>
+        </g>
+        <line x1="103" y1="73" x2="103" y2="95" stroke="url(#${u}-chrome)" stroke-width="2.2"/>
+        <line x1="121" y1="73" x2="121" y2="95" stroke="url(#${u}-chrome)" stroke-width="2.2"/>
+        <!-- 镀铬防滚龙门架与车顶越野射灯组 -->
+        <g filter="url(#${u}-chrome-shadow)">
+          <path d="M 142 96 L 164 53 L 182 53 L 174 96"
+                fill="none" stroke="url(#${u}-chrome)" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round"/>
+          <line x1="149" y1="81" x2="176" y2="81" stroke="url(#${u}-chrome)" stroke-width="3.6"/>
+          <rect x="164" y="45" width="12" height="8" rx="2" fill="#1e293b" stroke="url(#${u}-chrome)" stroke-width="1.2"/>
+          <rect x="178" y="45" width="12" height="8" rx="2" fill="#1e293b" stroke="url(#${u}-chrome)" stroke-width="1.2"/>
+        </g>
+        <g filter="url(#${u}-led-glow)">
+          <circle cx="174" cy="49" r="2.6" fill="#fef08a"/>
+          <circle cx="188" cy="49" r="2.6" fill="#fef08a"/>
+        </g>
+        <!-- 美式肌肉皮卡主金属漆车身（高耸方正机盖 + 隆起进气鼓包 + 精密圆形轮拱切割） -->
+        <path d="M 56 136 L 60 95 L 176 95 L 184 57 L 266 57 L 296 90 L 352 84 L 380 94 L 402 100 L 404 138 L 370 142
+                 A 36 36 0 0 0 298 142 L 150 142 A 36 36 0 0 0 78 142 L 56 138 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.5)" stroke-width="1.5" stroke-linejoin="round"/>
+        <!-- 清漆曲面径向高光层 -->
+        <path d="M 60 95 L 176 95 L 184 57 L 266 57 L 296 90 L 352 84 L 402 100 L 403 116 L 59 116 Z"
+              fill="url(#${u}-spec)" opacity="0.86"/>
+        <!-- 肌肉腰线折棱与机盖机械锁销 (Hood Pins) -->
+        <path d="M 62 104 L 180 104 L 298 96 L 398 103" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.3"/>
+        <path d="M 304 92 L 352 86 L 374 94 L 306 96 Z" fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.32)" stroke-width="0.9"/>
+        <g stroke="url(#${u}-chrome)" stroke-width="1.3">
+          <circle cx="384" cy="96" r="2.4" fill="#0f172a"/>
+          <line x1="384" y1="96" x2="391" y2="98"/>
+          <circle cx="368" cy="94" r="2.2" fill="#0f172a"/>
+          <line x1="368" y1="94" x2="374" y2="96"/>
+        </g>
+        <!-- 经典美式粗犷双色竞速条纹拉花 -->
+        <g class="car-livery">
+          <path d="M 64 114 L 396 114 L 396 125 L 64 125 Z" fill="${p.accent}" opacity="0.92"/>
+          <path d="M 64 127 L 396 127 L 396 131 L 64 131 Z" fill="${p.trim}" opacity="0.92"/>
+          <path d="M 294 94 L 376 94 L 368 101 L 298 101 Z" fill="${p.trim}" opacity="0.88"/>
+        </g>
+        <!-- 车门缝线、货斗分缝、外拉门把手与轮眉高光轮廓 -->
+        <path d="M 176 95 L 176 140 M 192 95 L 190 140 M 286 92 L 288 140" fill="none" stroke="rgba(6,10,20,0.75)" stroke-width="1.4"/>
+        <rect x="200" y="107" width="15" height="3.2" rx="1.5" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="0.7"/>
+        <path d="M 76 141 A 38 38 0 0 1 152 141 M 296 141 A 38 38 0 0 1 372 141"
+              fill="none" stroke="url(#${u}-carbon)" stroke-width="3.2"/>
+        <!-- 镀铬侧踏步杠 (Side Step Rail) -->
+        <g filter="url(#${u}-chrome-shadow)">
+          <rect x="164" y="142" width="122" height="5.5" rx="2.7" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
+          <line x1="176" y1="143.8" x2="274" y2="143.8" stroke="#1e293b" stroke-width="1.2"/>
+        </g>
+        <!-- 方正驾驶室防炫目玻璃 + 斜切反光 -->
+        <path d="M 189 62 L 263 62 L 290 91 L 185 91 Z" fill="url(#${u}-glass)" stroke="#d8f3ff" stroke-width="1.4"/>
+        ${glassSheen('198,63 216,63 198,90 187,90', '224,63 234,63 216,90 206,90')}
+        <line x1="234" y1="62" x2="232" y2="91" stroke="#090d16" stroke-width="3.6"/>
+        <!-- 镀铬横条肌肉前格栅 + 重型镀铬前保险杠 -->
+        <g filter="url(#${u}-chrome-shadow)">
+          <rect x="394" y="102" width="14" height="24" rx="2.5" fill="#090d16" stroke="url(#${u}-chrome)" stroke-width="1.6"/>
+          <line x1="395" y1="108" x2="407" y2="108" stroke="url(#${u}-chrome)" stroke-width="2.2"/>
+          <line x1="395" y1="114" x2="407" y2="114" stroke="url(#${u}-chrome)" stroke-width="2.2"/>
+          <line x1="395" y1="120" x2="407" y2="120" stroke="url(#${u}-chrome)" stroke-width="2.2"/>
+          <rect x="394" y="128" width="16" height="9" rx="2.5" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.1"/>
+        </g>
+        <!-- 堆叠双出镀铬排气管（与 exhaust {x:54, y:132} 对齐） -->
+        <rect x="46" y="123" width="16" height="6" rx="2" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
+        <rect x="46" y="131" width="18" height="6.5" rx="2" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
+        <!-- 前后矩阵 LED 大灯与竖向尾灯 -->
+        ${headlightBeam(404, 112)}
+        <g filter="url(#${u}-led-glow)">
+          <rect x="386" y="103" width="14" height="12" rx="2" fill="#38bdf8" stroke="#ffffff" stroke-width="1"/>
+          <rect x="389" y="105.5" width="9" height="3" rx="1" fill="#ffffff"/>
+          <rect x="389" y="110" width="9" height="3" rx="1" fill="#ffffff"/>
+          <rect x="55" y="99" width="6.5" height="20" rx="2" fill="#ff1744"/>
+          <rect x="57" y="102" width="2.8" height="14" rx="1" fill="#ffd6de"/>
+        </g>
+      `;
+    },
+  },
+
+  /* 2. 赤影跳灯跑车 (jdm-popup) —— 90年代经典日式 JDM 跳灯溜背跑车 */
+  'jdm-popup': {
+    rearWheel: { x: 118, y: 144, r: 28 },
+    frontWheel: { x: 330, y: 144, r: 28 },
+    exhaust: { x: 54, y: 136 },
+    engine: { x: 328, y: 104 },
+    spoilerMount: { x: 74, y: 95 },
+    underGlow: { x1: 82, x2: 368, y: 151 },
+    drawBody(u, p) {
+      return `
+        <!-- 碳纤维前唇、侧裙与后下扩散器 -->
+        <path d="M 52 140 L 82 150 L 372 150 L 408 142 L 398 133 L 58 133 Z"
+              fill="url(#${u}-carbon)" stroke="#334155" stroke-width="1.1"/>
+        <line x1="154" y1="147" x2="294" y2="147" stroke="${p.accent}" stroke-width="1.5" opacity="0.85"/>
+        <!-- 90年代 JDM 楔形溜背宽体金属漆车身 -->
+        <path d="M 58 137 L 62 98 L 116 94 L 166 66 L 244 66 L 288 94 L 386 102 L 402 122 L 396 141 L 363 144
+                 A 33 33 0 0 0 297 144 L 151 144 A 33 33 0 0 0 85 144 L 58 140 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.48)" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M 62 98 L 116 94 L 166 66 L 244 66 L 288 94 L 386 102 L 398 118 L 60 118 Z"
+              fill="url(#${u}-spec)" opacity="0.85"/>
+        <!-- 碳纤维双百叶散热引擎盖 -->
+        <polygon points="294,95 362,100 356,107 288,103" fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.3)" stroke-width="0.9"/>
+        <g stroke="#090d16" stroke-width="1.6" stroke-linecap="round">
+          <line x1="316" y1="98" x2="322" y2="103"/>
+          <line x1="326" y1="99" x2="332" y2="104"/>
+          <line x1="336" y1="100" x2="342" y2="105"/>
+        </g>
+        <!-- 宽体轮眉外抛弧线与侧肩流线 -->
+        <path d="M 68 102 C 148 96, 268 98, 384 109" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="1.2"/>
+        <path d="M 81 142 A 37 37 0 0 1 155 142 M 293 142 A 37 37 0 0 1 367 142"
+              fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="2.6"/>
+        <!-- 日式街头竞速斜切侧条纹拉花 -->
+        <g class="car-livery">
+          <polygon points="146,120 296,112 290,122 142,129" fill="${p.accent}" opacity="0.92"/>
+          <polygon points="154,129 286,123 280,129 150,134" fill="${p.trim}" opacity="0.9"/>
+          <polygon points="298,112 316,111 304,128 286,129" fill="${p.trim}" opacity="0.92"/>
+          <polygon points="320,111 330,110 318,127 308,128" fill="${p.accent}" opacity="0.9"/>
+        </g>
+        <!-- 车门缝线、隐藏把手与翼子板导流腮 -->
+        <path d="M 186 95 L 182 141 M 276 95 L 280 141" fill="none" stroke="rgba(6,10,20,0.74)" stroke-width="1.3"/>
+        <rect x="192" y="108" width="13" height="2.6" rx="1.3" fill="#0b101d" stroke="rgba(255,255,255,0.42)" stroke-width="0.6"/>
+        <polygon points="282,108 294,109 290,122 278,121" fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.25)" stroke-width="0.8"/>
+        <!-- 熏黑 B 柱环绕式 Fastback 溜背车窗 + 斜切反光 -->
+        <path d="M 118 94 L 168 69 L 242 69 L 278 94 Z" fill="url(#${u}-glass)" stroke="#d8f3ff" stroke-width="1.4"/>
+        ${glassSheen('174,70 194,70 170,93 152,93', '202,70 212,70 188,93 178,93')}
+        <polygon points="200,69 212,69 206,94 194,94" fill="#090d16"/>
+        <line x1="158" y1="74" x2="132" y2="94" stroke="#090d16" stroke-width="2.4"/>
+        <!-- 标志性升起式 JDM 跳灯灯壳 + 双透镜大灯与光束 -->
+        <path d="M 366 101 L 372 87 L 393 89 L 394 104 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.58)" stroke-width="1.3" stroke-linejoin="round"/>
+        <rect x="387" y="90" width="7.5" height="13" rx="1.5" fill="#0b1220" stroke="#cbd5e1" stroke-width="0.9"/>
+        ${headlightBeam(395, 96)}
+        <g filter="url(#${u}-led-glow)">
+          <circle cx="390.5" cy="93.5" r="2.2" fill="#e0faff" stroke="#38bdf8" stroke-width="0.8"/>
+          <circle cx="390.5" cy="99.5" r="2.2" fill="#e0faff" stroke="#38bdf8" stroke-width="0.8"/>
+          <!-- 贯穿式熏黑红光尾灯组 + 转向橙灯 -->
+          <rect x="57" y="102" width="16" height="9" rx="2" fill="#ff1744"/>
+          <line x1="59" y1="106.5" x2="71" y2="106.5" stroke="#ffd6de" stroke-width="1.5"/>
+          <rect x="58" y="112" width="10" height="3.2" rx="1" fill="#f59e0b"/>
+        </g>
+        <!-- 前包围中冷气坝 -->
+        <rect x="380" y="124" width="16" height="12" rx="2" fill="#090d16" stroke="#334155" stroke-width="1"/>
+        <line x1="382" y1="128" x2="394" y2="128" stroke="#475569" stroke-width="1.1"/>
+        <line x1="382" y1="132" x2="394" y2="132" stroke="#475569" stroke-width="1.1"/>
+        <!-- 斜出烧蓝钛合金炮筒排气管（与 exhaust {x:54, y:136} 对齐） -->
+        <g transform="rotate(-10 55 136)">
+          <rect x="45" y="131" width="19" height="9.5" rx="2.5" fill="url(#${u}-chrome)" stroke="#38bdf8" stroke-width="1.5"/>
+          <line x1="47" y1="132" x2="47" y2="139.5" stroke="#a855f7" stroke-width="2"/>
+        </g>
+      `;
+    },
+  },
+
+  /* 3. 泰坦装甲越野 (armor-offroad) —— 重型装甲越野 4x4 */
+  'armor-offroad': {
+    rearWheel: { x: 114, y: 139, r: 34 },
+    frontWheel: { x: 330, y: 139, r: 34 },
+    exhaust: { x: 54, y: 124 },
+    engine: { x: 320, y: 84 },
+    spoilerMount: { x: 80, y: 66 },
+    underGlow: { x1: 76, x2: 366, y: 148 },
+    drawBody(u, p) {
+      return `
+        <!-- 高离地间隙重型碳纤维底盘护甲与下摆臂托架 -->
+        <path d="M 60 126 L 82 138 L 366 138 L 392 126 L 386 116 L 64 116 Z"
+              fill="url(#${u}-carbon)" stroke="#475569" stroke-width="1.3"/>
+        <rect x="156" y="130" width="132" height="6" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
+        <!-- 尾部外挂全尺寸装甲备胎 -->
+        <g filter="url(#${u}-chrome-shadow)">
+          <rect x="46" y="76" width="18" height="42" rx="5" fill="#0b101d" stroke="#334155" stroke-width="1.4"/>
+          <path d="M 48 82 H 55 M 48 90 H 55 M 48 98 H 55 M 48 106 H 55 M 48 113 H 55" stroke="#1e293b" stroke-width="2.2"/>
+          <rect x="52" y="88" width="10" height="18" rx="2" fill="url(#${u}-carbon)" stroke="url(#${u}-chrome)" stroke-width="1.1"/>
+        </g>
+        <!-- 车顶重型行李架 + 4 联装越野 LED 探照灯条 -->
+        <path d="M 140 53 L 266 53 L 270 59 L 136 59 Z" fill="url(#${u}-carbon)" stroke="#64748b" stroke-width="1.2"/>
+        <line x1="152" y1="53" x2="152" y2="59" stroke="#94a3b8" stroke-width="2"/>
+        <line x1="192" y1="53" x2="192" y2="59" stroke="#94a3b8" stroke-width="2"/>
+        <line x1="232" y1="53" x2="232" y2="59" stroke="#94a3b8" stroke-width="2"/>
+        <g filter="url(#${u}-led-glow)">
+          <rect x="242" y="44" width="24" height="9" rx="2.5" fill="#0f172a" stroke="#cbd5e1" stroke-width="1.1"/>
+          <circle cx="246.5" cy="48.5" r="2" fill="#fef08a"/>
+          <circle cx="251.5" cy="48.5" r="2" fill="#ffffff"/>
+          <circle cx="256.5" cy="48.5" r="2" fill="#ffffff"/>
+          <circle cx="261.5" cy="48.5" r="2" fill="#fef08a"/>
+        </g>
+        <!-- 多面倾角防弹装甲车身 + 巨大梯形高离地轮拱开口 -->
+        <path d="M 60 128 L 66 84 L 84 64 L 138 60 L 268 60 L 296 84 L 378 88 L 398 106 L 394 128 L 369 138
+                 A 39 39 0 0 0 291 138 L 153 138 A 39 39 0 0 0 75 138 L 60 132 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.52)" stroke-width="1.5" stroke-linejoin="bevel"/>
+        <path d="M 66 84 L 84 64 L 268 60 L 296 84 L 378 88 L 394 106 L 64 106 Z"
+              fill="url(#${u}-spec)" opacity="0.82"/>
+        <!-- 装甲强化轮眉护板 -->
+        <path d="M 73 137 A 41 41 0 0 1 155 137 M 289 137 A 41 41 0 0 1 371 137"
+              fill="none" stroke="url(#${u}-carbon)" stroke-width="4.5"/>
+        <!-- 倾角防弹装甲分割线 + 铆钉阵列 + 迷彩战术拉花 -->
+        <g class="car-livery">
+          <polygon points="148,108 288,106 278,124 156,124" fill="url(#${u}-carbon)" stroke="${p.trim}" stroke-width="1.2"/>
+          <polygon points="154,96 276,94 268,103 152,103" fill="${p.accent}" opacity="0.9"/>
+          <polygon points="296,92 368,94 358,100 298,99" fill="${p.trim}" opacity="0.85"/>
+        </g>
+        <path d="M 150 86 L 146 130 M 214 86 L 214 130 M 282 86 L 288 130"
+              fill="none" stroke="#090d16" stroke-width="1.7"/>
+        <g fill="#cbd5e1" opacity="0.82">
+          <circle cx="154" cy="90" r="1.2"/><circle cx="154" cy="104" r="1.2"/><circle cx="154" cy="126" r="1.2"/>
+          <circle cx="208" cy="90" r="1.2"/><circle cx="208" cy="126" r="1.2"/>
+          <circle cx="278" cy="90" r="1.2"/><circle cx="278" cy="126" r="1.2"/>
+          <circle cx="304" cy="91" r="1.2"/><circle cx="334" cy="92" r="1.2"/><circle cx="364" cy="93" r="1.2"/>
+        </g>
+        <!-- 防弹狭缝式观测车窗 + 装甲窗框 -->
+        <path d="M 88 68 L 136 65 L 138 83 L 82 83 Z" fill="url(#${u}-glass)" stroke="#94a3b8" stroke-width="1.8"/>
+        <path d="M 148 66 L 208 66 L 208 83 L 148 83 Z" fill="url(#${u}-glass)" stroke="#94a3b8" stroke-width="1.8"/>
+        <path d="M 218 66 L 263 66 L 286 84 L 218 84 Z" fill="url(#${u}-glass)" stroke="#94a3b8" stroke-width="1.8"/>
+        ${glassSheen('156,67 172,67 160,82 149,82', '226,67 242,67 230,83 219,83')}
+        <!-- A 柱涉水高位进气喉 (Snorkel) -->
+        <path d="M 294 94 L 280 78 L 274 56 L 282 54 L 288 75 L 302 92 Z"
+              fill="#090d16" stroke="#475569" stroke-width="1.2" stroke-linejoin="round"/>
+        <rect x="271" y="51" width="12" height="6" rx="1.5" fill="url(#${u}-carbon)" stroke="#94a3b8" stroke-width="1"/>
+        <!-- 车头重型防撞牛栏杆 (Bullbar) + 电动绞盘 -->
+        <g filter="url(#${u}-chrome-shadow)">
+          <path d="M 388 128 L 414 128 L 418 112 L 408 92 L 386 92"
+                fill="none" stroke="#94a3b8" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+          <line x1="394" y1="106" x2="416" y2="106" stroke="#cbd5e1" stroke-width="2.6"/>
+          <rect x="396" y="114" width="14" height="10" rx="2" fill="#1e293b" stroke="url(#${u}-chrome)" stroke-width="1.2"/>
+          <circle cx="412" cy="119" r="3" fill="${p.accent}" stroke="#ffffff" stroke-width="0.8"/>
+        </g>
+        <!-- 前后重装 LED 灯组与尾排（与 exhaust {x:54, y:124} 对齐） -->
+        ${headlightBeam(402, 98)}
+        <g filter="url(#${u}-led-glow)">
+          <rect x="382" y="93" width="14" height="9" rx="1.8" fill="#38bdf8" stroke="#ffffff" stroke-width="1"/>
+          <rect x="385" y="95.5" width="8" height="4" rx="1" fill="#ffffff"/>
+          <rect x="59" y="88" width="5.5" height="15" rx="1.5" fill="#ff1744"/>
+        </g>
+        <rect x="46" y="120" width="17" height="7.5" rx="2" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1.1"/>
+      `;
+    },
+  },
+
+  /* 4. 银箭勒芒 66 (retro-lemans) —— 1960s 经典复古勒芒耐力赛车 */
+  'retro-lemans': {
+    rearWheel: { x: 116, y: 144, r: 30 },
+    frontWheel: { x: 330, y: 144, r: 28 },
+    exhaust: { x: 52, y: 132 },
+    engine: { x: 162, y: 96 },
+    spoilerMount: { x: 74, y: 96 },
+    underGlow: { x1: 80, x2: 366, y: 151 },
+    drawBody(u, p) {
+      return `
+        <!-- 复古铝制碳纤导流下护裙 -->
+        <path d="M 52 139 L 80 148 L 368 148 L 404 140 L 396 132 L 56 132 Z"
+              fill="url(#${u}-carbon)" stroke="#475569" stroke-width="1.1"/>
+        <!-- 1960s GT40 / 917 经典长尾 Kamm-tail 金属漆流线车身 -->
+        <path d="M 54 134 L 58 95 L 146 93 C 164 70, 192 64, 232 64 C 266 64, 286 78, 306 96
+                 C 346 98, 386 108, 410 128 L 402 140 L 363 144
+                 A 33 33 0 0 0 297 144 L 151 144 A 35 35 0 0 0 81 144 L 54 138 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.52)" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- 清漆曲面径向高光反射 -->
+        <path d="M 58 95 L 146 93 C 164 70, 192 64, 232 64 C 266 64, 286 78, 306 96 C 346 98, 386 108, 404 123 L 57 120 Z"
+              fill="url(#${u}-spec)" opacity="0.88"/>
+        <!-- 后置引擎盖百叶散热窗 + 外露镀铬机械喇叭进气口 (Velocity Stacks) -->
+        <path d="M 78 93 L 144 93 L 138 102 L 72 102 Z" fill="#090d16" stroke="rgba(255,255,255,0.3)" stroke-width="0.9"/>
+        <g stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round">
+          <line x1="86" y1="95" x2="90" y2="100"/><line x1="95" y1="95" x2="99" y2="100"/>
+          <line x1="104" y1="95" x2="108" y2="100"/><line x1="113" y1="95" x2="117" y2="100"/>
+        </g>
+        <g filter="url(#${u}-chrome-shadow)">
+          <path d="M 134 95 L 132 84 L 140 84 L 139 95 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="0.8"/>
+          <path d="M 144 95 L 142 83 L 150 83 L 149 95 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="0.8"/>
+          <path d="M 154 95 L 152 84 L 160 84 L 159 95 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="0.8"/>
+          <ellipse cx="136" cy="84" rx="4" ry="1.6" fill="#1e293b" stroke="#ffffff" stroke-width="0.7"/>
+          <ellipse cx="146" cy="83" rx="4" ry="1.6" fill="#1e293b" stroke="#ffffff" stroke-width="0.7"/>
+          <ellipse cx="156" cy="84" rx="4" ry="1.6" fill="#1e293b" stroke="#ffffff" stroke-width="0.7"/>
+        </g>
+        <!-- 复古双道耐力赛条纹 + 经典白色圆形 66 赛号牌 -->
+        <g class="car-livery">
+          <path d="M 58 112 L 386 116 L 382 121 L 58 117 Z" fill="${p.accent}" opacity="0.92"/>
+          <path d="M 58 120 L 380 123 L 376 127 L 58 124 Z" fill="${p.trim}" opacity="0.9"/>
+          <circle cx="224" cy="118" r="14.5" fill="#f8fafc" stroke="#0f172a" stroke-width="1.8"/>
+          <text x="224" y="123" font-size="13.5" font-weight="900" text-anchor="middle" fill="#0f172a" font-family="Arial Black, system-ui">66</text>
+        </g>
+        <!-- 侧身进气导风槽 (Side Air Scoop) 与车门缝线 -->
+        <path d="M 146 105 L 178 103 L 172 126 L 142 124 Z" fill="#090d16" stroke="rgba(255,255,255,0.4)" stroke-width="1.1"/>
+        <line x1="154" y1="110" x2="174" y2="110" stroke="${p.trim}" stroke-width="1.5"/>
+        <line x1="152" y1="118" x2="172" y2="118" stroke="${p.trim}" stroke-width="1.5"/>
+        <path d="M 186 95 L 182 140 M 274 96 L 278 140" fill="none" stroke="rgba(6,10,20,0.72)" stroke-width="1.3"/>
+        <rect x="194" y="106" width="12" height="2.6" rx="1.3" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="0.6"/>
+        <!-- 气泡弧形挡风座舱玻璃与防滚架 -->
+        <path d="M 162 93 C 176 70, 200 67, 238 67 C 264 67, 282 78, 298 96 L 162 96 Z"
+              fill="url(#${u}-glass)" stroke="#e2f2ff" stroke-width="1.4"/>
+        ${glassSheen('182,69 202,68 180,95 166,95', '210,68 220,68 198,95 188,95')}
+        <line x1="228" y1="67" x2="224" y2="96" stroke="#090d16" stroke-width="3.2"/>
+        <!-- 透明整流罩双圆复古耐力赛大灯 + 尾灯 -->
+        ${headlightBeam(396, 115)}
+        <path d="M 366 106 C 378 107, 392 111, 398 122 L 368 122 Z"
+              fill="url(#${u}-glass)" stroke="#e0f2fe" stroke-width="1.2" opacity="0.85"/>
+        <g filter="url(#${u}-led-glow)">
+          <circle cx="376" cy="115" r="4.2" fill="#fef08a" stroke="#ffffff" stroke-width="1"/>
+          <circle cx="387" cy="117" r="3.6" fill="#fef08a" stroke="#ffffff" stroke-width="1"/>
+          <circle cx="62" cy="107" r="4.8" fill="#ff1744" stroke="#ffd6de" stroke-width="1"/>
+          <circle cx="73" cy="108" r="3.6" fill="#ff1744" stroke="#ffd6de" stroke-width="0.9"/>
+        </g>
+        <!-- 中低双出复古扩口喇叭排气管 (Megaphones，与 exhaust {x:52, y:132} 对齐) -->
+        <path d="M 44 127 L 64 129 L 64 134 L 44 136 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
+        <path d="M 46 135 L 66 136 L 66 140 L 46 142 Z" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="1"/>
+      `;
+    },
+  },
+
+  /* 5. 量子磁浮概念车 (future-maglev) —— 未来磁悬浮气动概念超跑 */
+  'future-maglev': {
+    rearWheel: { x: 116, y: 146, r: 25 },
+    frontWheel: { x: 332, y: 146, r: 25 },
+    exhaust: { x: 50, y: 124 },
+    engine: { x: 224, y: 94 },
+    spoilerMount: { x: 76, y: 88 },
+    underGlow: { x1: 72, x2: 378, y: 156, forceNeon: '#35d6ff' },
+    drawBody(u, p) {
+      return `
+        <!-- 底部双组青色量子磁浮线圈环 (Maglev Levitation Coils) -->
+        <g filter="url(#${u}-led-glow)">
+          <ellipse cx="182" cy="153" rx="34" ry="4" fill="none" stroke="#35d6ff" stroke-width="2.2"/>
+          <ellipse cx="182" cy="153" rx="22" ry="2.2" fill="#bae6fd" opacity="0.75"/>
+          <ellipse cx="268" cy="153" rx="34" ry="4" fill="none" stroke="#35d6ff" stroke-width="2.2"/>
+          <ellipse cx="268" cy="153" rx="22" ry="2.2" fill="#bae6fd" opacity="0.75"/>
+        </g>
+        <!-- 气动悬浮底盘扩散导流板 -->
+        <path d="M 52 135 L 82 148 L 368 148 L 408 134 L 392 126 L 62 126 Z"
+              fill="url(#${u}-carbon)" stroke="#35d6ff" stroke-width="1.2"/>
+        <!-- 未来水滴形流线气动飞梭车身 + 半遮罩气动轮舱（完整露出定制轮毂） -->
+        <path d="M 52 128 C 58 100, 88 88, 134 88 L 310 88 C 354 90, 394 102, 414 121
+                 L 402 138 L 362 144 A 30 30 0 0 0 302 144 L 146 144 A 30 30 0 0 0 86 144 L 54 136 Z"
+              fill="url(#${u}-paint)" stroke="#a5f3fc" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M 64 104 C 98 88, 140 88, 310 88 C 352 90, 390 102, 410 119 L 58 119 Z"
+              fill="url(#${u}-spec)" opacity="0.9"/>
+        <!-- 半遮罩气动轮舱碳纤维上唇 -->
+        <path d="M 82 134 A 34 34 0 0 1 150 134 L 144 128 A 28 28 0 0 0 88 128 Z"
+              fill="url(#${u}-carbon)" stroke="#35d6ff" stroke-width="1.1"/>
+        <path d="M 298 134 A 34 34 0 0 1 366 134 L 360 128 A 28 28 0 0 0 304 128 Z"
+              fill="url(#${u}-carbon)" stroke="#35d6ff" stroke-width="1.1"/>
+        <!-- 车头分层等离子进气导流翼片 (Split Plasma Intake Fins) -->
+        <path d="M 358 114 L 412 119 L 404 127 L 354 124 Z" fill="url(#${u}-carbon)" stroke="#35d6ff" stroke-width="1.1"/>
+        <path d="M 364 127 L 408 129 L 400 136 L 360 135 Z" fill="#090d1a" stroke="${p.trim}" stroke-width="1.1"/>
+        <!-- 全景流线气泡座舱玻璃 + 斜切反光 -->
+        <path d="M 138 92 C 166 56, 256 54, 306 94 L 138 94 Z"
+              fill="url(#${u}-glass)" stroke="#7dd3fc" stroke-width="1.6"/>
+        ${glassSheen('174,64 198,62 174,93 154,93', '208,62 222,63 198,93 184,93')}
+        <path d="M 226 61 L 236 94" stroke="#090d16" stroke-width="2.4"/>
+        <!-- 车身量子涂装与侧翼能量导管 -->
+        <g class="car-livery">
+          <path d="M 148 114 L 298 110 L 310 124 L 144 128 Z" fill="#090d1a" stroke="${p.accent}" stroke-width="1.1"/>
+          <path d="M 96 100 L 142 96 L 136 105 L 92 107 Z" fill="${p.trim}" opacity="0.88"/>
+        </g>
+        <g filter="url(#${u}-led-glow)">
+          <line x1="152" y1="120" x2="296" y2="117" stroke="#35d6ff" stroke-width="2.8" stroke-linecap="round"/>
+          <line x1="154" y1="120" x2="294" y2="117" stroke="#ffffff" stroke-width="1"/>
+          <circle cx="224" cy="118.5" r="4.8" fill="#0f172a" stroke="#35d6ff" stroke-width="1.8"/>
+          <circle cx="224" cy="118.5" r="2.2" fill="#ffffff"/>
+        </g>
+        <!-- 未来激光狭缝前大灯 + 尾翼量子等离子推进喷口（与 exhaust {x:50, y:124} 对齐） -->
+        ${headlightBeam(410, 118)}
+        <g filter="url(#${u}-led-glow)">
+          <polyline points="376,110 411,117 386,120" fill="none" stroke="#35d6ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="380,111 409,117 388,119" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+          <line x1="56" y1="106" x2="54" y2="118" stroke="#ff2bd6" stroke-width="3.6" stroke-linecap="round"/>
+        </g>
+        <path d="M 44 117 L 60 115 L 60 133 L 44 131 Z"
+              fill="#090d1a" stroke="#35d6ff" stroke-width="1.8" filter="url(#${u}-led-glow)"/>
+      `;
+    },
+  },
+
+  /* 6. 双子音速喷气车 (twin-jet-racer) —— 风火轮风格双体喷气陆地极速赛车 */
+  'twin-jet-racer': {
+    rearWheel: { x: 112, y: 144, r: 30 },
+    frontWheel: { x: 336, y: 146, r: 26 },
+    exhaust: { x: 48, y: 122 },
+    engine: { x: 204, y: 90 },
+    spoilerMount: { x: 72, y: 86 },
+    underGlow: { x1: 78, x2: 372, y: 152, forceNeon: '#ff7a18' },
+    drawBody(u, p) {
+      return `
+        <!-- 上侧远端喷气短舱与后掠双垂尾远端尾翼（透视层次） -->
+        <path d="M 88 86 L 138 82 L 306 84 L 318 98 L 92 102 Z"
+              fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.42)" stroke-width="1.2"/>
+        <path d="M 74 88 L 62 46 L 94 46 L 122 86 Z"
+              fill="url(#${u}-carbon)" stroke="${p.trim}" stroke-width="1.3" stroke-linejoin="round"/>
+        <line x1="68" y1="50" x2="90" y2="50" stroke="${p.accent}" stroke-width="2.2"/>
+        <!-- 上侧涡轮进气口与发光压缩机锥体 -->
+        <g filter="url(#${u}-chrome-shadow)">
+          <ellipse cx="308" cy="91" rx="7" ry="9" fill="#090d16" stroke="url(#${u}-chrome)" stroke-width="2.2"/>
+          <circle cx="308" cy="91" r="3.4" fill="#ff7a18" filter="url(#${u}-led-glow)"/>
+        </g>
+        <!-- 底盘碳纤维文丘里分流板 -->
+        <path d="M 52 138 L 80 148 L 368 148 L 396 138 L 382 128 L 56 128 Z"
+              fill="url(#${u}-carbon)" stroke="#ff7a18" stroke-width="1.2"/>
+        <!-- 主双体喷气机翼机身 + 针状空速管尖鼻锥 (Needle Pitot Nosecone) -->
+        <path d="M 54 134 L 58 98 L 166 96 L 312 100 L 382 114 L 422 124 L 386 136 L 367 145
+                 A 31 31 0 0 0 305 145 L 147 145 A 35 35 0 0 0 77 145 L 54 138 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.55)" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M 58 98 L 166 96 L 312 100 L 382 114 L 414 123 L 58 120 Z"
+              fill="url(#${u}-spec)" opacity="0.88"/>
+        <!-- 前景近端后掠三角垂直尾翼 -->
+        <path d="M 86 98 L 76 54 L 106 54 L 136 98 Z"
+              fill="url(#${u}-paint)" stroke="#ffffff" stroke-width="1.3" stroke-linejoin="round"/>
+        <polygon points="81,58 103,58 126,95 110,95" fill="${p.accent}" opacity="0.9"/>
+        <!-- 中央战斗机气泡座舱桥 + HUD 框 -->
+        <path d="M 184 98 C 198 66, 250 64, 290 98 Z"
+              fill="url(#${u}-glass)" stroke="#e0f2fe" stroke-width="1.5"/>
+        ${glassSheen('204,74 224,72 204,97 188,97', '232,72 244,74 224,97 212,97')}
+        <line x1="242" y1="69" x2="246" y2="98" stroke="#090d16" stroke-width="2.6"/>
+        <!-- 前景主涡轮喷气短舱 + 镀铬环形进气道与发光压缩机核心 -->
+        <path d="M 148 103 L 312 103 L 312 132 L 148 132 Z"
+              fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.35)" stroke-width="1.1"/>
+        <g filter="url(#${u}-chrome-shadow)">
+          <ellipse cx="312" cy="117.5" rx="8.5" ry="14" fill="#090d16" stroke="url(#${u}-chrome)" stroke-width="2.8"/>
+          <ellipse cx="312" cy="117.5" rx="5" ry="8.5" fill="#1e293b" stroke="#94a3b8" stroke-width="1"/>
+        </g>
+        <g filter="url(#${u}-led-glow)">
+          <polygon points="312,113 319,117.5 312,122 308,117.5" fill="#ff7a18"/>
+          <circle cx="312" cy="117.5" r="2.2" fill="#fffbeb"/>
+        </g>
+        <!-- MACH-X 音速竞速拉花涂装 -->
+        <g class="car-livery">
+          <path d="M 152 109 L 298 109 L 292 126 L 152 126 Z" fill="${p.accent}" opacity="0.88"/>
+          <polygon points="274,109 294,109 282,126 262,126" fill="${p.trim}"/>
+          <polygon points="256,109 266,109 254,126 244,126" fill="#ffffff" opacity="0.9"/>
+          <text x="206" y="121.5" font-size="11.5" font-weight="900" font-style="italic" letter-spacing="1" text-anchor="middle" fill="#ffffff" font-family="Arial Black, system-ui">MACH-X</text>
+        </g>
+        <!-- 机翼加强筋与机身接缝 -->
+        <line x1="152" y1="103" x2="148" y2="138" stroke="rgba(6,10,20,0.72)" stroke-width="1.3"/>
+        <line x1="296" y1="103" x2="300" y2="138" stroke="rgba(6,10,20,0.72)" stroke-width="1.3"/>
+        <!-- 鼻锥空速探针与激光前灯 -->
+        <line x1="408" y1="124" x2="424" y2="124" stroke="url(#${u}-chrome)" stroke-width="2" stroke-linecap="round"/>
+        ${headlightBeam(404, 121)}
+        <g filter="url(#${u}-led-glow)">
+          <polygon points="366,116 392,121 372,125" fill="#ff7a18"/>
+          <polygon points="370,118 388,121 374,123.5" fill="#ffffff"/>
+        </g>
+        <!-- 尾部矢量加力喷口环套（严格对齐 exhaust {x:48, y:122}） -->
+        <g filter="url(#${u}-chrome-shadow)">
+          <path d="M 46 112 L 66 108 L 66 136 L 46 132 Z"
+                fill="url(#${u}-carbon)" stroke="url(#${u}-chrome)" stroke-width="1.6"/>
+          <line x1="50" y1="114" x2="64" y2="112" stroke="#94a3b8" stroke-width="1.2"/>
+          <line x1="50" y1="122" x2="64" y2="122" stroke="#94a3b8" stroke-width="1.2"/>
+          <line x1="50" y1="130" x2="64" y2="132" stroke="#94a3b8" stroke-width="1.2"/>
+          <ellipse cx="47" cy="122" rx="3" ry="9" fill="#ff7a18" stroke="#fffbeb" stroke-width="1" filter="url(#${u}-led-glow)"/>
+        </g>
+      `;
+    },
+  },
+};

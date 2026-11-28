@@ -867,12 +867,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outl
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
-  margin-bottom: 7px;
-  padding: 8px 9px;
+  margin-bottom: 6px;
+  padding: 7px 8px;
   text-align: left;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--ink);
   background: rgba(255,255,255,.03);
   border: 1px solid var(--line);

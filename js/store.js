@@ -18,7 +18,7 @@ export const RARITIES = {
 };
 
 /* ------------------------------------------------------------------ */
-/* 8 款基础车模（2 普通 / 2 稀有 / 2 史诗 / 2 传奇）                   */
+/* 14 款传奇车模（3 普通 / 4 稀有 / 4 史诗 / 3 传奇）                  */
 /* ------------------------------------------------------------------ */
 
 export const CARS = [
@@ -43,6 +43,26 @@ export const CARS = [
     desc: '砍顶热棒肌肉车 · 立体镀铬骷髅前格栅 · 四出侧排气管',
   },
   {
+    id: 'us-muscle-pickup',
+    name: '雷霆肌肉皮卡',
+    en: 'Thunder Pickup',
+    rarity: 'common',
+    unlockStage: 8,
+    cost: 280,
+    palette: ['#ef4444', '#f8fafc'],
+    desc: '经典美式肌肉皮卡 · 机盖隆起锁销 · 货斗双氮气瓶与龙门射灯',
+  },
+  {
+    id: 'jdm-popup',
+    name: '赤影跳灯跑车',
+    en: 'Midnight RX',
+    rarity: 'rare',
+    unlockStage: 12,
+    cost: 380,
+    palette: ['#c90c16', '#facc15'],
+    desc: '日式 JDM 跳灯跑车 · 翻折式双透镜跳灯 · 碳纤散热机盖',
+  },
+  {
     id: 'gt-porsche',
     name: '911 GT3 RS',
     en: 'GT3 RS',
@@ -51,6 +71,16 @@ export const CARS = [
     cost: 450,
     palette: ['#e01b24', '#f2f2f2'],
     desc: '碳纤前盖导流风道 · 轮拱鲨鱼鳃百叶窗 · 四点矩阵大灯',
+  },
+  {
+    id: 'armor-offroad',
+    name: '泰坦装甲越野',
+    en: 'Titan Offroad',
+    rarity: 'rare',
+    unlockStage: 18,
+    cost: 520,
+    palette: ['#475569', '#84cc16'],
+    desc: '重型装甲越野战车 · 钢制绞盘防撞杠 · 涉水喉与车顶射灯阵',
   },
   {
     id: 'jdm-gtr',
@@ -63,6 +93,16 @@ export const CARS = [
     desc: '铆钉宽体叶子板 · 外露铝合金中冷器 · 经典四圆尾灯',
   },
   {
+    id: 'retro-lemans',
+    name: '银箭勒芒 66',
+    en: 'Silver Arrow 66',
+    rarity: 'epic',
+    unlockStage: 26,
+    cost: 760,
+    palette: ['#38bdf8', '#ff7a18'],
+    desc: '复古勒芒经典赛车 · 低趴长尾气动车身 · 外露镀铬喇叭进气口',
+  },
+  {
     id: 'gt-hyper',
     name: '勒芒幻影',
     en: 'Le Mans Hypercar',
@@ -71,6 +111,16 @@ export const CARS = [
     cost: 880,
     palette: ['#1b2b5a', '#24d6c4'],
     desc: '战斗机水滴全景座舱 · 碳纤维中央鲨鱼鳍 · 文丘里底盘',
+  },
+  {
+    id: 'future-maglev',
+    name: '量子磁浮概念车',
+    en: 'Quantum Maglev',
+    rarity: 'epic',
+    unlockStage: 34,
+    cost: 960,
+    palette: ['#0ea5e9', '#a855f7'],
+    desc: '未来磁悬浮概念车 · 半包覆磁能导流舱 · 车底悬浮电弧线圈',
   },
   {
     id: 'hw-cyber',
@@ -93,6 +143,16 @@ export const CARS = [
     desc: '开放式碳纤悬挂 · Halo 钛合金座舱架 · 下切雕塑侧箱',
   },
   {
+    id: 'twin-jet-racer',
+    name: '双子音速喷气车',
+    en: 'Twin-Jet Sonic',
+    rarity: 'legendary',
+    unlockStage: 48,
+    cost: 1620,
+    palette: ['#f97316', '#38bdf8'],
+    desc: '双体喷气推进超音速赛车 · 双发涡轮进气舱 · 矢量后燃喷口',
+  },
+  {
     id: 'hw-dragon',
     name: '黄金暴龙',
     en: 'Golden Rex',
@@ -105,33 +165,59 @@ export const CARS = [
 ];
 
 /* ------------------------------------------------------------------ */
-/* 4 大改装分类 × 各 4 款高精示范件（普通 / 稀有 / 史诗 / 传奇）       */
+/* 4 大改装分类（12 涂装 / 10 尾翼 / 10 轮毂 / 10 尾焰 = 42 款套件）   */
 /* ------------------------------------------------------------------ */
 
 export const PARTS = {
   paint: [
     { id: 'flame-orange',    name: '烈焰金属橙', color: '#ff7a18', rarity: 'common',    unlockStage: 0,  cost: 0 },
+    { id: 'crimson-rossa',   name: '赛道炽焰红', color: '#dc2626', rarity: 'common',    unlockStage: 2,  cost: 100 },
     { id: 'gulf-blue',       name: '海湾竞速蓝', color: '#1b6fff', rarity: 'rare',      unlockStage: 6,  cost: 240 },
+    { id: 'neon-green',      name: '赛道荧光绿', color: '#84cc16', rarity: 'rare',      unlockStage: 11, cost: 300 },
+    { id: 'pearl-white',     name: '冠军珍珠白', color: '#e2e8f0', rarity: 'rare',      unlockStage: 16, cost: 380 },
     { id: 'midnight-purple', name: '午夜电光紫', color: '#9b4dff', rarity: 'epic',      unlockStage: 20, cost: 520 },
+    { id: 'black-gold',      name: '暗夜鎏黑金', color: '#d4af37', rarity: 'epic',      unlockStage: 25, cost: 600 },
+    { id: 'cyber-teal',      name: '海神电光青', color: '#14b8a6', rarity: 'epic',      unlockStage: 31, cost: 720 },
+    { id: 'stealth-carbon',  name: '隐身战机灰', color: '#475569', rarity: 'epic',      unlockStage: 36, cost: 840 },
+    { id: 'solar-gold',      name: '太阳神流金', color: '#f59e0b', rarity: 'legendary', unlockStage: 41, cost: 1020 },
     { id: 'rainbow',         name: '幻彩极光漆', color: 'rainbow', rarity: 'legendary', unlockStage: 45, cost: 1150 },
+    { id: 'galaxy-holo',     name: '星云全息紫', color: 'linear-gradient(135deg,#38bdf8,#a855f7,#ec4899)', rarity: 'legendary', unlockStage: 49, cost: 1320 },
   ],
   spoiler: [
-    { id: 'stock',       name: '原厂碳纤鸭尾',   rarity: 'common',    unlockStage: 0,  cost: 0 },
-    { id: 'gt-wing',     name: 'GT 鹅颈碳纤翼',  rarity: 'rare',      unlockStage: 10, cost: 320 },
-    { id: 'rocket-wing', name: '双层火箭推进翼', rarity: 'epic',      unlockStage: 28, cost: 620 },
-    { id: 'cyber-blade', name: '赛博等离子光刃', rarity: 'legendary', unlockStage: 42, cost: 1050 },
+    { id: 'stock',        name: '原厂碳纤鸭尾',   rarity: 'common',    unlockStage: 0,  cost: 0 },
+    { id: 'ducktail-lip', name: '高翘碳纤鸭尾唇', rarity: 'common',    unlockStage: 3,  cost: 140 },
+    { id: 'gt-wing',      name: 'GT 鹅颈碳纤翼',  rarity: 'rare',      unlockStage: 10, cost: 320 },
+    { id: 'rally-box',    name: 'WRC 箱式拉力翼', rarity: 'rare',      unlockStage: 14, cost: 400 },
+    { id: 'twin-swan',    name: '双天鹅颈碳纤翼', rarity: 'rare',      unlockStage: 21, cost: 500 },
+    { id: 'rocket-wing',  name: '双层火箭推进翼', rarity: 'epic',      unlockStage: 28, cost: 620 },
+    { id: 'lemans-fin',   name: '勒芒垂直安定翼', rarity: 'epic',      unlockStage: 33, cost: 780 },
+    { id: 'active-aero',  name: '主动液压气动翼', rarity: 'epic',      unlockStage: 37, cost: 900 },
+    { id: 'cyber-blade',  name: '赛博等离子光刃', rarity: 'legendary', unlockStage: 42, cost: 1050 },
+    { id: 'dragon-wings', name: '黄金电镀龙翼',   rarity: 'legendary', unlockStage: 47, cost: 1240 },
   ],
   wheels: [
-    { id: 'five-spoke',  name: '五辐锻造竞速轮', rarity: 'common',    unlockStage: 0,  cost: 0 },
-    { id: 'bbs-gold',    name: 'BBS 锻造金网轮', rarity: 'rare',      unlockStage: 8,  cost: 280 },
-    { id: 'flame-blade', name: '火焰旋风刀锋轮', rarity: 'epic',      unlockStage: 25, cost: 580 },
-    { id: 'neon-disc',   name: '赛博涡扇发光轮', rarity: 'legendary', unlockStage: 40, cost: 950 },
+    { id: 'five-spoke',       name: '五辐锻造竞速轮', rarity: 'common',    unlockStage: 0,  cost: 0 },
+    { id: 'steel-deep',       name: '复古深唇钢圈',   rarity: 'common',    unlockStage: 4,  cost: 160 },
+    { id: 'bbs-gold',         name: 'BBS 锻造金网轮', rarity: 'rare',      unlockStage: 8,  cost: 280 },
+    { id: 'offroad-beadlock', name: '越野防脱铆钉轮', rarity: 'rare',      unlockStage: 17, cost: 420 },
+    { id: 'te37-bronze',      name: 'TE37 古铜六辐轮', rarity: 'rare',     unlockStage: 21, cost: 490 },
+    { id: 'flame-blade',      name: '火焰旋风刀锋轮', rarity: 'epic',      unlockStage: 25, cost: 580 },
+    { id: 'turbofan-aero',    name: '拉力涡扇散热轮', rarity: 'epic',      unlockStage: 32, cost: 740 },
+    { id: 'carbon-star',      name: '碳纤中锁星形轮', rarity: 'epic',      unlockStage: 36, cost: 860 },
+    { id: 'neon-disc',        name: '赛博涡扇发光轮', rarity: 'legendary', unlockStage: 40, cost: 950 },
+    { id: 'plasma-reactor',   name: '等离子磁能光环', rarity: 'legendary', unlockStage: 46, cost: 1180 },
   ],
   flame: [
-    { id: 'blue',    name: '高压幽蓝氮气',   color: '#38bdf8', rarity: 'common',    unlockStage: 0,  cost: 0 },
-    { id: 'violet',  name: '紫罗兰等离子焰', color: '#b14cff', rarity: 'rare',      unlockStage: 15, cost: 360 },
-    { id: 'gold',    name: '暗金超音速爆焰', color: '#ffc42e', rarity: 'epic',      unlockStage: 30, cost: 680 },
-    { id: 'rainbow', name: '彩虹音爆星云焰', color: 'rainbow', rarity: 'legendary', unlockStage: 50, cost: 1280 },
+    { id: 'blue',                name: '高压幽蓝氮气',   color: '#38bdf8', rarity: 'common',    unlockStage: 0,  cost: 0 },
+    { id: 'orange-nitro',        name: '炽烈橘红尾焰',   color: '#f97316', rarity: 'common',    unlockStage: 4,  cost: 150 },
+    { id: 'emerald-ion',         name: '翡翠离子喷焰',   color: '#10b981', rarity: 'rare',      unlockStage: 9,  cost: 290 },
+    { id: 'violet',              name: '紫罗兰等离子焰', color: '#b14cff', rarity: 'rare',      unlockStage: 15, cost: 360 },
+    { id: 'crimson-afterburner', name: '赤焰加力燃烧室', color: '#ef4444', rarity: 'rare',      unlockStage: 23, cost: 510 },
+    { id: 'gold',                name: '暗金超音速爆焰', color: '#ffc42e', rarity: 'epic',      unlockStage: 30, cost: 680 },
+    { id: 'arctic-plasma',       name: '极寒青等离子焰', color: '#06b6d4', rarity: 'epic',      unlockStage: 35, cost: 820 },
+    { id: 'cyber-magenta',       name: '赛博洋红电弧焰', color: '#ec4899', rarity: 'epic',      unlockStage: 39, cost: 940 },
+    { id: 'solar-flare',         name: '太阳耀斑冲击焰', color: '#facc15', rarity: 'legendary', unlockStage: 44, cost: 1120 },
+    { id: 'rainbow',             name: '彩虹音爆星云焰', color: 'rainbow', rarity: 'legendary', unlockStage: 50, cost: 1280 },
   ],
 };
 
@@ -150,10 +236,7 @@ export const ECONOMY = {
   baseAccBonus: 10,        // 完赛基础奖励 (+10 ⚡)
 };
 
-const LEGACY_PAINT_MAP = {
-  'neon-green': 'gulf-blue',
-  'black-gold': 'rainbow',
-};
+const LEGACY_PAINT_MAP = {};
 
 export const DEFAULT_PROFILE = () => ({
   schemaVersion: SCHEMA_VERSION,
