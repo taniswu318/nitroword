@@ -5,14 +5,24 @@
 
 import { clamp } from './core.js';
 
-/** Tier 1~16 对应词量级（Tier 3 ≈ 1400，Tier 16 最高可达 20,000 词） */
+/** Tier 1~16 对应真实词库累计词量（每档 1,000 词，总词库 16,000 词） */
 export const TIER_VOCAB = [
-  500, 900, 1400, 2000,
-  2800, 3600, 4600, 5800,
-  7200, 8800, 10500, 12500,
-  14500, 16500, 18500, 20000,
+  1000, 2000, 3000, 4000,
+  5000, 6000, 7000, 8000,
+  9000, 10000, 11000, 12000,
+  13000, 14000, 15000, 16000,
 ];
 export const MAX_TIER = TIER_VOCAB.length;
+export const WORDS_PER_TIER = 1000;
+export const MAX_VOCAB = MAX_TIER * WORDS_PER_TIER;
+
+const TIER_DIFF = Array.from({ length: MAX_TIER }, (_, i) => -2.6 + i * 0.4);
+const IRT_A = 1.35;
+const IRT_C = 0.25;
+const GRID_N = 121;
+const GRID_MIN = -4.0;
+const GRID_STEP = 0.075;
+const THETA_GRID = Array.from({ length: GRID_N }, (_, i) => GRID_MIN + i * GRID_STEP);
 
 export const COMBO_WINDOW_MS = 5500;
 export const HP_BASE = 2.0; // 100 HP
@@ -158,8 +168,20 @@ export class ComboWindow {
 }
 
 /* ------------------------------------------------------------------ */
-/* CAT 动态词汇量评估（EMA + 稳定最高 Tier）                            */
+/* 严谨 CAT 动态词汇量评估（121 点贝叶斯 IRT 3PL + 25% 盲猜率纠偏）     */
 /* ------------------------------------------------------------------ */
+
+function logisticKnow(theta, b) {
+  return 1 / (1 + Math.exp(-IRT_A * (theta - b)));
+}
+
+function vocabAtTheta(theta) {
+  let sum = 0;
+  for (let i = 0; i < MAX_TIER; i++) {
+    sum += WORDS_PER_TIER * logisticKnow(theta, TIER_DIFF[i]);
+  }
+  return clamp(Math.round(sum), 100, MAX_VOCAB);
+}
 
 export class CAT {
   constructor() {
@@ -167,40 +189,100 @@ export class CAT {
   }
 
   reset() {
-    this.tier = 3;          // 初始 Tier 3（约 1200 词）
-    this.stableTier = 3;
-    this.streak = 0;
-    this.ema = TIER_VOCAB[2];
+    this.tier = 3;
     this.answered = 0;
     this.correct = 0;
+    this.dontKnowCount = 0;
+
+    const mu0 = -1.8;
+    const sigma0 = 1.15;
+    this.post = new Float64Array(GRID_N);
+    let sum = 0;
+    for (let i = 0; i < GRID_N; i++) {
+      const z = (THETA_GRID[i] - mu0) / sigma0;
+      const w = Math.exp(-0.5 * z * z);
+      this.post[i] = w;
+      sum += w;
+    }
+    for (let i = 0; i < GRID_N; i++) this.post[i] /= sum;
+    this.mu = mu0;
+    this.sigma = sigma0;
   }
 
   /**
-   * 自适应升降档：连续首次答对 2 题升 1 档；答错降 1 档。
-   * @returns {{tier:number, changed:number}} changed: +1 / -1 / 0
+   * 贝叶斯 3PL 后验更新（扣除 4 选 1 的 25% 盲猜下限；dontKnow 不计盲猜红利）
+   * @param {boolean} firstTryCorrect
+   * @param {{tier?: number, dontKnow?: boolean}} opts
+   * @returns {{tier:number, changed:number}}
    */
-  record(firstTryCorrect) {
+  record(firstTryCorrect, opts = {}) {
     const before = this.tier;
+    const itemTier = clamp(Math.round(opts.tier || this.tier), 1, MAX_TIER);
+    const dontKnow = !!opts.dontKnow;
+    const b = TIER_DIFF[itemTier - 1];
+
     this.answered++;
-    if (firstTryCorrect) {
-      this.correct++;
-      this.streak++;
-      if (this.streak >= 2 && this.tier < MAX_TIER) {
-        this.tier++;
-        this.stableTier = Math.max(this.stableTier, this.tier);
-        this.streak = 0;
-      }
-    } else {
-      this.streak = 0;
-      if (this.tier > 1) this.tier--;
+    if (dontKnow) this.dontKnowCount++;
+    else if (firstTryCorrect) this.correct++;
+
+    let sum = 0;
+    for (let i = 0; i < GRID_N; i++) {
+      const pKnow = logisticKnow(THETA_GRID[i], b);
+      let like;
+      if (dontKnow) like = 1 - pKnow;
+      else if (firstTryCorrect) like = IRT_C + (1 - IRT_C) * pKnow;
+      else like = (1 - IRT_C) * (1 - pKnow);
+      const val = this.post[i] * Math.max(1e-9, like);
+      this.post[i] = val;
+      sum += val;
     }
-    this.ema = this.ema * 0.78 + TIER_VOCAB[this.tier - 1] * 0.22;
+
+    let mu = 0;
+    for (let i = 0; i < GRID_N; i++) {
+      this.post[i] /= sum;
+      mu += THETA_GRID[i] * this.post[i];
+    }
+    let variance = 0;
+    for (let i = 0; i < GRID_N; i++) {
+      const d = THETA_GRID[i] - mu;
+      variance += d * d * this.post[i];
+    }
+    this.mu = mu;
+    this.sigma = Math.sqrt(variance);
+
+    // 选择信息量峰值附近难度（b_target ≈ mu + 0.15），单题步进限制在 [-2, +1] 且答错/不认识不升档
+    const targetB = this.mu + 0.15;
+    let nextTier = 1;
+    let bestDist = Infinity;
+    for (let t = 1; t <= MAX_TIER; t++) {
+      const dist = Math.abs(TIER_DIFF[t - 1] - targetB);
+      if (dist < bestDist) {
+        bestDist = dist;
+        nextTier = t;
+      }
+    }
+    const maxStep = firstTryCorrect && !dontKnow ? 1 : 0;
+    nextTier = clamp(nextTier, before - 2, before + maxStep);
+    this.tier = clamp(nextTier, 1, MAX_TIER);
+
     return { tier: this.tier, changed: this.tier - before };
   }
 
-  /** 实时预估词汇量：EMA 与稳定最高 Tier 加权 */
+  /** 基于后验保守能力点（mu - 0.65*sigma）对 16 频段真实掌握概率积分 */
   estimate() {
-    return Math.round(this.ema * 0.62 + TIER_VOCAB[this.stableTier - 1] * 0.38);
+    if (this.answered === 0) return 1400;
+    const thetaHat = this.mu - 0.65 * this.sigma;
+    return vocabAtTheta(thetaHat);
+  }
+
+  get confidence() {
+    return clamp(Math.round((1 - Math.min(1, this.sigma / 1.15)) * 100), 5, 99);
+  }
+
+  get errorMargin() {
+    const low = vocabAtTheta(this.mu - this.sigma);
+    const high = vocabAtTheta(this.mu + this.sigma);
+    return Math.max(50, Math.round((high - low) / 100) * 50);
   }
 
   get accuracy() {

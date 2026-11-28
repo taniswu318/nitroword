@@ -357,12 +357,14 @@ let extSeq = 0;
 function hydrateExtendedTuple(row) {
   const [tierRaw, en, ipaRaw, third, fourth] = row;
   const tier = clamp(Number(tierRaw) || 1, 1, MAX_TIER);
-  const ipa = ipaRaw ? (String(ipaRaw).startsWith('/') ? String(ipaRaw) : `/${ipaRaw}/`) : '';
+  const formatIpa = (v) => (v ? (String(v).startsWith('/') ? String(v) : `/${v}/`) : '');
+  const ipa = formatIpa(ipaRaw);
   const senses = Array.isArray(third)
-    ? third.map(([pos, zh]) => ({
+    ? third.map(([pos, zh, senseIpa]) => ({
         pos,
         zh: String(zh).trim(),
         emoji: POS_EMOJI[pos] || '✨',
+        ...(senseIpa ? { ipa: formatIpa(senseIpa) } : {}),
       }))
     : [{
         pos: third,

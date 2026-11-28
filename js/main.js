@@ -9,12 +9,12 @@ import {
 import {
   ZONES, MAX_TIER, getStageMeta, isStageReady, getWordsByStage,
   getWordsByTier, makeQuestion, loadExtendedVocab, isExtendedVocabLoaded,
-} from './vocab.js?v=9';
+} from './vocab.js?v=10';
 import {
   championshipE, overdriveE, endlessE, gearFromE,
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
-} from './scoring.js?v=9';
+} from './scoring.js?v=10';
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js';
 import { audio } from './audio.js';
 import { FX } from './fx.js';
@@ -40,6 +40,7 @@ const dom = {
   wordPos: $('#word-pos'),
   wordPoly: $('#word-poly'),
   options: $('#options-grid'),
+  btnDontKnow: $('#btn-dont-know'),
   feedback: $('#feedback-line'),
   hudGear: $('#hud-gear'),
   hudCombo: $('#hud-combo'),
@@ -253,6 +254,7 @@ function init() {
   $('#btn-garage').addEventListener('click', () => showScreen('garage'));
   $('#btn-garage-back').addEventListener('click', () => showScreen('title'));
   $('#btn-speak').addEventListener('click', () => { if (S.question) audio.speak(S.question.word.en); });
+  dom.btnDontKnow.addEventListener('click', () => onDontKnowClick());
   dom.pitBtn.addEventListener('click', () => finishEndless());
   $('#btn-overdrive').addEventListener('click', () => startOverdrive());
   dom.btnNextStage.addEventListener('click', () => {
@@ -274,6 +276,7 @@ function init() {
   document.addEventListener('keydown', (e) => {
     if (S.screen !== 'race' || !S.question || S.answeringLocked()) return;
     if (['1', '2', '3', '4'].includes(e.key)) onOptionClick(+e.key - 1);
+    if (e.key === '0' && S.mode === 'endless' && !S.waitingRescue) onDontKnowClick();
     if (e.key.toLowerCase() === 'r') audio.speak(S.question.word.en);
   });
 
@@ -591,7 +594,9 @@ function nextQuestion() {
   S.answered = false;
   S.waitingRescue = false;
   S.question.firstTryCorrect = false;
+  S.question.dontKnow = false;
   resetVisuals();
+  dom.btnDontKnow.classList.toggle('hidden', S.mode !== 'endless');
 
   const { targetSense, isPolysemy } = S.question;
   dom.wordEn.textContent = item.word.en;
@@ -684,12 +689,37 @@ function onOptionClick(index) {
   if (S.answered) return;
 
   S.answered = true;
+  dom.btnDontKnow.classList.add('hidden');
   if (opt.correct) {
     S.question.firstTryCorrect = true;
     handleCorrect(btn);
   } else {
     handleWrong(btn);
   }
+}
+
+function onDontKnowClick() {
+  if (S.mode !== 'endless' || !S.question || S.transitioning || S.answered || S.waitingRescue) return;
+  S.answered = true;
+  S.combo = 0;
+  S.question.firstTryCorrect = false;
+  S.question.dontKnow = true;
+  dom.btnDontKnow.classList.add('hidden');
+
+  const answerBtn = dom.options.children[S.question.answerIndex];
+  if (answerBtn) answerBtn.classList.add('is-target');
+  Array.from(dom.options.children).forEach((el) => {
+    if (el !== answerBtn) el.classList.add('dimmed');
+  });
+
+  const answerWord = S.question.item.word;
+  const targetSense = S.question.targetSense;
+  const due = S.totalAnswered + randInt(3, 6);
+  addReview(answerWord, S.question.senseIndex, due);
+
+  dom.feedback.textContent = `${targetSense.emoji} [${targetSense.pos}] ${targetSense.zh} — 已记为不认识，点击亮起卡片学习并继续`;
+  S.waitingRescue = true;
+  updateHUD();
 }
 
 function handleCorrect(btn) {
@@ -832,7 +862,7 @@ function advance() {
 
   if (S.mode === 'endless') {
     S.qInLap++;
-    const res = cat.record(firstTry);
+    const res = cat.record(firstTry, { tier: item.word.tier, dontKnow: !!S.question.dontKnow });
     S.tier = res.tier;
     S.vocabEstimate = cat.estimate();
     if (res.changed > 0) toast(`⬆ 升档！Tier ${S.tier}`);
@@ -1011,7 +1041,7 @@ function finishEndless() {
     trophy: '⚡',
     kicker: 'ENDLESS DYNO REPORT',
     title: '进站结算',
-    sub: `完成 ${S.lap} 个赛段 · 抵达 Tier ${cat.tier}`,
+    sub: `完成 ${S.lap} 个赛段 · 抵达 Tier ${cat.tier} · 置信度 ${cat.confidence}%（±${cat.errorMargin} 词）`,
     accuracyBase: S.primaryAnswered,
   });
 }

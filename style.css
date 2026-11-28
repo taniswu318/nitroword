@@ -607,6 +607,31 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outl
 }
 .option-card.dimmed { opacity: .38; filter: grayscale(.5); }
 
+.dont-know-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 15px;
+  font: 700 12px/1.2 var(--body);
+  color: var(--muted);
+  background: rgba(12, 20, 38, 0.72);
+  border: 1px dashed rgba(140, 190, 230, 0.32);
+  border-radius: 999px;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.dont-know-btn:hover {
+  border-color: var(--cyan);
+  color: var(--ink);
+  background: rgba(20, 34, 60, 0.88);
+}
+.dk-key {
+  padding: 1px 5px;
+  font: 800 10px/1.2 var(--mono);
+  color: rgba(255,255,255,0.45);
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 3px;
+}
+
 .feedback-line {
   min-height: 22px;
   font: 800 13px/1.4 var(--display);
