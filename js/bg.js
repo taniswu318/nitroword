@@ -132,6 +132,7 @@ export class Background {
     const kmh = 60 + this.gear * 42 + this.E * 90;
     this.speedKmh = kmh;
     const basePxPerSec = (kmh * 2.85) * (1 + this.E * 0.45 + this.boostPulse * 0.78);
+    this.pxPerSec = basePxPerSec;
     this.scroll += basePxPerSec * dt;
 
     this.reach = lerp(this.reach, this.reachTarget, 1 - Math.exp(-7 * dt));

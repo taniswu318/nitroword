@@ -788,6 +788,7 @@ export class Car {
     this.underglowEl = this.svg.querySelector('.car-underglow');
     this.suspEls = Array.from(this.svg.querySelectorAll('.wheel-strut'));
     this.wheelEls = Array.from(this.svg.querySelectorAll('.wheel-spin'));
+    this.wheelBlurEls = Array.from(this.svg.querySelectorAll('.wheel-blur'));
   }
 
   /* -------------------------------------------------------------- */
@@ -962,6 +963,11 @@ export class Car {
           <!-- 多层立体轮辐 -->
           ${spokes}
         </g>
+        <!-- 高速动态模糊环（随轮速渐显，强化极速视觉联动并消除高频频闪感） -->
+        <g class="wheel-blur" style="transform-origin:0px 0px" opacity="0">
+          <circle r="${(rimR * 0.82).toFixed(1)}" fill="none" stroke="rgba(226,232,240,0.45)" stroke-width="${(rimR * 0.28).toFixed(1)}" stroke-dasharray="14 10 6 12"/>
+          <circle r="${(r - 3.6).toFixed(1)}" fill="none" stroke="${paint.trim}" stroke-width="1.8" stroke-dasharray="28 18" opacity="0.72"/>
+        </g>
       </g>`;
   }
 
@@ -1107,7 +1113,7 @@ export class Car {
     this.boostTimer = Math.max(0, this.boostTimer - dt);
     this.beatPulse = Math.max(0, this.beatPulse - dt * 4.5);
 
-    let extraSpin = 0;
+    let vx = 0;
     let vxNorm = 0;
     if (this.motionPhase !== 'idle') {
       this.prevTrackX = this.trackX;
@@ -1115,7 +1121,6 @@ export class Car {
         this.phaseTime += dt;
         const t = clamp(this.phaseTime / this.phaseDuration, 0, 1);
         this._applyTrackX(lerp(this.enterStartX, 0, Ease.outQuart(t)));
-        extraSpin = 440 * (1 - t);
         if (t >= 1) {
           this.motionPhase = 'racing';
           this.paceTime = 0;
@@ -1146,14 +1151,24 @@ export class Car {
         this.phaseTime += dt;
         const t = clamp(this.phaseTime / this.phaseDuration, 0, 1);
         this._applyTrackX(lerp(this.exitStartX, this.exitEndX, Ease.inCubic(t)));
-        extraSpin = 680 * (0.35 + t);
       }
-      const vx = (this.trackX - this.prevTrackX) / Math.max(dt, 0.001);
+      vx = (this.trackX - this.prevTrackX) / Math.max(dt, 0.001);
       vxNorm = clamp(vx / 260, -1, 1.35);
-      extraSpin += Math.max(-60, vx * 0.45);
     }
 
-    this.spin = (this.spin + (speed * 1.45 + (this.reachMode ? 260 : 0) + extraSpin) * dt * 0.1) % 360;
+    // 与路面滚动像素速度物理联动：v = ω * R（低中速 1:1 匹配，极高速平滑压缩防 60fps 频闪倒转）
+    const baseRoadPx = opts.roadPxPerSec ?? (speed * 2.85);
+    const boostExtraPx = (this.boostTimer > 0 ? 180 : 0) + (this.reachMode ? 140 : 0);
+    const groundPxPerSec = Math.max(0, baseRoadPx + vx + boostExtraPx);
+    const carW = this.container?.offsetWidth || 600;
+    const avgWheelR = ((this.blueprint?.rearWheel.r ?? 30) + (this.blueprint?.frontWheel.r ?? 29)) * 0.5;
+    const wheelRadiusPx = Math.max(16, avgWheelR * (carW / CAR_VIEWBOX.w));
+    const rawDegPerSec = (groundPxPerSec / (2 * Math.PI * wheelRadiusPx)) * 360;
+    const softCap = 1480;
+    const effectiveDegPerSec = rawDegPerSec <= 900
+      ? rawDegPerSec
+      : 900 + (softCap - 900) * (1 - Math.exp(-(rawDegPerSec - 900) / 950));
+    this.spin = (this.spin + effectiveDegPerSec * dt) % 360;
 
     const bpmFreq = (114 + gear * 2.5) / 60;
     const autoBeat = gear >= 7 ? Math.pow(Math.max(0, Math.sin(this.time * Math.PI * 2 * bpmFreq)), 6) * (0.9 + (gear - 7) * 0.45) : 0;
@@ -1211,6 +1226,14 @@ export class Car {
     }
     for (const w of this.wheelEls) {
       w.style.transform = `rotate(${this.spin.toFixed(1)}deg)`;
+    }
+    if (this.wheelBlurEls?.length) {
+      const blurAlpha = clamp((rawDegPerSec - 650) / 1600, 0, 0.65);
+      const blurRot = (this.spin * 1.35) % 360;
+      for (const b of this.wheelBlurEls) {
+        b.setAttribute('opacity', blurAlpha.toFixed(2));
+        if (blurAlpha > 0.01) b.style.transform = `rotate(${blurRot.toFixed(1)}deg)`;
+      }
     }
   }
 

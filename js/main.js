@@ -423,7 +423,7 @@ function onFrame(dt) {
   fx.draw();
 
   S.speed = 60 + S.gear * 42 + S.E * 90;
-  raceCar.update(dt, { speed: S.speed, gear: S.gear });
+  raceCar.update(dt, { speed: S.speed, gear: S.gear, roadPxPerSec: bg.pxPerSec });
   dom.speed.textContent = String(Math.round(S.speed)).padStart(3, '0');
 
   if (comboWin.update(dt * 1000) && S.combo > 0) {
