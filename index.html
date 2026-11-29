@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#060912">
+  <meta name="theme-color" content="#090814">
   <title>NitroWord · 极速词力</title>
-  <link rel="stylesheet" href="./style.css?v=10">
+  <link rel="stylesheet" href="./style.css?v=12">
 </head>
 <body>
 <div id="app">
@@ -44,8 +44,14 @@
         <div class="hero-copy">
           <h1>把单词<span class="ink">踩成</span>氮气。</h1>
         </div>
-        <div class="hero-car" id="title-car" aria-hidden="true"></div>
-        <div class="hero-badge" aria-hidden="true">START<br>YOUR<br>ENGINE</div>
+        <div class="hero-car-stage" id="title-car-btn" role="button" tabindex="0" aria-label="点击爱车进入传奇车库">
+          <div class="hero-car" id="title-car" aria-hidden="true"></div>
+          <div class="car-garage-cue">
+            <span class="cue-dot"></span>
+            <span class="cue-en">GARAGE</span>
+            <span class="cue-cn">点击爱车进入车库改装</span>
+          </div>
+        </div>
       </div>
 
       <div class="mode-row">
@@ -68,16 +74,20 @@
         <div class="mode-card endless">
           <div class="mode-head">
             <span class="mode-glyph">⚡</span>
-            <div>
+            <div class="mode-head-body">
               <h2>无尽测速台</h2>
+              <p class="mode-sub">自适应词汇量实时测速 · 无限连击挑战</p>
             </div>
+          </div>
+          <div class="endless-telemetry" aria-hidden="true">
+            <div class="tele-item"><span>自适应难度</span><strong>CAT 引擎</strong></div>
+            <div class="tele-item"><span>每 10 题奖励</span><strong>+25 EP</strong></div>
           </div>
           <button class="primary-btn alt" id="btn-endless">发车 · 进入测速台</button>
         </div>
       </div>
 
       <footer class="title-footer">
-        <button class="ghost-btn garage-entry-btn" id="btn-garage">🔧 传奇车库 · 改装解锁</button>
         <div class="settings">
           <label><input type="checkbox" id="set-sound" checked><span>音效</span></label>
           <label><input type="checkbox" id="set-voice" checked><span>英文发音</span></label>
@@ -180,31 +190,51 @@
     </div>
   </section>
 
-  <!-- ==================== 传奇车库 ==================== -->
+  <!-- ==================== 传奇车库（展厅主页 + 分类子界面） ==================== -->
   <section id="screen-garage" class="screen" aria-label="传奇车库">
+    <div class="garage-bg-glow" aria-hidden="true"></div>
     <div class="garage-wrap">
       <header class="garage-head">
-        <div>
-          <span class="result-kicker">HOT WHEELS &amp; GT GARAGE</span>
-          <h2>传奇车库</h2>
-          <p>达成锦标赛里程碑关卡并消耗 ⚡ 能量点，永久解锁稀有、史诗与传奇座驾及高精改装套件（未解锁项点击可实时装车预览）。</p>
-        </div>
-        <div class="garage-head-right">
-          <div class="garage-wallet">
-            <span class="wallet-chip energy">⚡ <strong id="garage-energy">0</strong> EP</span>
-            <span class="wallet-chip stage">🏁 已通 <strong id="garage-milestone">0</strong> / 50 关</span>
+        <div class="garage-head-left">
+          <button class="back-pill-btn" id="btn-garage-back" type="button">← 返回主控台</button>
+          <div class="garage-title-block">
+            <span class="garage-kicker" id="garage-kicker">UNITE GARAGE</span>
+            <h2 id="garage-title">传奇车库</h2>
           </div>
-          <button class="ghost-btn" id="btn-garage-back">← 返回主控台</button>
+        </div>
+        <div class="garage-wallet">
+          <span class="wallet-chip energy">⚡ <strong id="garage-energy">0</strong><em>EP</em></span>
+          <span class="wallet-chip stage">🏁 <strong id="garage-milestone">0</strong><em>/ 50 关</em></span>
         </div>
       </header>
 
-      <div class="garage-preview" id="garage-car" aria-hidden="true"></div>
+      <!-- 中央展台（主页与子界面共享，实时预览改装效果） -->
+      <div class="garage-stage">
+        <div class="garage-car-plate" id="garage-car-plate">
+          <div class="plate-title-row">
+            <span class="plate-en" id="garage-car-en">TWIN FLAME</span>
+            <span id="garage-car-rarity"></span>
+            <span class="preview-flag hidden" id="garage-preview-flag">展台预览中</span>
+          </div>
+          <div class="plate-cn" id="garage-car-name">双擎烈焰</div>
+          <div class="plate-desc" id="garage-car-desc"></div>
+        </div>
+        <div class="garage-preview" id="garage-car" aria-hidden="true"></div>
+      </div>
 
-      <h3 class="garage-section-title">车模收集展架（14 款传奇座驾 · 普通 / 稀有 / 史诗 / 传奇）</h3>
-      <div class="car-grid" id="garage-cars"></div>
+      <!-- 车库主页：大尺寸分类入口（进入对应子界面） -->
+      <div class="garage-hub" id="garage-hub">
+        <div class="garage-hub-grid" id="garage-hub-grid"></div>
+      </div>
 
-      <h3 class="garage-section-title">高精度改装台（42 款高精改装件 · 自由混搭）</h3>
-      <div class="parts-grid" id="garage-parts"></div>
+      <!-- 车库子界面：仅展示当前选中的车辆或单个零件分类 -->
+      <div class="garage-sub hidden" id="garage-sub">
+        <div class="garage-sub-bar">
+          <span class="garage-sub-hint" id="garage-sub-hint">点击已拥有项立即装车，未解锁项可实时预览或耗能解锁</span>
+          <span class="garage-sub-count" id="garage-sub-count"></span>
+        </div>
+        <div class="garage-sub-grid" id="garage-sub-grid"></div>
+      </div>
     </div>
   </section>
 
@@ -235,6 +265,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=10"></script>
+<script type="module" src="./js/main.js?v=12"></script>
 </body>
 </html>

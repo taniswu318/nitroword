@@ -15,7 +15,7 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=11';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=12';
 import { audio } from './audio.js';
 import { FX } from './fx.js';
 import { Background } from './bg.js';
@@ -34,6 +34,7 @@ const dom = {
   fx: $('#fx-canvas'),
   carLayer: $('#car-layer'),
   titleCar: $('#title-car'),
+  titleCarBtn: $('#title-car-btn'),
   wordCard: $('#word-card'),
   wordEn: $('#word-en'),
   wordIpa: $('#word-ipa'),
@@ -74,8 +75,20 @@ const dom = {
   resultUnlocks: $('#result-unlocks'),
   btnOverdrive: $('#btn-overdrive'),
   btnNextStage: $('#btn-next-stage'),
-  garageCars: $('#garage-cars'),
-  garageParts: $('#garage-parts'),
+  garageBack: $('#btn-garage-back'),
+  garageKicker: $('#garage-kicker'),
+  garageTitle: $('#garage-title'),
+  garageCarEn: $('#garage-car-en'),
+  garageCarRarity: $('#garage-car-rarity'),
+  garagePreviewFlag: $('#garage-preview-flag'),
+  garageCarName: $('#garage-car-name'),
+  garageCarDesc: $('#garage-car-desc'),
+  garageHub: $('#garage-hub'),
+  garageHubGrid: $('#garage-hub-grid'),
+  garageSub: $('#garage-sub'),
+  garageSubHint: $('#garage-sub-hint'),
+  garageSubCount: $('#garage-sub-count'),
+  garageSubGrid: $('#garage-sub-grid'),
   garageCar: $('#garage-car'),
   garageEnergy: $('#garage-energy'),
   garageMilestone: $('#garage-milestone'),
@@ -148,6 +161,7 @@ const S = {
   recentEndlessIds: [],
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
+  garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame
 };
 
 /* ------------------------------------------------------------------ */
@@ -166,6 +180,7 @@ function showScreen(name) {
     titleCar.setConfig(store.equipped);
   }
   if (name === 'garage') {
+    S.garageView = 'hub';
     S.previewConfig = { ...store.equipped };
     renderGarage();
   }
@@ -257,8 +272,23 @@ function init() {
     startChampionship(S.selectedStage);
   });
   $('#btn-endless').addEventListener('click', () => startEndless());
-  $('#btn-garage').addEventListener('click', () => showScreen('garage'));
-  $('#btn-garage-back').addEventListener('click', () => showScreen('title'));
+  const openGarage = () => showScreen('garage');
+  dom.titleCarBtn.addEventListener('click', openGarage);
+  dom.titleCarBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openGarage();
+    }
+  });
+  dom.garageBack.addEventListener('click', () => {
+    if (S.garageView !== 'hub') {
+      S.garageView = 'hub';
+      S.previewConfig = { ...store.equipped };
+      renderGarage();
+    } else {
+      showScreen('title');
+    }
+  });
   $('#btn-speak').addEventListener('click', () => { if (S.question) audio.speak(S.question.word.en); });
   dom.btnDontKnow.addEventListener('click', () => onDontKnowClick());
   dom.pitBtn.addEventListener('click', () => exitAndFinishEndless());
@@ -280,7 +310,7 @@ function init() {
 
   const openResetModal = () => {
     dom.resetSummary.textContent =
-      `当前存档：已认识 ${store.knownWordCount.toLocaleString('en-US')} 词 · 已通 ${store.clearedCount}/50 关 · 最高词汇量 ${store.data.bestVocab.toLocaleString('en-US')} 词 · 能量 ${store.energy.toLocaleString('en-US')} EP`;
+      `当前存档：已认识 ${(store.knownWordCount || 0).toLocaleString('en-US')} 词 · 已通 ${store.clearedCount || 0}/50 关 · 最高词汇量 ${(store.data.bestVocab || 0).toLocaleString('en-US')} 词 · 能量 ${(store.energy || 0).toLocaleString('en-US')} EP`;
     dom.resetConfirmCheck.checked = false;
     dom.btnResetConfirm.disabled = true;
     dom.resetModal.classList.remove('hidden');
@@ -315,6 +345,16 @@ function init() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !dom.resetModal.classList.contains('hidden')) {
       closeResetModal();
+      return;
+    }
+    if (e.key === 'Escape' && S.screen === 'garage') {
+      if (S.garageView !== 'hub') {
+        S.garageView = 'hub';
+        S.previewConfig = { ...store.equipped };
+        renderGarage();
+      } else {
+        showScreen('title');
+      }
       return;
     }
     if (S.screen !== 'race' || !S.question || S.answeringLocked()) return;
@@ -391,12 +431,12 @@ function renderZoneAndStages() {
 }
 
 function refreshTitle() {
-  $('#title-energy').textContent = store.energy.toLocaleString('en-US');
-  $('#title-stage-prog').textContent = `${store.clearedCount}/50`;
-  $('#title-best-vocab').textContent = store.data.bestVocab.toLocaleString('en-US');
-  $('#title-known-words').textContent = store.knownWordCount.toLocaleString('en-US');
-  dom.campaignSummary.textContent = `已通关 ${store.clearedCount} / 50 关`;
-  dom.campaignBarFill.style.width = `${((store.clearedCount / 50) * 100).toFixed(1)}%`;
+  $('#title-energy').textContent = (store.energy || 0).toLocaleString('en-US');
+  $('#title-stage-prog').textContent = `${store.clearedCount || 0}/50`;
+  $('#title-best-vocab').textContent = (store.data.bestVocab || 0).toLocaleString('en-US');
+  $('#title-known-words').textContent = (store.knownWordCount || 0).toLocaleString('en-US');
+  dom.campaignSummary.textContent = `已通关 ${store.clearedCount || 0} / 50 关`;
+  dom.campaignBarFill.style.width = `${(((store.clearedCount || 0) / 50) * 100).toFixed(1)}%`;
   renderZoneAndStages();
 }
 
@@ -1185,20 +1225,46 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 传奇车库（双轨解锁：关卡里程碑 + 能量点消耗 + 实时装车预览）        */
+/* 传奇车库（Asphalt 展厅主页 + 车辆/零件子界面 + 双轨解锁实时预览）   */
 /* ------------------------------------------------------------------ */
+
+const GARAGE_CATEGORIES = [
+  { id: 'car',     en: 'CARS',        name: '传奇座驾', icon: '🏎️', hint: '点击已拥有座驾立即出战；点击未解锁座驾可在展台实时预览或耗能解锁' },
+  { id: 'paint',   en: 'PAINT',       name: '涂装配色', icon: '🎨', hint: '自由切换车身金属漆与传奇全息涂装，实时预览反光质感' },
+  { id: 'spoiler', en: 'SPOILER',     name: '尾翼套件', icon: '🪽', hint: '装配碳纤鹅颈尾翼、液压气动翼与赛博光刃套件' },
+  { id: 'wheels',  en: 'WHEELS',      name: '轮毂样式', icon: '🛞', hint: '更换锻造竞速轮毂、越野铆钉轮与等离子磁能光环' },
+  { id: 'flame',   en: 'NITRO FLAME', name: '氮气尾焰', icon: '🔥', hint: '切换氮气加速时的排气管喷焰色彩与音爆特效' },
+];
 
 function rarityBadge(rarityKey) {
   const r = RARITIES[rarityKey] || RARITIES.common;
   return `<span class="rarity-pill rarity-${r.id}">${r.label}</span>`;
 }
 
+function swatchStyle(color) {
+  if (!color) return '';
+  return color === 'rainbow'
+    ? 'linear-gradient(135deg,#ff4d6d,#ff9e00,#7cff3f,#00bbf9,#9b5de5)'
+    : color;
+}
+
 function formatLockLabel(status, isEquipped, equipWord = '点击出战') {
-  if (isEquipped) return `● ${equipWord === '装车' ? '已装' : '出战中'}`;
-  if (status.owned) return equipWord;
-  if (status.canUnlock) return `🔓 ⚡${status.meta.cost} 解锁`;
-  if (!status.stageMet) return `🔒 第${status.meta.unlockStage}关 · ⚡${status.meta.cost}`;
-  return `🔒 需 ⚡${status.meta.cost} EP`;
+  if (isEquipped) return `● ${equipWord === '装车' ? '当前已装备' : '当前出战中'}`;
+  if (status.owned) return `${equipWord} →`;
+  if (status.canUnlock) return `🔓 消耗 ⚡${status.meta.cost} EP 解锁`;
+  if (!status.stageMet) return `🔒 需通第 ${status.meta.unlockStage} 关 · ⚡${status.meta.cost} EP`;
+  return `🔒 还差 ⚡${status.meta.cost - store.energy} EP`;
+}
+
+function getCategoryList(catId) {
+  return catId === 'car' ? CARS : (PARTS[catId] || []);
+}
+
+function isPreviewingUnowned() {
+  if (!S.previewConfig) return false;
+  return ['car', 'paint', 'spoiler', 'wheels', 'flame'].some(
+    (k) => S.previewConfig[k] && S.previewConfig[k] !== store.equipped[k]
+  );
 }
 
 function handleGarageItemAction(cat, id) {
@@ -1243,6 +1309,7 @@ function handleGarageItemAction(cat, id) {
   if (cat === 'car' || cat === 'flame') garageCar.boost();
   else garageCar.wheelie();
   audio.combo(3);
+  renderGarage();
 
   if (!status.stageMet) {
     toast(`🔍 展台预览中 · 需先通关第 ${status.meta.unlockStage} 关并消耗 ⚡${status.meta.cost} EP 解锁`);
@@ -1251,51 +1318,151 @@ function handleGarageItemAction(cat, id) {
   }
 }
 
+function renderGarageStageInfo() {
+  const activeCfg = S.previewConfig || store.equipped;
+  const carMeta = CARS.find((c) => c.id === activeCfg.car) || CARS[0];
+  dom.garageCarEn.textContent = carMeta.en;
+  dom.garageCarName.textContent = carMeta.name;
+  dom.garageCarDesc.textContent = carMeta.desc;
+  dom.garageCarRarity.innerHTML = rarityBadge(carMeta.rarity);
+  dom.garagePreviewFlag.classList.toggle('hidden', !isPreviewingUnowned());
+}
+
+function renderGarageHub() {
+  dom.garageBack.textContent = '← 返回主控台';
+  dom.garageKicker.textContent = 'UNITE GARAGE';
+  dom.garageTitle.textContent = '传奇车库';
+  dom.garageHub.classList.remove('hidden');
+  dom.garageSub.classList.add('hidden');
+
+  dom.garageHubGrid.innerHTML = GARAGE_CATEGORIES.map((cat) => {
+    const list = getCategoryList(cat.id);
+    let ownedCount = 0;
+    let unlockableCount = 0;
+    for (const item of list) {
+      const st = store.inspectItem(cat.id, item.id);
+      if (st.owned) ownedCount++;
+      else if (st.canUnlock) unlockableCount++;
+    }
+    const equippedId = store.equipped[cat.id];
+    const equippedMeta = list.find((it) => it.id === equippedId) || list[0];
+    const swatch = equippedMeta && equippedMeta.color
+      ? `<span class="swatch-sm" style="background:${swatchStyle(equippedMeta.color)}"></span>`
+      : '';
+    const unlockBadge = unlockableCount > 0
+      ? `<span class="hub-unlock-dot">可解锁 ${unlockableCount}</span>`
+      : '';
+    const extraCls = cat.id === 'car' ? 'is-cars' : cat.id === 'paint' ? 'is-paint' : '';
+
+    return `<button type="button" class="hub-card ${extraCls}" data-garage-cat="${cat.id}">
+      <div>
+        <div class="hub-card-top">
+          <span class="hub-icon">${cat.icon}</span>
+          <div class="hub-badges">
+            ${unlockBadge}
+            <span class="hub-count">${ownedCount} / ${list.length}</span>
+          </div>
+        </div>
+        <div class="hub-title-en">${cat.en}</div>
+        <div class="hub-title-cn">${cat.name}</div>
+      </div>
+      <div class="hub-card-foot">
+        <span class="hub-current">${swatch}${equippedMeta ? equippedMeta.name : ''}</span>
+        <span class="hub-enter">进入选择 →</span>
+      </div>
+    </button>`;
+  }).join('');
+
+  dom.garageHubGrid.querySelectorAll('[data-garage-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      S.garageView = btn.dataset.garageCat;
+      S.previewConfig = { ...store.equipped };
+      renderGarage();
+    });
+  });
+}
+
+function renderGarageSub(catId) {
+  const catMeta = GARAGE_CATEGORIES.find((c) => c.id === catId) || GARAGE_CATEGORIES[0];
+  const list = getCategoryList(catId);
+  const ownedCount = list.filter((it) => store.inspectItem(catId, it.id).owned).length;
+  const activeCfg = S.previewConfig || store.equipped;
+
+  dom.garageBack.textContent = '← 返回车库';
+  dom.garageKicker.textContent = `GARAGE · ${catMeta.en}`;
+  dom.garageTitle.textContent = catMeta.name;
+  dom.garageSubHint.textContent = catMeta.hint;
+  dom.garageSubCount.textContent = `已解锁 ${ownedCount} / ${list.length}`;
+  dom.garageHub.classList.add('hidden');
+  dom.garageSub.classList.remove('hidden');
+
+  if (catId === 'car') {
+    dom.garageSubGrid.innerHTML = list.map((c) => {
+      const status = store.inspectItem('car', c.id);
+      const equipped = store.equipped.car === c.id;
+      const previewing = activeCfg.car === c.id && !equipped;
+      const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
+      const dots = (c.palette || []).map((col) => `<span style="background:${col}"></span>`).join('');
+      return `<button type="button" class="garage-item-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="car" data-id="${c.id}">
+        <div>
+          <div class="item-top">
+            <span class="item-en">${c.en}</span>
+            ${rarityBadge(c.rarity)}
+          </div>
+          <div class="item-title-row">
+            <span class="item-name">${c.name}</span>
+          </div>
+          <div class="item-desc">${c.desc}</div>
+        </div>
+        <div class="item-footer">
+          <span class="item-state">${formatLockLabel(status, equipped, '点击出战')}</span>
+          <span class="car-palette-dots">${dots}</span>
+        </div>
+      </button>`;
+    }).join('');
+  } else {
+    dom.garageSubGrid.innerHTML = list.map((p) => {
+      const status = store.inspectItem(catId, p.id);
+      const equipped = store.equipped[catId] === p.id;
+      const previewing = activeCfg[catId] === p.id && !equipped;
+      const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
+      const swatch = p.color
+        ? `<span class="swatch" style="background:${swatchStyle(p.color)}"></span>`
+        : '';
+      return `<button type="button" class="garage-item-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="${catId}" data-id="${p.id}">
+        <div>
+          <div class="item-top">
+            <span class="item-en">${catMeta.en}</span>
+            ${rarityBadge(p.rarity)}
+          </div>
+          <div class="item-title-row">
+            ${swatch}
+            <span class="item-name">${p.name}</span>
+          </div>
+        </div>
+        <div class="item-footer">
+          <span class="item-state">${formatLockLabel(status, equipped, '装车')}</span>
+        </div>
+      </button>`;
+    }).join('');
+  }
+
+  dom.garageSubGrid.querySelectorAll('[data-cat]').forEach((el) => {
+    el.addEventListener('click', () => handleGarageItemAction(el.dataset.cat, el.dataset.id));
+  });
+}
+
 function renderGarage() {
   dom.garageEnergy.textContent = store.energy.toLocaleString('en-US');
   dom.garageMilestone.textContent = store.clearedCount;
   garageCar.setConfig(S.previewConfig || store.equipped);
+  renderGarageStageInfo();
 
-  dom.garageCars.innerHTML = CARS.map((c) => {
-    const status = store.inspectItem('car', c.id);
-    const equipped = store.equipped.car === c.id;
-    const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
-    return `<button type="button" class="car-tile ${stateCls}" data-car="${c.id}">
-      <div class="car-tile-top">
-        <span class="tile-en">${c.en}</span>
-        ${rarityBadge(c.rarity)}
-      </div>
-      <div class="tile-name">${c.name}</div>
-      <div class="tile-desc">${c.desc}</div>
-      <span class="tile-state">${formatLockLabel(status, equipped, '点击出战')}</span>
-    </button>`;
-  }).join('');
-
-  dom.garageCars.querySelectorAll('[data-car]').forEach((el) => {
-    el.addEventListener('click', () => handleGarageItemAction('car', el.dataset.car));
-  });
-
-  dom.garageParts.innerHTML = Object.entries(PARTS).map(([cat, list]) => {
-    const title = { paint: '涂装配色', spoiler: '尾翼套件', wheels: '轮毂样式', flame: '氮气尾焰' }[cat];
-    return `<div class="part-group"><h4>${title}</h4>${list.map((p) => {
-      const status = store.inspectItem(cat, p.id);
-      const equipped = store.equipped[cat] === p.id;
-      const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
-      const swatch = p.color
-        ? `<span class="swatch" style="background:${p.color === 'rainbow' ? 'linear-gradient(135deg,#ff4d6d,#ff9e00,#7cff3f,#00bbf9,#9b5de5)' : p.color}"></span>`
-        : '';
-      return `<button type="button" class="part-option ${stateCls}" data-cat="${cat}" data-id="${p.id}">
-        ${swatch}
-        <span class="part-name">${p.name}</span>
-        ${rarityBadge(p.rarity)}
-        <span class="part-status">${formatLockLabel(status, equipped, '装车')}</span>
-      </button>`;
-    }).join('')}</div>`;
-  }).join('');
-
-  dom.garageParts.querySelectorAll('[data-cat]').forEach((el) => {
-    el.addEventListener('click', () => handleGarageItemAction(el.dataset.cat, el.dataset.id));
-  });
+  if (S.garageView === 'hub') {
+    renderGarageHub();
+  } else {
+    renderGarageSub(S.garageView);
+  }
 }
 
 /* ------------------------------------------------------------------ */
