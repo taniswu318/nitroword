@@ -11,7 +11,7 @@
  *    - 旋转轮组层（仅外胎与轮辐旋转）：镂空环形热熔胎与胎壁纹路/字标 + 多层立体轮辐与中央锁止螺母
  */
 
-import { Spring, clamp, rand } from './core.js';
+import { Spring, Ease, clamp, lerp, damp, rand } from './core.js';
 import { CARS } from './store.js';
 import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js';
 import {
@@ -580,6 +580,18 @@ export class Car {
     this.beatPulse = 0;
     this.spin = 0;
     this.time = 0;
+    this.stageEl = null;
+    this.motionPhase = 'idle'; // idle | entering | racing | exiting
+    this.phaseTime = 0;
+    this.phaseDuration = 1;
+    this.enterStartX = 0;
+    this.exitStartX = 0;
+    this.exitEndX = 0;
+    this.trackX = 0;
+    this.prevTrackX = 0;
+    this.paceTime = 0;
+    this.pacePhase = 0;
+    this.surgeSpring = new Spring(0, { stiffness: 65, damping: 10 });
     this._build();
   }
 
@@ -1001,14 +1013,67 @@ export class Car {
   }
 
   /* -------------------------------------------------------------- */
-  /* 弹簧物理姿态与尾焰动态粒子驱动                                  */
+  /* 弹簧物理姿态、赛道水平竞速位移动画与尾焰动态粒子驱动              */
   /* -------------------------------------------------------------- */
+
+  _applyTrackX(x) {
+    this.trackX = x;
+    if (this.container) {
+      this.container.style.setProperty('--car-x', `${x.toFixed(2)}px`);
+    }
+  }
+
+  resetTrackMotion() {
+    this.motionPhase = 'idle';
+    this.phaseTime = 0;
+    this.paceTime = 0;
+    this.pacePhase = 0;
+    this.surgeSpring.set(0);
+    this.prevTrackX = 0;
+    this._applyTrackX(0);
+  }
+
+  enterStage(stageEl, opts = {}) {
+    this.stageEl = stageEl || this.container?.parentElement || null;
+    const stageW = this.stageEl?.clientWidth || window.innerWidth || 1200;
+    const carW = this.container?.offsetWidth || Math.min(700, stageW * 0.82);
+    this.enterStartX = -(stageW * 0.54 + carW * 0.58);
+    this.motionPhase = 'entering';
+    this.phaseTime = 0;
+    this.phaseDuration = opts.duration ?? 1.05;
+    this.paceTime = 0;
+    this.pacePhase = 0;
+    this.surgeSpring.set(0);
+    this.prevTrackX = this.enterStartX;
+    this._applyTrackX(this.enterStartX);
+    this.boostTimer = Math.max(this.boostTimer, 0.85);
+    this.pitch.impulse(-125);
+    this.susp.impulse(-55);
+  }
+
+  exitStage(stageEl, opts = {}) {
+    if (stageEl) this.stageEl = stageEl;
+    const stageW = this.stageEl?.clientWidth || window.innerWidth || 1200;
+    const carW = this.container?.offsetWidth || Math.min(700, stageW * 0.82);
+    this.exitStartX = this.trackX;
+    this.exitEndX = stageW * 0.68 + carW * 0.72;
+    this.motionPhase = 'exiting';
+    this.phaseTime = 0;
+    this.phaseDuration = opts.duration ?? 1.05;
+    this.boostTimer = Math.max(this.boostTimer, this.phaseDuration + 0.25);
+    this.pitch.impulse(-190);
+    this.susp.impulse(-90);
+    this.squash.set(1.1);
+  }
 
   wheelie() {
     this.pitch.impulse(-225);
     this.susp.impulse(-95);
     this.squash.set(1.13);
     this.boostTimer = Math.max(this.boostTimer, 0.75);
+    if (this.motionPhase === 'racing') {
+      this.surgeSpring.impulse(145);
+    }
   }
 
   skid() {
@@ -1016,12 +1081,18 @@ export class Car {
     this.pitch.impulse(140);
     this.susp.impulse(135);
     this.squash.set(0.88);
+    if (this.motionPhase === 'racing') {
+      this.surgeSpring.impulse(-240);
+    }
   }
 
   boost() {
     this.wheelie();
     this.susp.impulse(-180);
     this.boostTimer = 1.15;
+    if (this.motionPhase === 'racing') {
+      this.surgeSpring.impulse(130);
+    }
   }
 
   land() {
@@ -1035,7 +1106,54 @@ export class Car {
     this.time += dt;
     this.boostTimer = Math.max(0, this.boostTimer - dt);
     this.beatPulse = Math.max(0, this.beatPulse - dt * 4.5);
-    this.spin = (this.spin + (speed * 1.45 + (this.reachMode ? 260 : 0)) * dt * 0.1) % 360;
+
+    let extraSpin = 0;
+    let vxNorm = 0;
+    if (this.motionPhase !== 'idle') {
+      this.prevTrackX = this.trackX;
+      if (this.motionPhase === 'entering') {
+        this.phaseTime += dt;
+        const t = clamp(this.phaseTime / this.phaseDuration, 0, 1);
+        this._applyTrackX(lerp(this.enterStartX, 0, Ease.outQuart(t)));
+        extraSpin = 440 * (1 - t);
+        if (t >= 1) {
+          this.motionPhase = 'racing';
+          this.paceTime = 0;
+          this.pacePhase = 0;
+        }
+      } else if (this.motionPhase === 'racing') {
+        this.paceTime += dt;
+        // 持续积分相位，升/降档时赛车水平节奏绝对连续无跳变
+        const paceFreq = 0.24 + gear * 0.024 + (this.reachMode ? 0.14 : 0);
+        this.pacePhase += dt * paceFreq * Math.PI * 2;
+        // 主竞速节奏波 + 二次谐波（模拟跟车蓄力 -> 抽头前冲的赛车竞速感）
+        const wave = Math.sin(this.pacePhase) * 0.72 + Math.sin(this.pacePhase * 2 - 0.65) * 0.28;
+        const stageW = this.stageEl?.clientWidth || window.innerWidth || 1200;
+        const reduced = typeof document !== 'undefined' && document.body?.classList.contains('no-motion');
+        const motionScale = reduced ? 0.2 : 1;
+        const baseAmp = clamp(stageW * 0.088, 24, 98) * motionScale;
+        const gearAmp = baseAmp * (0.74 + Math.min(gear, 10) * 0.04);
+        const leadBias = clamp(stageW * 0.024, 6, 28) * (clamp(gear - 1, 0, 9) / 9) * motionScale;
+        const blend = Ease.outQuad(clamp(this.paceTime / 0.85, 0, 1));
+        this.surgeSpring.update(dt);
+        const targetX = clamp(
+          (leadBias + wave * gearAmp) * blend + this.surgeSpring.value * motionScale,
+          -stageW * 0.22,
+          stageW * 0.24,
+        );
+        this._applyTrackX(damp(this.trackX, targetX, 7.5, dt));
+      } else if (this.motionPhase === 'exiting') {
+        this.phaseTime += dt;
+        const t = clamp(this.phaseTime / this.phaseDuration, 0, 1);
+        this._applyTrackX(lerp(this.exitStartX, this.exitEndX, Ease.inCubic(t)));
+        extraSpin = 680 * (0.35 + t);
+      }
+      const vx = (this.trackX - this.prevTrackX) / Math.max(dt, 0.001);
+      vxNorm = clamp(vx / 260, -1, 1.35);
+      extraSpin += Math.max(-60, vx * 0.45);
+    }
+
+    this.spin = (this.spin + (speed * 1.45 + (this.reachMode ? 260 : 0) + extraSpin) * dt * 0.1) % 360;
 
     const bpmFreq = (114 + gear * 2.5) / 60;
     const autoBeat = gear >= 7 ? Math.pow(Math.max(0, Math.sin(this.time * Math.PI * 2 * bpmFreq)), 6) * (0.9 + (gear - 7) * 0.45) : 0;
@@ -1043,9 +1161,10 @@ export class Car {
     const idleBounce = Math.sin(this.time * (7 + gear * 1.6)) * (0.45 + gear * 0.14) - autoBeat * 3.8 + reachJitter;
 
     this.susp.setTarget(idleBounce);
-    this.pitch.setTarget(this.reachMode ? -2.4 + Math.sin(this.time * 55) * 0.9 : -autoBeat * 1.4);
+    const surgePitch = -vxNorm * 1.6;
+    this.pitch.setTarget((this.reachMode ? -2.4 + Math.sin(this.time * 55) * 0.9 : -autoBeat * 1.4) + surgePitch);
     this.tilt.setTarget(Math.sin(this.time * 0.9) * 1.1);
-    this.squash.setTarget(1 + autoBeat * 0.035);
+    this.squash.setTarget(1 + autoBeat * 0.035 + Math.max(0, vxNorm) * 0.025);
 
     this.susp.update(dt);
     this.pitch.update(dt);
@@ -1066,7 +1185,8 @@ export class Car {
     }
     if (this.flameEl) {
       const flicker = 0.8 + Math.sin(this.time * 48) * 0.14 + Math.random() * 0.18;
-      const boostAdd = this.boostTimer > 0 ? 0.72 : this.reachMode ? 0.42 : 0;
+      const surgeFlame = vxNorm > 0 ? vxNorm * 0.28 : vxNorm * 0.12;
+      const boostAdd = (this.boostTimer > 0 ? 0.72 : this.reachMode ? 0.42 : 0) + surgeFlame;
       // 最大拉伸控制在 1.85x，使最长 104 单位尾焰延伸至 x ≈ -135，仍在 viewBox(-150) 留白内，配合 overflow:visible 双重防裁切
       const powerX = clamp((0.52 + gear * 0.11 + boostAdd + autoBeat * 0.25) * flicker, 0.3, 1.85);
       const powerY = clamp(0.86 + (this.boostTimer > 0 ? 0.28 : 0) + Math.sin(this.time * 60) * 0.1, 0.72, 1.38);

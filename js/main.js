@@ -255,7 +255,7 @@ function init() {
   $('#btn-garage-back').addEventListener('click', () => showScreen('title'));
   $('#btn-speak').addEventListener('click', () => { if (S.question) audio.speak(S.question.word.en); });
   dom.btnDontKnow.addEventListener('click', () => onDontKnowClick());
-  dom.pitBtn.addEventListener('click', () => finishEndless());
+  dom.pitBtn.addEventListener('click', () => exitAndFinishEndless());
   $('#btn-overdrive').addEventListener('click', () => startOverdrive());
   dom.btnNextStage.addEventListener('click', () => {
     const nextSt = S.stage + 1;
@@ -437,6 +437,7 @@ function prepareRun({ resetScore = true } = {}) {
   dom.airdrop.classList.add('hidden');
   dom.countdown.classList.add('hidden');
   cat.reset();
+  raceCar.resetTrackMotion();
   audio.setReach(false);
   audio.setGear(1);
 }
@@ -463,6 +464,7 @@ function startChampionship(stage) {
   dom.modeTag.textContent = `第 ${stage} 关 · ${meta.title}`;
   renderLapDots();
   showScreen('race');
+  raceCar.enterStage(dom.stage);
   audio.startMusic();
   nextQuestion();
 }
@@ -480,6 +482,7 @@ async function startEndless() {
   dom.modeTag.textContent = '⚡ 无尽测速台 · Tier 3 起步';
   renderLapDots();
   showScreen('race');
+  raceCar.enterStage(dom.stage);
   audio.startMusic();
   nextQuestion();
 }
@@ -501,6 +504,7 @@ function startOverdrive() {
   dom.countdown.classList.remove('hidden');
   renderLapDots();
   showScreen('race');
+  raceCar.enterStage(dom.stage, { duration: 0.9 });
   audio.startMusic();
   nextQuestion();
 }
@@ -891,6 +895,9 @@ function advance() {
     fx.fireworks(r.width * 0.66, r.height * 0.24, 3);
     fx.floatingText(r.width / 2, r.height * 0.42, 'FINISH!', '#ffd54a', 46);
     dom.feedback.textContent = '🏁 冲线完成！准备登台结算…';
+    tweens.wait(0.32, () => {
+      if (S.screen === 'race' && S.finishing) raceCar.exitStage(dom.stage, { duration: 1.1 });
+    });
     tweens.wait(1.6, () => {
       if (S.screen === 'race' && S.mode === 'championship') finishChampionship();
     });
@@ -952,10 +959,22 @@ function endReach(success, silent = false) {
 }
 
 function updateOverdrive(dt) {
+  if (S.finishing) return;
   S.overdriveLeft -= dt * 1000;
   if (S.overdriveLeft <= 0) {
     S.overdriveLeft = 0;
-    finishOverdrive();
+    S.finishing = true;
+    S.transitioning = true;
+    S.answered = true;
+    dom.wordCard.style.visibility = 'hidden';
+    dom.options.style.visibility = 'hidden';
+    dom.feedback.textContent = '🔥 加时冲线！正在汇总总分…';
+    bg.flashFinish();
+    audio.milestone();
+    raceCar.exitStage(dom.stage, { duration: 1.0 });
+    tweens.wait(1.05, () => {
+      if (S.screen === 'race' && S.mode === 'overdrive') finishOverdrive();
+    });
     return;
   }
   const secs = Math.ceil(S.overdriveLeft / 1000);
@@ -1031,6 +1050,22 @@ function finishChampionship() {
     title: fullHouse ? '大满贯冲线！' : '赛段通关',
     sub: `第 ${S.stage} 关 · ${meta.title}（${stageRes.firstClear ? '首次通关奖励' : '复刷充能奖励'}已发放）`,
     accuracyBase: S.N,
+  });
+}
+
+function exitAndFinishEndless() {
+  if (S.screen !== 'race' || S.mode !== 'endless' || S.finishing) return;
+  S.finishing = true;
+  S.transitioning = true;
+  S.answered = true;
+  dom.wordCard.style.visibility = 'hidden';
+  dom.options.style.visibility = 'hidden';
+  dom.btnDontKnow.classList.add('hidden');
+  dom.feedback.textContent = '⛽ 进站冲线！正在生成测速报告…';
+  audio.turbo();
+  raceCar.exitStage(dom.stage, { duration: 0.9 });
+  tweens.wait(0.95, () => {
+    if (S.screen === 'race' && S.mode === 'endless') finishEndless();
   });
 }
 

@@ -394,10 +394,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outl
 
 #car-layer {
   position: absolute;
-  left: 47%;
-  bottom: 18px;
-  width: min(540px, 66vw);
-  transform: translateX(-50%);
+  left: 45%;
+  bottom: 10px;
+  width: min(700px, 82vw, 86vh);
+  transform: translate3d(calc(-50% + var(--car-x, 0px)), 0, 0);
+  will-change: transform;
   z-index: 2;
   overflow: visible;
   pointer-events: none;
@@ -982,7 +983,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outl
   .hud-row { flex-wrap: wrap; }
   .combo-cell { flex: 1; }
   .meter-cell { flex: 1 1 100%; text-align: left; }
-  #car-layer { width: 94vw; bottom: 14px; }
+  #car-layer { width: 104vw; bottom: 10px; }
   .question-zone { top: 43%; }
   .option-card { min-height: 54px; padding: 9px 12px; font-size: 15px; }
   .option-card .opt-emoji { font-size: 19px; }
@@ -1008,7 +1009,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outl
   .word-card { padding: 10px 38px 9px; }
   .option-card { min-height: 48px; padding: 8px 10px; font-size: 14px; }
   .option-card .opt-emoji { font-size: 18px; }
-  #car-layer { width: 88vw; bottom: 8px; }
+  #car-layer { width: min(98vw, 86vh); bottom: 4px; }
   .reach-overlay { bottom: clamp(104px, 17.5vh, 138px); }
   .reach-overlay span { font-size: clamp(28px, 5.5vw, 44px); }
   .race-bottom { bottom: 6px; }
@@ -1023,7 +1024,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outl
   .option-card .opt-emoji { font-size: 16px; }
   .option-card .opt-pos { display: none; }
   .option-card.is-target::after { right: 6px; font-size: 9px; }
-  #car-layer { width: 86vw; }
+  #car-layer { width: 98vw; }
 }
 
 @media (prefers-reduced-motion: reduce) {
