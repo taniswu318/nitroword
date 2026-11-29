@@ -394,6 +394,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outl
   color: #ffd0d0;
 }
 .footer-note { margin-left: auto; font-size: 11px; color: #5f718c; }
+.app-version {
+  position: fixed;
+  left: 14px;
+  bottom: 10px;
+  z-index: 4;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.6px;
+  color: rgba(143, 162, 189, 0.55);
+  pointer-events: none;
+  user-select: none;
+}
 
 /* ============================================================
    赛道
