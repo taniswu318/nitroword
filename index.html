@@ -32,9 +32,9 @@
           <span class="plate-key">最高词汇量</span>
           <span class="plate-val"><strong id="title-best-vocab">0</strong><em>词</em></span>
         </div>
-        <div class="plate">
-          <span class="plate-key">最高马力</span>
-          <span class="plate-val"><strong id="title-best-hp">100</strong><em>HP</em></span>
+        <div class="plate known-plate">
+          <span class="plate-key">已认识单词</span>
+          <span class="plate-val"><strong id="title-known-words">0</strong><em>词</em></span>
         </div>
       </div>
     </header>
@@ -83,6 +83,7 @@
           <label><input type="checkbox" id="set-voice" checked><span>英文发音</span></label>
           <label><input type="checkbox" id="set-motion" checked><span>动效强度</span></label>
         </div>
+        <button type="button" class="ghost-btn danger-btn" id="btn-reset-data">🗑 清除统计数据</button>
       </footer>
     </main>
   </section>
@@ -205,6 +206,30 @@
       <div class="parts-grid" id="garage-parts"></div>
     </div>
   </section>
+
+  <!-- ==================== 清除数据二次确认弹窗 ==================== -->
+  <div class="modal-backdrop hidden" id="reset-modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+    <div class="modal-card danger-modal">
+      <div class="modal-badge">⚠️ 危险操作 · 不可撤销</div>
+      <h3 id="reset-modal-title">确认清除所有统计与进度数据？</h3>
+      <p class="modal-desc">此操作将永久删除本地保存的学习与游戏记录，清除后<strong>无法恢复</strong>：</p>
+      <div class="modal-summary" id="reset-summary"></div>
+      <ul class="modal-list">
+        <li>已认识单词统计、最高词汇量与历史答题纪录</li>
+        <li>50 关锦标赛通关进度、星级与错题复习池</li>
+        <li>氮气能量点（EP）与车库已解锁座驾/改装件</li>
+      </ul>
+      <p class="modal-note">注：音效、英文发音、动效强度偏好设置将被保留。</p>
+      <label class="modal-check">
+        <input type="checkbox" id="reset-confirm-check">
+        <span>我已知晓数据清除后无法恢复，确认继续</span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" id="btn-reset-cancel">取消</button>
+        <button type="button" class="danger-confirm-btn" id="btn-reset-confirm" disabled>确认彻底清除</button>
+      </div>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>

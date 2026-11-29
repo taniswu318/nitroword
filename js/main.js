@@ -79,6 +79,12 @@ const dom = {
   garageCar: $('#garage-car'),
   garageEnergy: $('#garage-energy'),
   garageMilestone: $('#garage-milestone'),
+  resetModal: $('#reset-modal'),
+  resetSummary: $('#reset-summary'),
+  resetConfirmCheck: $('#reset-confirm-check'),
+  btnResetData: $('#btn-reset-data'),
+  btnResetCancel: $('#btn-reset-cancel'),
+  btnResetConfirm: $('#btn-reset-confirm'),
 };
 
 /* ------------------------------------------------------------------ */
@@ -272,8 +278,45 @@ function init() {
   });
   $('#btn-home').addEventListener('click', () => { audio.stopMusic(); audio.setReach(false); showScreen('title'); });
 
+  const openResetModal = () => {
+    dom.resetSummary.textContent =
+      `当前存档：已认识 ${store.knownWordCount.toLocaleString('en-US')} 词 · 已通 ${store.clearedCount}/50 关 · 最高词汇量 ${store.data.bestVocab.toLocaleString('en-US')} 词 · 能量 ${store.energy.toLocaleString('en-US')} EP`;
+    dom.resetConfirmCheck.checked = false;
+    dom.btnResetConfirm.disabled = true;
+    dom.resetModal.classList.remove('hidden');
+    dom.btnResetCancel.focus();
+  };
+  const closeResetModal = () => {
+    dom.resetModal.classList.add('hidden');
+  };
+  dom.btnResetData.addEventListener('click', openResetModal);
+  dom.btnResetCancel.addEventListener('click', closeResetModal);
+  dom.resetModal.addEventListener('click', (e) => {
+    if (e.target === dom.resetModal) closeResetModal();
+  });
+  dom.resetConfirmCheck.addEventListener('change', (e) => {
+    dom.btnResetConfirm.disabled = !e.target.checked;
+  });
+  dom.btnResetConfirm.addEventListener('click', () => {
+    if (!dom.resetConfirmCheck.checked) return;
+    store.reset({ keepSettings: true });
+    S.selectedZone = 1;
+    S.selectedStage = 1;
+    S.previewConfig = null;
+    titleCar.setConfig(store.equipped);
+    raceCar.setConfig(store.equipped);
+    garageCar.setConfig(store.equipped);
+    refreshTitle();
+    closeResetModal();
+    toast('已清除全部统计与进度数据');
+  });
+
   window.addEventListener('resize', () => { if (S.screen === 'race') resizeCanvases(); });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !dom.resetModal.classList.contains('hidden')) {
+      closeResetModal();
+      return;
+    }
     if (S.screen !== 'race' || !S.question || S.answeringLocked()) return;
     if (['1', '2', '3', '4'].includes(e.key)) onOptionClick(+e.key - 1);
     if (e.key === '0' && S.mode === 'endless' && !S.waitingRescue) onDontKnowClick();
@@ -351,7 +394,7 @@ function refreshTitle() {
   $('#title-energy').textContent = store.energy.toLocaleString('en-US');
   $('#title-stage-prog').textContent = `${store.clearedCount}/50`;
   $('#title-best-vocab').textContent = store.data.bestVocab.toLocaleString('en-US');
-  $('#title-best-hp').textContent = store.data.bestHP.toLocaleString('en-US');
+  $('#title-known-words').textContent = store.knownWordCount.toLocaleString('en-US');
   dom.campaignSummary.textContent = `已通关 ${store.clearedCount} / 50 关`;
   dom.campaignBarFill.style.width = `${((store.clearedCount / 50) * 100).toFixed(1)}%`;
   renderZoneAndStages();
@@ -729,6 +772,7 @@ function onDontKnowClick() {
 function handleCorrect(btn) {
   const item = S.question.item;
   if (item.primary) S.firstCorrect++;
+  store.markKnownWord(item.word.en);
   S.combo++;
   S.maxCombo = Math.max(S.maxCombo, S.combo);
 

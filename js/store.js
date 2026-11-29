@@ -244,6 +244,7 @@ export const DEFAULT_PROFILE = () => ({
   bestHP: 100,
   bestScore: 0,
   totalQuestions: 0,
+  knownWords: [],          // 已认识的独立英文单词小写去重列表
   energy: 0,
   clearedStages: [],       // 已通关关卡编号数组 [1, 2, ...]
   stageStars: {},          // { [stage]: 1 | 2 | 3 }
@@ -348,12 +349,19 @@ export function migrateProfile(raw) {
     ? raw.wrongPool.filter((w) => w && typeof w.id === 'string' && (w.id.startsWith('S') || w.id.startsWith('E')))
     : [];
 
+  const knownWords = Array.isArray(raw.knownWords)
+    ? Array.from(new Set(raw.knownWords
+      .filter((w) => typeof w === 'string' && w.trim())
+      .map((w) => w.trim().toLowerCase())))
+    : [];
+
   return {
     ...def,
     bestVocab: Math.max(0, Math.round(Number(raw.bestVocab) || 0)),
     bestHP: Math.max(100, Math.round(Number(raw.bestHP) || 100)),
     bestScore: Math.max(0, Math.round(Number(raw.bestScore) || 0)),
     totalQuestions,
+    knownWords,
     energy,
     clearedStages,
     stageStars: raw.stageStars && typeof raw.stageStars === 'object' ? { ...raw.stageStars } : {},
@@ -400,6 +408,7 @@ export class Store {
 
   get energy() { return this.data.energy; }
   get clearedCount() { return this.data.clearedStages.length; }
+  get knownWordCount() { return this.data.knownWords.length; }
   get highestStage() {
     return this.data.clearedStages.length ? Math.max(...this.data.clearedStages) : 0;
   }
@@ -455,6 +464,15 @@ export class Store {
       }
     }
     return { firstClear, earned, stars, newlyAvailable };
+  }
+
+  markKnownWord(wordEn) {
+    if (typeof wordEn !== 'string') return false;
+    const key = wordEn.trim().toLowerCase();
+    if (!key || this.data.knownWords.includes(key)) return false;
+    this.data.knownWords.push(key);
+    this.save();
+    return true;
   }
 
   recordResult({ vocab = 0, hp = 100, score = 0, questions = 0 } = {}) {
@@ -560,8 +578,10 @@ export class Store {
 
   get settings() { return this.data.settings; }
 
-  reset() {
+  reset({ keepSettings = true } = {}) {
+    const prevSettings = keepSettings ? { ...this.data.settings } : null;
     this.data = DEFAULT_PROFILE();
+    if (prevSettings) this.data.settings = { ...this.data.settings, ...prevSettings };
     this.save();
   }
 }
