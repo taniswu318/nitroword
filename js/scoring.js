@@ -19,8 +19,8 @@ export const MAX_VOCAB = MAX_TIER * WORDS_PER_TIER;
 const TIER_DIFF = Array.from({ length: MAX_TIER }, (_, i) => -2.6 + i * 0.4);
 const IRT_A = 1.35;
 const IRT_C = 0.25;
-const GRID_N = 121;
-const GRID_MIN = -4.0;
+const GRID_N = 129;
+const GRID_MIN = -4.6;
 const GRID_STEP = 0.075;
 const THETA_GRID = Array.from({ length: GRID_N }, (_, i) => GRID_MIN + i * GRID_STEP);
 
@@ -180,7 +180,7 @@ function vocabAtTheta(theta) {
   for (let i = 0; i < MAX_TIER; i++) {
     sum += WORDS_PER_TIER * logisticKnow(theta, TIER_DIFF[i]);
   }
-  return clamp(Math.round(sum), 100, MAX_VOCAB);
+  return clamp(Math.round(sum), 0, MAX_VOCAB);
 }
 
 export class CAT {
@@ -189,13 +189,13 @@ export class CAT {
   }
 
   reset() {
-    this.tier = 3;
+    this.tier = 1;
     this.answered = 0;
     this.correct = 0;
     this.dontKnowCount = 0;
 
-    const mu0 = -1.8;
-    const sigma0 = 1.15;
+    const mu0 = -3.0;
+    const sigma0 = 1.35;
     this.post = new Float64Array(GRID_N);
     let sum = 0;
     for (let i = 0; i < GRID_N; i++) {
@@ -268,15 +268,16 @@ export class CAT {
     return { tier: this.tier, changed: this.tier - before };
   }
 
-  /** 基于后验保守能力点（mu - 0.65*sigma）对 16 频段真实掌握概率积分 */
+  /** 基于后验保守能力点（mu - 0.65*sigma）对 16 频段真实掌握概率积分，0 起步并随答题平滑收敛 */
   estimate() {
-    if (this.answered === 0) return 1400;
+    if (this.answered === 0 || this.correct === 0) return 0;
     const thetaHat = this.mu - 0.65 * this.sigma;
-    return vocabAtTheta(thetaHat);
+    const ramp = Math.min(1, this.answered / 5);
+    return Math.round(vocabAtTheta(thetaHat) * ramp);
   }
 
   get confidence() {
-    return clamp(Math.round((1 - Math.min(1, this.sigma / 1.15)) * 100), 5, 99);
+    return clamp(Math.round((1 - Math.min(1, this.sigma / 1.35)) * 100), 5, 99);
   }
 
   get errorMargin() {

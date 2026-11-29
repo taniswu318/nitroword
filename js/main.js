@@ -14,7 +14,7 @@ import {
   championshipE, overdriveE, endlessE, gearFromE,
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
-} from './scoring.js?v=10';
+} from './scoring.js?v=11';
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js';
 import { audio } from './audio.js';
 import { FX } from './fx.js';
@@ -134,7 +134,7 @@ const S = {
   lastCountdown: -1,
   E: 0.08,
   gear: 1,
-  tier: 3,
+  tier: 1,
   lap: 0,
   qInLap: 0,
   reachMilestones: [4, 8, 12],
@@ -462,7 +462,7 @@ function prepareRun({ resetScore = true } = {}) {
   S.odK = 0;
   S.overdriveLeft = 0;
   S.lastCountdown = -1;
-  S.tier = 3;
+  S.tier = 1;
   S.lap = 0;
   S.qInLap = 0;
   S.reachTriggered.clear();
@@ -522,7 +522,7 @@ async function startEndless() {
     await loadExtendedVocab();
   }
   dom.pitBtn.classList.remove('hidden');
-  dom.modeTag.textContent = '⚡ 无尽测速台 · Tier 3 起步';
+  dom.modeTag.textContent = '⚡ 无尽测速台 · Tier 1 起步';
   renderLapDots();
   showScreen('race');
   raceCar.enterStage(dom.stage);
