@@ -53,6 +53,7 @@ const dom = {
   modeTag: $('#mode-tag'),
   stageProgress: $('#stage-progress'),
   pitBtn: $('#btn-pit'),
+  raceExitBtn: $('#btn-race-exit'),
   airdrop: $('#airdrop-banner'),
   reach: $('#reach-overlay'),
   countdown: $('#big-countdown'),
@@ -244,7 +245,47 @@ function tweenTransform(el, target, duration, ease = Ease.outCubic, onComplete =
 /* 初始化与 50 关主题赛区面板                                           */
 /* ------------------------------------------------------------------ */
 
+function preventBrowserZoom() {
+  const stop = (e) => e.preventDefault();
+  document.addEventListener('gesturestart', stop, { passive: false });
+  document.addEventListener('gesturechange', stop, { passive: false });
+  document.addEventListener('gestureend', stop, { passive: false });
+  document.addEventListener('dblclick', stop, { passive: false });
+
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    const onControl = e.target instanceof Element && e.target.closest('button, a, input, label, [role="button"]');
+    if (!onControl && e.touches.length === 0 && now - lastTouchEnd <= 300) {
+      e.preventDefault();
+    }
+    lastTouchEnd = now;
+  }, { passive: false });
+
+  window.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || e.metaKey) e.preventDefault();
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (
+      ['+', '=', '-', '_', '0'].includes(e.key)
+      || ['Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0'].includes(e.code)
+    ) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+}
+
 function init() {
+  preventBrowserZoom();
   const settings = store.settings;
   $('#set-sound').checked = settings.sound;
   $('#set-voice').checked = settings.voice;
@@ -292,6 +333,7 @@ function init() {
   $('#btn-speak').addEventListener('click', () => { if (S.question) audio.speak(S.question.word.en); });
   dom.btnDontKnow.addEventListener('click', () => onDontKnowClick());
   dom.pitBtn.addEventListener('click', () => exitAndFinishEndless());
+  dom.raceExitBtn.addEventListener('click', () => exitChampionship());
   $('#btn-overdrive').addEventListener('click', () => startOverdrive());
   dom.btnNextStage.addEventListener('click', () => {
     const nextSt = S.stage + 1;
@@ -544,6 +586,7 @@ function startChampionship(stage) {
   S.queue = shuffle(words).slice(0, S.N).map((word) => ({ word, primary: true, review: false }));
   const meta = getStageMeta(stage);
   dom.pitBtn.classList.add('hidden');
+  dom.raceExitBtn.classList.remove('hidden');
   dom.modeTag.textContent = `第 ${stage} 关 · ${meta.title}`;
   renderLapDots();
   showScreen('race');
@@ -562,6 +605,7 @@ async function startEndless() {
     await loadExtendedVocab();
   }
   dom.pitBtn.classList.remove('hidden');
+  dom.raceExitBtn.classList.add('hidden');
   dom.modeTag.textContent = '⚡ 无尽测速台 · Tier 1 起步';
   renderLapDots();
   showScreen('race');
@@ -583,6 +627,7 @@ function startOverdrive() {
   S.N = 0;
   S.overdriveLeft = OVERDRIVE_MS;
   dom.pitBtn.classList.add('hidden');
+  dom.raceExitBtn.classList.add('hidden');
   dom.modeTag.textContent = '🔥 氮气狂暴加时赛 · 30 秒';
   dom.countdown.classList.remove('hidden');
   renderLapDots();
@@ -1135,6 +1180,28 @@ function finishChampionship() {
     sub: `第 ${S.stage} 关 · ${meta.title}（${stageRes.firstClear ? '首次通关奖励' : '复刷充能奖励'}已发放）`,
     accuracyBase: S.N,
   });
+}
+
+function exitChampionship() {
+  if (S.screen !== 'race' || S.mode !== 'championship' || S.finishing) return;
+  S.finishing = true;
+  S.transitioning = true;
+  S.answered = true;
+  S.mode = null;
+  S.question = null;
+  tweens.clear();
+  fx.clear();
+  comboWin.cancel();
+  endReach(false, true);
+  audio.stopMusic();
+  audio.setReach(false);
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  dom.airdrop.classList.add('hidden');
+  dom.countdown.classList.add('hidden');
+  dom.btnDontKnow.classList.add('hidden');
+  dom.raceExitBtn.classList.add('hidden');
+  raceCar.resetTrackMotion();
+  showScreen('title');
 }
 
 function exitAndFinishEndless() {

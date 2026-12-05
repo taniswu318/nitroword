@@ -48,6 +48,10 @@ html, body {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: pan-y;
+  overscroll-behavior: none;
 }
 
 button { font-family: inherit; cursor: pointer; }
@@ -601,8 +605,19 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
    赛道主画面（高对比街机 HUD）
    ============================================================ */
 
-#screen-race { overflow: hidden; }
-#stage { position: relative; width: 100%; height: 100%; overflow: hidden; }
+#screen-race {
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
 #bg-canvas, #fx-canvas { position: absolute; inset: 0; display: block; }
 #fx-canvas { pointer-events: none; z-index: 3; }
 
@@ -700,6 +715,29 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   box-shadow: 0 6px 20px rgba(255, 0, 85, 0.4);
 }
 .pit-btn:hover { filter: brightness(1.12); }
+
+.race-exit-btn {
+  pointer-events: auto;
+  align-self: center;
+  padding: 13px 20px;
+  font: 900 15px/1 var(--display);
+  font-style: italic;
+  letter-spacing: 1px;
+  color: var(--ink);
+  background: rgba(14, 13, 31, 0.86);
+  border: 1px solid var(--line-bright);
+  clip-path: var(--cut-btn);
+  backdrop-filter: blur(8px);
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.12s;
+}
+.race-exit-btn:hover {
+  background: rgba(255, 0, 85, 0.24);
+  border-color: var(--unite-hi);
+  color: #fff;
+}
+.race-exit-btn:active {
+  transform: scale(0.96);
+}
 
 .lap-track { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
 .lap-dot {
@@ -1671,6 +1709,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .hud-row { flex-wrap: wrap; }
   .combo-cell { flex: 1; min-width: 150px; }
   .meter-cell { flex: 1 1 100%; text-align: left; }
+  .race-exit-btn { padding: 10px 16px; font-size: 14px; }
   #car-layer { width: 104vw; bottom: 10px; }
   .question-zone { top: 44%; }
   .word-card { padding: 14px 48px 14px; min-width: 0; width: 100%; }
@@ -1690,6 +1729,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .cell-value { font-size: 26px; }
   .gear-cell { min-width: 86px; }
   .gear-cell .cell-value { font-size: 36px; }
+  .race-exit-btn { padding: 10px 16px; font-size: 14px; }
   .question-zone { top: 52%; gap: 10px; }
   .word-card { padding: 12px 44px 10px; }
   .option-card { min-height: 58px; padding: 10px 14px; font-size: 17px; }
