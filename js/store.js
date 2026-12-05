@@ -451,18 +451,8 @@ export class Store {
     this.data.energy += earned;
     this.save();
 
-    // 查找本关首次达成关卡门槛的待解锁车模/零件
+    // 车库物品已取消关卡门槛限制，仅凭 EP 解锁
     const newlyAvailable = [];
-    if (firstClear) {
-      for (const c of CARS) {
-        if (c.unlockStage === st && !this.hasCar(c.id)) newlyAvailable.push({ cat: 'car', ...c });
-      }
-      for (const [cat, list] of Object.entries(PARTS)) {
-        for (const p of list) {
-          if (p.unlockStage === st && !this.hasPart(cat, p.id)) newlyAvailable.push({ cat, ...p });
-        }
-      }
-    }
     return { firstClear, earned, stars, newlyAvailable };
   }
 
@@ -489,18 +479,18 @@ export class Store {
   hasPart(cat, id) { return (this.data.unlockedParts[cat] || []).includes(id); }
   hasItem(cat, id) { return cat === 'car' ? this.hasCar(id) : this.hasPart(cat, id); }
 
-  /** 检查双轨解锁状态：{ owned, stageMet, energyMet, canUnlock, meta } */
+  /** 检查解锁状态：{ owned, stageMet, energyMet, canUnlock, meta }（仅需足够 EP 即可解锁） */
   inspectItem(cat, id) {
     const meta = getItemMeta(cat, id);
     if (!meta) return { owned: false, stageMet: false, energyMet: false, canUnlock: false, meta: null };
     const owned = this.hasItem(cat, id);
-    const stageMet = this.hasClearedStage(meta.unlockStage);
+    const stageMet = true;
     const energyMet = this.data.energy >= meta.cost;
     return {
       owned,
       stageMet,
       energyMet,
-      canUnlock: !owned && stageMet && energyMet,
+      canUnlock: !owned && energyMet,
       meta,
     };
   }
@@ -510,7 +500,6 @@ export class Store {
     const status = this.inspectItem(cat, id);
     if (!status.meta) return { ok: false, reason: 'invalid' };
     if (status.owned) return { ok: false, reason: 'already', meta: status.meta };
-    if (!status.stageMet) return { ok: false, reason: 'stage', meta: status.meta };
     if (!status.energyMet) return { ok: false, reason: 'energy', meta: status.meta };
 
     this.data.energy -= status.meta.cost;

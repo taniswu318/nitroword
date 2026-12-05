@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#090814">
   <title>NitroWord · 极速词力</title>
-  <link rel="stylesheet" href="./style.css?v=13">
+  <link rel="stylesheet" href="./style.css?v=14">
 </head>
 <body>
 <div id="app">
@@ -96,7 +96,7 @@
         <button type="button" class="ghost-btn danger-btn" id="btn-reset-data">🗑 清除统计数据</button>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.05-20:21:30</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.05-20:36:50</div>
   </section>
 
   <!-- ==================== 赛道主画面 ==================== -->
@@ -263,9 +263,23 @@
     </div>
   </div>
 
+  <!-- ==================== 车库购买确认弹窗 ==================== -->
+  <div class="modal-backdrop hidden" id="purchase-modal" role="dialog" aria-modal="true" aria-labelledby="purchase-modal-title">
+    <div class="modal-card purchase-modal">
+      <div class="modal-badge purchase-badge">⚡ 车库解锁确认</div>
+      <h3 id="purchase-modal-title">确认购买解锁？</h3>
+      <p class="modal-desc" id="purchase-modal-desc"></p>
+      <div class="modal-summary purchase-summary" id="purchase-modal-summary"></div>
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" id="btn-purchase-cancel">取消</button>
+        <button type="button" class="primary-btn purchase-confirm-btn" id="btn-purchase-confirm">确认购买解锁</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=14"></script>
+<script type="module" src="./js/main.js?v=15"></script>
 </body>
 </html>

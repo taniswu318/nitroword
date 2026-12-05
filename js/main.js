@@ -15,7 +15,7 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=12';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=12';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=13';
 import { audio } from './audio.js';
 import { FX } from './fx.js';
 import { Background } from './bg.js';
@@ -99,6 +99,12 @@ const dom = {
   btnResetData: $('#btn-reset-data'),
   btnResetCancel: $('#btn-reset-cancel'),
   btnResetConfirm: $('#btn-reset-confirm'),
+  purchaseModal: $('#purchase-modal'),
+  purchaseModalTitle: $('#purchase-modal-title'),
+  purchaseModalDesc: $('#purchase-modal-desc'),
+  purchaseModalSummary: $('#purchase-modal-summary'),
+  btnPurchaseCancel: $('#btn-purchase-cancel'),
+  btnPurchaseConfirm: $('#btn-purchase-confirm'),
 };
 
 /* ------------------------------------------------------------------ */
@@ -163,6 +169,7 @@ const S = {
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame
+  pendingPurchase: null, // { cat, id } 待确认购买项
 };
 
 /* ------------------------------------------------------------------ */
@@ -383,8 +390,41 @@ function init() {
     toast('已清除全部统计与进度数据');
   });
 
+  const closePurchaseModal = () => {
+    S.pendingPurchase = null;
+    dom.purchaseModal.classList.add('hidden');
+  };
+  dom.btnPurchaseCancel.addEventListener('click', closePurchaseModal);
+  dom.purchaseModal.addEventListener('click', (e) => {
+    if (e.target === dom.purchaseModal) closePurchaseModal();
+  });
+  dom.btnPurchaseConfirm.addEventListener('click', () => {
+    if (!S.pendingPurchase) return;
+    const { cat, id } = S.pendingPurchase;
+    const res = store.purchaseItem(cat, id);
+    closePurchaseModal();
+    if (res.ok) {
+      S.previewConfig = { ...store.equipped };
+      garageCar.setConfig(store.equipped);
+      raceCar.setConfig(store.equipped);
+      titleCar.setConfig(store.equipped);
+      garageCar.boost();
+      audio.crate();
+      renderGarage();
+      refreshTitle();
+      toast(`🎉 消耗 ⚡${res.meta.cost} EP 成功解锁【${res.meta.name}】！`);
+    } else if (res.reason === 'energy' && res.meta) {
+      toast(`能量点不足，还差 ⚡${res.meta.cost - store.energy} EP`);
+      renderGarage();
+    }
+  });
+
   window.addEventListener('resize', () => { if (S.screen === 'race') resizeCanvases(); });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !dom.purchaseModal.classList.contains('hidden')) {
+      closePurchaseModal();
+      return;
+    }
     if (e.key === 'Escape' && !dom.resetModal.classList.contains('hidden')) {
       closeResetModal();
       return;
@@ -1318,9 +1358,8 @@ function swatchStyle(color) {
 function formatLockLabel(status, isEquipped, equipWord = '点击出战') {
   if (isEquipped) return `● ${equipWord === '装车' ? '当前已装备' : '当前出战中'}`;
   if (status.owned) return `${equipWord} →`;
-  if (status.canUnlock) return `🔓 消耗 ⚡${status.meta.cost} EP 解锁`;
-  if (!status.stageMet) return `🔒 需通第 ${status.meta.unlockStage} 关 · ⚡${status.meta.cost} EP`;
-  return `🔒 还差 ⚡${status.meta.cost - store.energy} EP`;
+  if (status.canUnlock) return `🔓 消耗 ⚡${status.meta.cost} EP 购买`;
+  return `🔒 ⚡${status.meta.cost} EP（还差 ${status.meta.cost - store.energy}）`;
 }
 
 function getCategoryList(catId) {
@@ -1332,6 +1371,20 @@ function isPreviewingUnowned() {
   return ['car', 'paint', 'spoiler', 'wheels', 'flame'].some(
     (k) => S.previewConfig[k] && S.previewConfig[k] !== store.equipped[k]
   );
+}
+
+function openPurchaseModal(cat, id, meta) {
+  const catMeta = GARAGE_CATEGORIES.find((c) => c.id === cat);
+  const rarity = RARITIES[meta.rarity] || RARITIES.common;
+  const cost = meta.cost;
+  const remain = store.energy - cost;
+
+  S.pendingPurchase = { cat, id };
+  dom.purchaseModalTitle.textContent = `确认购买【${meta.name}】？`;
+  dom.purchaseModalDesc.innerHTML = `${catMeta ? catMeta.name : '车库改装'} · <strong>${rarity.label}</strong>${meta.desc ? ` — ${meta.desc}` : ''}。确认后将永久解锁并立即装车。`;
+  dom.purchaseModalSummary.textContent = `消耗 ⚡${cost.toLocaleString('en-US')} EP · 当前余额 ⚡${store.energy.toLocaleString('en-US')} EP · 购买后剩余 ⚡${remain.toLocaleString('en-US')} EP`;
+  dom.purchaseModal.classList.remove('hidden');
+  dom.btnPurchaseConfirm.focus();
 }
 
 function handleGarageItemAction(cat, id) {
@@ -1353,24 +1406,7 @@ function handleGarageItemAction(cat, id) {
     return;
   }
 
-  // 2. 达成关卡门槛且能量点充足：消耗能量点永久解锁并装备
-  if (status.canUnlock) {
-    const res = store.purchaseItem(cat, id);
-    if (res.ok) {
-      S.previewConfig = { ...store.equipped };
-      garageCar.setConfig(store.equipped);
-      raceCar.setConfig(store.equipped);
-      titleCar.setConfig(store.equipped);
-      garageCar.boost();
-      audio.crate();
-      renderGarage();
-      refreshTitle();
-      toast(`🎉 消耗 ⚡${res.meta.cost} EP 成功解锁【${res.meta.name}】！`);
-    }
-    return;
-  }
-
-  // 3. 未达成里程碑或能量不足：实时装上展台供玩家欣赏，并提示具体双轨条件
+  // 2. 未拥有：先装上展台实时预览
   S.previewConfig = { ...(S.previewConfig || store.equipped), [cat]: id };
   garageCar.setConfig(S.previewConfig);
   if (cat === 'car' || cat === 'flame') garageCar.boost();
@@ -1378,11 +1414,14 @@ function handleGarageItemAction(cat, id) {
   audio.combo(3);
   renderGarage();
 
-  if (!status.stageMet) {
-    toast(`🔍 展台预览中 · 需先通关第 ${status.meta.unlockStage} 关并消耗 ⚡${status.meta.cost} EP 解锁`);
-  } else {
-    toast(`🔍 展台预览中 · 里程碑已达成，还差 ⚡${status.meta.cost - store.energy} EP 即可解锁`);
+  // 3. 能量点充足：弹出购买确认弹窗，由用户确认后再扣费解锁
+  if (status.canUnlock) {
+    openPurchaseModal(cat, id, status.meta);
+    return;
   }
+
+  // 4. 能量点不足：提示所需与差额
+  toast(`🔍 展台预览中 · 需要 ⚡${status.meta.cost} EP，还差 ⚡${status.meta.cost - store.energy} EP`);
 }
 
 function renderGarageStageInfo() {
