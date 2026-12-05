@@ -18,7 +18,7 @@ import {
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=13';
 import { audio } from './audio.js';
 import { FX } from './fx.js';
-import { Background } from './bg.js';
+import { Background } from './bg.js?v=14';
 import { Car } from './car.js';
 
 /* ------------------------------------------------------------------ */
@@ -625,6 +625,7 @@ function startChampionship(stage) {
   ];
   S.queue = shuffle(words).slice(0, S.N).map((word) => ({ word, primary: true, review: false }));
   const meta = getStageMeta(stage);
+  bg.setZone(Math.ceil(stage / 10));
   dom.pitBtn.classList.add('hidden');
   dom.raceExitBtn.classList.remove('hidden');
   dom.modeTag.textContent = `第 ${stage} 关 · ${meta.title}`;
@@ -644,6 +645,7 @@ async function startEndless() {
     toast('正在加载 14,000 词精选扩展词库…');
     await loadExtendedVocab();
   }
+  bg.setZone(1);
   dom.pitBtn.classList.remove('hidden');
   dom.raceExitBtn.classList.add('hidden');
   dom.modeTag.textContent = '⚡ 无尽测速台 · Tier 1 起步';
@@ -1170,6 +1172,7 @@ function updateHUD() {
 
   if (S.mode === 'endless') {
     S.vocabEstimate = cat.estimate();
+    bg.setZone(Math.min(5, Math.max(1, Math.ceil(cat.tier / 2))));
     dom.meterLabel.textContent = '实时预估词汇量';
     dom.hudMeter.textContent = `${S.vocabEstimate.toLocaleString('en-US')} 词`;
     dom.modeTag.textContent = `⚡ 无尽测速台 · Tier ${cat.tier} · LAP ${S.lap + 1}`;
