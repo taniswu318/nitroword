@@ -278,7 +278,7 @@ function normalizeEntry(raw, stage, index) {
   };
 }
 
-export const MAX_TIER = 16;
+export const MAX_TIER = 14;
 
 const POS_EMOJI = {
   'n.': '📘',
@@ -347,7 +347,7 @@ for (let st = 1; st <= 50; st++) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 扩展词库异步分片加载（data/vocab-ext-1..4.json，总规模 16,000 词）    */
+/* 扩展词库异步分片加载（data/vocab-ext-1..4.json，总规模 14,000 词）    */
 /* ------------------------------------------------------------------ */
 
 let extLoaded = false;
@@ -411,7 +411,7 @@ export function getTotalWordCount() {
 export function loadExtendedVocab() {
   if (extLoaded) return Promise.resolve(WORDS.length);
   if (extPromise) return extPromise;
-  const urls = [1, 2, 3, 4].map((i) => `./data/vocab-ext-${i}.json`);
+  const urls = [1, 2, 3, 4].map((i) => `./data/vocab-ext-${i}.json?v=2`);
   extPromise = Promise.all(
     urls.map((url) =>
       fetch(url).then((res) => {

@@ -5,12 +5,12 @@
 
 import { clamp } from './core.js';
 
-/** Tier 1~16 对应真实词库累计词量（每档 1,000 词，总词库 16,000 词） */
+/** Tier 1~14 对应真实词库累计词量（每档 1,000 词，总词库 14,000 词） */
 export const TIER_VOCAB = [
   1000, 2000, 3000, 4000,
   5000, 6000, 7000, 8000,
   9000, 10000, 11000, 12000,
-  13000, 14000, 15000, 16000,
+  13000, 14000,
 ];
 export const MAX_TIER = TIER_VOCAB.length;
 export const WORDS_PER_TIER = 1000;
@@ -268,7 +268,7 @@ export class CAT {
     return { tier: this.tier, changed: this.tier - before };
   }
 
-  /** 基于后验保守能力点（mu - 0.65*sigma）对 16 频段真实掌握概率积分，0 起步并随答题平滑收敛 */
+  /** 基于后验保守能力点（mu - 0.65*sigma）对 14 频段真实掌握概率积分，0 起步并随答题平滑收敛 */
   estimate() {
     if (this.answered === 0 || this.correct === 0) return 0;
     const thetaHat = this.mu - 0.65 * this.sigma;

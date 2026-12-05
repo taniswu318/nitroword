@@ -9,12 +9,12 @@ import {
 import {
   ZONES, MAX_TIER, getStageMeta, isStageReady, getWordsByStage,
   getWordsByTier, makeQuestion, loadExtendedVocab, isExtendedVocabLoaded,
-} from './vocab.js?v=10';
+} from './vocab.js?v=11';
 import {
   championshipE, overdriveE, endlessE, gearFromE,
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
-} from './scoring.js?v=11';
+} from './scoring.js?v=12';
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=12';
 import { audio } from './audio.js';
 import { FX } from './fx.js';
@@ -558,7 +558,7 @@ async function startEndless() {
   S.mode = 'endless';
   S.N = 0;
   if (!isExtendedVocabLoaded()) {
-    toast('正在加载 16,000 词扩展词库…');
+    toast('正在加载 14,000 词精选扩展词库…');
     await loadExtendedVocab();
   }
   dom.pitBtn.classList.remove('hidden');
