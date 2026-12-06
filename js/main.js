@@ -18,9 +18,9 @@ import {
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=13';
 import { audio } from './audio.js';
 import { FX } from './fx.js?v=17';
-import { Background } from './bg.js?v=14';
-import { Car } from './car.js?v=18';
-import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=18';
+import { Background } from './bg.js?v=20';
+import { Car } from './car.js?v=20';
+import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=20';
 
 /* ------------------------------------------------------------------ */
 /* DOM                                                                 */
@@ -848,11 +848,15 @@ function resetVisuals() {
 }
 
 function computeAndApplyIntensity() {
+  const prevGear = S.gear;
   if (S.mode === 'championship') S.E = championshipE(S.primaryDone, S.N);
   else if (S.mode === 'overdrive') S.E = overdriveE(S.odK);
   else S.E = endlessE(S.lap, S.qInLap, S.combo);
   S.gear = gearFromE(S.E);
   audio.setGear(S.gear);
+  if (S.screen === 'race' && S.gear > prevGear && S.combo > 0) {
+    raceCar.gearUp();
+  }
 }
 
 /* ------------------------------------------------------------------ */

@@ -786,57 +786,100 @@ export class Background {
 
   _drawMidLayer(ctx, w, h, horizonY, g, z, theme) {
     if (z === 1) {
-      this._drawNeonStreetMid(ctx, w, horizonY, g);
+      this._drawNeonStreetMid(ctx, w, horizonY, g, theme);
     } else if (z === 2) {
       this._drawCanyonForestMid(ctx, w, horizonY, g);
     } else if (z === 3) {
-      this._drawWanganBridgeMid(ctx, w, horizonY, g);
+      this._drawWanganBridgeMid(ctx, w, horizonY, g, theme);
     } else if (z === 4) {
-      this._drawCyberSkylineMid(ctx, w, horizonY, g);
+      this._drawCyberSkylineMid(ctx, w, horizonY, g, theme);
     } else if (z === 5) {
-      this._drawApexCircuitMid(ctx, w, horizonY, g);
+      this._drawApexCircuitMid(ctx, w, horizonY, g, theme);
     }
   }
 
+  /** 高档位（6档+）中景建筑霓虹节拍呼吸色板：青色、洋红、琥珀金与当前路面主色调呼应 */
+  _highGearNeonColor(idx, g, theme) {
+    if (g >= 8) {
+      const hue = ((this.time * 95 + idx * 52) % 360 + 360) % 360;
+      return `hsl(${hue}, 96%, 64%)`;
+    }
+    const palette = ['#00e5ff', '#ff2bd6', '#ffb703', theme?.accent || '#35d6ff'];
+    return palette[Math.abs(idx) % palette.length];
+  }
+
   /** Zone 1 中景：霓虹街头商铺、屋顶水塔、竖向霓虹灯牌 */
-  _drawNeonStreetMid(ctx, w, horizonY, g) {
+  _drawNeonStreetMid(ctx, w, horizonY, g, theme) {
     const span = this.streetSpan;
     const shift = (this.scroll * 0.34) % span;
     const scaleY = clamp(horizonY / 420, 0.6, 1.12);
     const signColors = ['#35d6ff', '#ff4081', '#ffd54a', '#38ff7a'];
+    const highNeon = g >= 6;
+    const bpm = g >= 9 ? 136 : 128;
+    const beatWave = 0.5 + 0.5 * Math.sin(this.time * (bpm / 60) * Math.PI * 2);
 
     ctx.save();
     for (let pass = -1; pass <= Math.ceil(w / span) + 1; pass++) {
       const baseX = pass * span - shift;
-      for (const s of this.streetShops) {
+      for (let si = 0; si < this.streetShops.length; si++) {
+        const s = this.streetShops[si];
         const x = baseX + s.x;
         if (x + s.w < -40 || x > w + 40) continue;
         const sh = s.h * scaleY;
         const y = horizonY - sh;
         const col = signColors[s.hueIdx % signColors.length];
+        const roofCol = highNeon ? this._highGearNeonColor(si + s.hueIdx, g, theme) : null;
+        const pulseA = 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(this.time * (bpm / 60) * Math.PI * 2 + si * 0.9));
 
         // 街边建筑剪影
         ctx.fillStyle = '#081526';
         ctx.fillRect(x, y, s.w, sh);
-        ctx.strokeStyle = 'rgba(53, 214, 255, 0.25)';
+        ctx.strokeStyle = highNeon ? 'rgba(53, 214, 255, 0.36)' : 'rgba(53, 214, 255, 0.25)';
         ctx.lineWidth = 1.2;
         ctx.strokeRect(x + 0.5, y + 0.5, s.w - 1, sh - 1);
+
+        // 6档+ 同步点亮楼顶霓虹轮廓线并随节拍呼吸闪烁
+        if (highNeon) {
+          ctx.save();
+          ctx.strokeStyle = roofCol;
+          ctx.shadowColor = roofCol;
+          ctx.shadowBlur = 10 + beatWave * 6;
+          ctx.globalAlpha = pulseA;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(x + 1, y + 10);
+          ctx.lineTo(x + 1, y + 1);
+          ctx.lineTo(x + s.w - 1, y + 1);
+          ctx.lineTo(x + s.w - 1, y + 10);
+          ctx.stroke();
+          ctx.restore();
+        }
 
         // 底层店面暖光橱窗与霓虹遮阳檐
         ctx.fillStyle = 'rgba(255, 224, 130, 0.2)';
         ctx.fillRect(x + 8, horizonY - 24, s.w - 16, 16);
         if (s.hasAwning) {
           ctx.fillStyle = col;
-          ctx.globalAlpha = 0.68;
+          ctx.globalAlpha = highNeon ? (0.72 + beatWave * 0.22) : 0.68;
           ctx.fillRect(x + 4, horizonY - 29, s.w - 8, 4);
           ctx.globalAlpha = 1;
         }
 
-        // 二层小窗格
-        ctx.fillStyle = 'rgba(130, 218, 255, 0.24)';
+        // 二层小窗格（6档+ 部分窗户切换青/洋红/琥珀金呼吸霓虹灯）
+        let wIdx = 0;
         for (let wy = y + 12; wy < horizonY - 38; wy += 16) {
           for (let wx = x + 10; wx < x + s.w - 14; wx += 18) {
-            ctx.fillRect(wx, wy, 8, 8);
+            wIdx++;
+            if (highNeon && (wIdx + si) % 3 === 0) {
+              ctx.save();
+              ctx.fillStyle = this._highGearNeonColor(wIdx + si, g, theme);
+              ctx.globalAlpha = 0.45 + 0.45 * (0.5 + 0.5 * Math.sin(this.time * 4.2 + wIdx * 1.3 + si));
+              ctx.fillRect(wx, wy, 8, 8);
+              ctx.restore();
+            } else {
+              ctx.fillStyle = 'rgba(130, 218, 255, 0.24)';
+              ctx.fillRect(wx, wy, 8, 8);
+            }
           }
         }
 
@@ -946,18 +989,26 @@ export class Background {
   }
 
   /** Zone 3 中景：湾岸跨海斜拉大桥主塔与放射状钢索 */
-  _drawWanganBridgeMid(ctx, w, horizonY, g) {
+  _drawWanganBridgeMid(ctx, w, horizonY, g, theme) {
     const towerSpacing = 620;
     const shift = (this.scroll * 0.34) % towerSpacing;
     const towerH = Math.min(250, horizonY * 0.62);
+    const highNeon = g >= 6;
+    const bpm = g >= 9 ? 136 : 128;
+    const beatWave = 0.5 + 0.5 * Math.sin(this.time * (bpm / 60) * Math.PI * 2);
 
     ctx.save();
+    let tIdx = 0;
     for (let x = w + towerSpacing - shift; x > -towerSpacing; x -= towerSpacing) {
+      tIdx++;
       const topY = horizonY - towerH;
 
       // 放射状斜拉钢索（向左右延伸至桥面）
-      ctx.strokeStyle = g >= 5 ? 'rgba(255, 168, 76, 0.38)' : 'rgba(180, 210, 245, 0.25)';
-      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = highNeon
+        ? this._highGearNeonColor(tIdx, g, theme)
+        : g >= 5 ? 'rgba(255, 168, 76, 0.38)' : 'rgba(180, 210, 245, 0.25)';
+      ctx.globalAlpha = highNeon ? (0.34 + beatWave * 0.24) : 1;
+      ctx.lineWidth = highNeon ? 1.5 : 1.25;
       for (let i = 1; i <= 7; i++) {
         const anchorY = topY + 18 + i * (towerH * 0.085);
         const reach = 42 + i * 36;
@@ -968,10 +1019,11 @@ export class Background {
         ctx.lineTo(x + reach, horizonY);
         ctx.stroke();
       }
+      ctx.globalAlpha = 1;
 
       // 宏伟 A/H 字形跨海大桥主塔
       ctx.fillStyle = '#0d1930';
-      ctx.strokeStyle = 'rgba(255, 148, 56, 0.55)';
+      ctx.strokeStyle = highNeon ? this._highGearNeonColor(tIdx + 1, g, theme) : 'rgba(255, 148, 56, 0.55)';
       ctx.lineWidth = 2;
       // 左右双塔柱
       ctx.fillRect(x - 16, topY, 9, towerH);
@@ -994,15 +1046,19 @@ export class Background {
   }
 
   /** Zone 4 中景：超高密度赛博都市摩天楼 + 全息大屏 + 悬浮车流 */
-  _drawCyberSkylineMid(ctx, w, horizonY, g) {
+  _drawCyberSkylineMid(ctx, w, horizonY, g, theme) {
     const span = this.citySpan;
     const shift = (this.scroll * 0.34) % span;
     const scaleY = clamp(horizonY / 420, 0.58, 1.15);
+    const highNeon = g >= 6;
+    const bpm = g >= 9 ? 136 : 128;
+    const beatWave = 0.5 + 0.5 * Math.sin(this.time * (bpm / 60) * Math.PI * 2);
 
     ctx.save();
     for (let pass = -1; pass <= Math.ceil(w / span) + 1; pass++) {
       const baseX = pass * span - shift;
-      for (const b of this.buildings) {
+      for (let bi = 0; bi < this.buildings.length; bi++) {
+        const b = this.buildings[bi];
         const x = baseX + b.x;
         if (x + b.w < -20 || x > w + 20) continue;
         const bh = b.h * scaleY;
@@ -1021,6 +1077,25 @@ export class Background {
         ctx.lineWidth = 1.3;
         ctx.strokeRect(x + 0.5, y + 0.5, b.w - 1, bh - 1);
 
+        // 6档+ 强化楼顶轮廓线霓虹辉光并随节拍呼吸闪烁
+        if (highNeon) {
+          const roofCol = this._highGearNeonColor(bi + b.hueType, g, theme);
+          const pulseA = 0.58 + 0.38 * (0.5 + 0.5 * Math.sin(this.time * (bpm / 60) * Math.PI * 2 + bi * 0.75));
+          ctx.save();
+          ctx.strokeStyle = roofCol;
+          ctx.shadowColor = roofCol;
+          ctx.shadowBlur = 12 + beatWave * 6;
+          ctx.globalAlpha = pulseA;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(x + 1, y + 14);
+          ctx.lineTo(x + 1, y + 1);
+          ctx.lineTo(x + b.w - 1, y + 1);
+          ctx.lineTo(x + b.w - 1, y + 14);
+          ctx.stroke();
+          ctx.restore();
+        }
+
         // 摩天楼天线与信标
         if (b.spire > 0) {
           const sx = x + b.w * 0.5;
@@ -1037,23 +1112,38 @@ export class Background {
           ctx.fill();
         }
 
-        // 赛博霓虹灯带 / 窗格
+        // 赛博霓虹灯带 / 窗格（6档+ 随节拍呼吸闪烁）
         if (b.lightBands) {
-          ctx.fillStyle = b.hueType % 2 === 0 ? 'rgba(0, 229, 255, 0.58)' : 'rgba(255, 43, 214, 0.58)';
+          const bandCol = highNeon
+            ? this._highGearNeonColor(bi + b.hueType, g, theme)
+            : (b.hueType % 2 === 0 ? 'rgba(0, 229, 255, 0.58)' : 'rgba(255, 43, 214, 0.58)');
+          ctx.fillStyle = bandCol;
+          ctx.globalAlpha = highNeon ? (0.48 + 0.38 * beatWave) : 1;
           for (let r = 12; r < bh - 10; r += 20) {
             ctx.fillRect(x + 5, y + r, b.w - 10, 2.5);
           }
+          ctx.globalAlpha = 1;
         } else {
-          ctx.fillStyle = b.hueType === 0
-            ? 'rgba(0, 229, 255, 0.3)'
-            : b.hueType === 1
-              ? 'rgba(255, 43, 214, 0.3)'
-              : 'rgba(255, 213, 74, 0.25)';
           const stepY = Math.max(10, bh / Math.max(3, b.winRows));
           const stepX = Math.max(10, (b.w - 10) / Math.max(2, b.winCols));
+          let wIdx = 0;
           for (let wy = y + 8; wy < horizonY - 10; wy += stepY) {
             for (let wx = x + 6; wx < x + b.w - 8; wx += stepX) {
-              if (((wx + wy) | 0) % 3 !== 0) ctx.fillRect(wx, wy, 4, 5);
+              wIdx++;
+              if (((wx + wy) | 0) % 3 === 0) continue;
+              if (highNeon && (wIdx + bi) % 3 === 0) {
+                ctx.fillStyle = this._highGearNeonColor(wIdx + bi, g, theme);
+                ctx.globalAlpha = 0.42 + 0.46 * (0.5 + 0.5 * Math.sin(this.time * 4.6 + wIdx + bi));
+                ctx.fillRect(wx, wy, 4, 5);
+                ctx.globalAlpha = 1;
+              } else {
+                ctx.fillStyle = b.hueType === 0
+                  ? 'rgba(0, 229, 255, 0.3)'
+                  : b.hueType === 1
+                    ? 'rgba(255, 43, 214, 0.3)'
+                    : 'rgba(255, 213, 74, 0.25)';
+                ctx.fillRect(wx, wy, 4, 5);
+              }
             }
           }
         }
@@ -1087,13 +1177,18 @@ export class Background {
   }
 
   /** Zone 5 中景：勒芒维修区大楼、金色计时塔与跨赛道龙门架 */
-  _drawApexCircuitMid(ctx, w, horizonY, g) {
+  _drawApexCircuitMid(ctx, w, horizonY, g, theme) {
     const complexSpan = 680;
     const shift = (this.scroll * 0.34) % complexSpan;
     const scaleY = clamp(horizonY / 420, 0.65, 1.15);
+    const highNeon = g >= 6;
+    const bpm = g >= 9 ? 136 : 128;
+    const beatWave = 0.5 + 0.5 * Math.sin(this.time * (bpm / 60) * Math.PI * 2);
 
     ctx.save();
+    let cIdx = 0;
     for (let x = w + complexSpan - shift; x > -complexSpan; x -= complexSpan) {
+      cIdx++;
       // 1. 维修区 Pit Building（宽大现代玻璃车房）
       const pitW = 280;
       const pitH = 74 * scaleY;
@@ -1103,6 +1198,21 @@ export class Background {
       ctx.strokeStyle = 'rgba(255, 213, 74, 0.48)';
       ctx.lineWidth = 1.6;
       ctx.strokeRect(x, pitY, pitW, pitH);
+
+      if (highNeon) {
+        const roofCol = this._highGearNeonColor(cIdx, g, theme);
+        ctx.save();
+        ctx.strokeStyle = roofCol;
+        ctx.shadowColor = roofCol;
+        ctx.shadowBlur = 12 + beatWave * 6;
+        ctx.globalAlpha = 0.58 + beatWave * 0.36;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(x, pitY + 1);
+        ctx.lineTo(x + pitW, pitY + 1);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // 车房上方红色与金色冠军饰带
       ctx.fillStyle = '#e11d48';
@@ -1523,6 +1633,58 @@ export class Background {
     ctx.moveTo(0, roadBotY);
     ctx.lineTo(w, roadBotY);
     ctx.stroke();
+    ctx.restore();
+
+    // 7.7 赛道上下路肩边缘环境辉光（Bloom），柔和溢出至建筑群底部与前景，消除硬边界割裂感
+    this._drawRoadShoulderBloom(ctx, w, h, horizonY, roadTopY, roadBotY, g, theme);
+  }
+
+  _drawRoadShoulderBloom(ctx, w, h, horizonY, roadTopY, roadBotY, g, theme) {
+    const [ar, ag, ab] = theme.accentRgb;
+    const [sr, sg, sb] = theme.secondaryRgb || [255, 43, 214];
+    const bpm = g >= 9 ? 136 : 128;
+    const beatWave = g >= 6 ? (0.5 + 0.5 * Math.sin(this.time * (bpm / 60) * Math.PI * 2)) : 0;
+    const rainbowHue = ((this.time * 95) % 360 + 360) % 360;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+
+    // 上路肩环境辉光：从地平线向上溢入建筑群底部，向下柔化护栏边界
+    const bloomUp = g >= 6 ? (68 + (g - 5) * 14) : 34;
+    const bloomDown = g >= 6 ? 34 : 18;
+    const upAlpha = g >= 6 ? (0.24 + (g - 5) * 0.05 + beatWave * 0.08) : (g >= 3 ? 0.14 : 0.08);
+    const upperGrad = ctx.createLinearGradient(0, horizonY - bloomUp, 0, roadTopY + bloomDown);
+    if (g >= 8) {
+      upperGrad.addColorStop(0, `hsla(${rainbowHue}, 95%, 60%, 0)`);
+      upperGrad.addColorStop(0.55, `hsla(${rainbowHue}, 95%, 58%, ${(upAlpha * 0.72).toFixed(3)})`);
+      upperGrad.addColorStop(0.76, `hsla(${(rainbowHue + 50) % 360}, 95%, 62%, ${upAlpha.toFixed(3)})`);
+      upperGrad.addColorStop(1, `hsla(${(rainbowHue + 50) % 360}, 95%, 55%, 0)`);
+    } else {
+      upperGrad.addColorStop(0, `rgba(${ar}, ${ag}, ${ab}, 0)`);
+      upperGrad.addColorStop(0.55, `rgba(${sr}, ${sg}, ${sb}, ${(upAlpha * 0.55).toFixed(3)})`);
+      upperGrad.addColorStop(0.76, `rgba(${ar}, ${ag}, ${ab}, ${upAlpha.toFixed(3)})`);
+      upperGrad.addColorStop(1, `rgba(${ar}, ${ag}, ${ab}, 0)`);
+    }
+    ctx.fillStyle = upperGrad;
+    ctx.fillRect(0, horizonY - bloomUp, w, bloomUp + (roadTopY - horizonY) + bloomDown);
+
+    // 下路肩环境辉光：围绕前景路肩上下轻微溢出
+    const botAlpha = g >= 6 ? (0.22 + (g - 5) * 0.045 + beatWave * 0.07) : (g >= 3 ? 0.12 : 0.06);
+    const botTop = roadBotY - (g >= 6 ? 32 : 18);
+    const botEnd = Math.min(h, roadBotY + (g >= 6 ? 34 : 20));
+    const lowerGrad = ctx.createLinearGradient(0, botTop, 0, botEnd);
+    if (g >= 8) {
+      lowerGrad.addColorStop(0, `hsla(${(rainbowHue + 120) % 360}, 95%, 60%, 0)`);
+      lowerGrad.addColorStop(0.5, `hsla(${(rainbowHue + 120) % 360}, 95%, 62%, ${botAlpha.toFixed(3)})`);
+      lowerGrad.addColorStop(1, `hsla(${(rainbowHue + 120) % 360}, 95%, 55%, 0)`);
+    } else {
+      lowerGrad.addColorStop(0, `rgba(${ar}, ${ag}, ${ab}, 0)`);
+      lowerGrad.addColorStop(0.5, `rgba(${ar}, ${ag}, ${ab}, ${botAlpha.toFixed(3)})`);
+      lowerGrad.addColorStop(1, `rgba(${sr}, ${sg}, ${sb}, 0)`);
+    }
+    ctx.fillStyle = lowerGrad;
+    ctx.fillRect(0, botTop, w, botEnd - botTop);
+
     ctx.restore();
   }
 

@@ -3,7 +3,7 @@
  */
 
 import { PARTS } from './store.js?v=13';
-import { PAINT_COLORS, FLAME_COLORS } from './car.js?v=18';
+import { PAINT_COLORS, FLAME_COLORS } from './car.js?v=20';
 
 function uid(prefix, id) {
   return `${prefix}-${String(id).replace(/[^a-z0-9_-]/gi, '')}`;

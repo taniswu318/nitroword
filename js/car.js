@@ -756,10 +756,18 @@ export class Car {
     </linearGradient>
     <!-- 地面多层环境遮蔽接触阴影渐变 -->
     <radialGradient id="${u}-ao">
-      <stop offset="0%" stop-color="rgba(0,0,0,0.82)"/>
-      <stop offset="58%" stop-color="rgba(0,0,0,0.46)"/>
+      <stop offset="0%" stop-color="rgba(0,0,0,0.88)"/>
+      <stop offset="56%" stop-color="rgba(0,0,0,0.52)"/>
       <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
     </radialGradient>
+    <!-- 路面霓虹反光倒影渐变 -->
+    <linearGradient id="${u}-road-reflect" x1="0" y1="0.5" x2="1" y2="0.5">
+      <stop offset="0%" stop-color="transparent"/>
+      <stop offset="22%" stop-color="${underColor}" stop-opacity="0.72"/>
+      <stop offset="52%" stop-color="${paint.glow || '#38bdf8'}" stop-opacity="0.88"/>
+      <stop offset="80%" stop-color="#ff2bd6" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </linearGradient>
     <!-- 氮气尾焰水平能量渐变 -->
     <linearGradient id="${u}-flame" x1="1" y1="0.5" x2="0" y2="0.5">
       ${flameStops}
@@ -779,10 +787,11 @@ export class Car {
   </defs>
 
   <!-- ==================== LAYER 0: 多层地面接触阴影与霓虹底盘漫反射 ==================== -->
-  <ellipse cx="228" cy="176" rx="184" ry="16" fill="url(#${u}-ao)"/>
-  <ellipse cx="${bp.rearWheel.x}" cy="${bp.rearWheel.y + bp.rearWheel.r + 1}" rx="34" ry="5.5" fill="rgba(0,0,0,0.75)"/>
-  <ellipse cx="${bp.frontWheel.x}" cy="${bp.frontWheel.y + bp.frontWheel.r + 1}" rx="32" ry="5.5" fill="rgba(0,0,0,0.75)"/>
+  <ellipse class="car-contact-shadow" cx="228" cy="176" rx="184" ry="16" fill="url(#${u}-ao)" style="transform-origin:228px 176px"/>
+  <ellipse cx="${bp.rearWheel.x}" cy="${bp.rearWheel.y + bp.rearWheel.r + 1}" rx="34" ry="5.5" fill="rgba(0,0,0,0.78)"/>
+  <ellipse cx="${bp.frontWheel.x}" cy="${bp.frontWheel.y + bp.frontWheel.r + 1}" rx="32" ry="5.5" fill="rgba(0,0,0,0.78)"/>
   <ellipse class="car-underglow" cx="226" cy="171" rx="146" ry="7.5" fill="${underColor}" opacity="0.4" filter="url(#${u}-led-glow)"/>
+  <ellipse class="car-road-reflection" cx="224" cy="184" rx="166" ry="9.5" fill="url(#${u}-road-reflect)" opacity="0.2" filter="url(#${u}-led-glow)" style="transform-origin:224px 184px"/>
 
   <!-- 整体侧倾旋转层 -->
   <g class="car-tilt" style="transform-origin:224px 136px">
@@ -814,9 +823,12 @@ export class Car {
     this.tiltEl = this.svg.querySelector('.car-tilt');
     this.flameEl = this.svg.querySelector('.car-flame');
     this.flameParticles = Array.from(this.svg.querySelectorAll('.flame-spark'));
+    this.contactShadowEl = this.svg.querySelector('.car-contact-shadow');
+    this.roadReflectionEl = this.svg.querySelector('.car-road-reflection');
     this.underglowEl = this.svg.querySelector('.car-underglow');
     this.suspEls = Array.from(this.svg.querySelectorAll('.wheel-strut'));
     this.wheelEls = Array.from(this.svg.querySelectorAll('.wheel-spin'));
+    this.wheelSpokeEls = Array.from(this.svg.querySelectorAll('.wheel-spokes'));
     this.wheelBlurEls = Array.from(this.svg.querySelectorAll('.wheel-blur'));
   }
 
@@ -989,13 +1001,17 @@ export class Car {
           <!-- 胎壁风火轮竞速彩条与字标弧线 -->
           <circle r="${(r - 3.6).toFixed(1)}" fill="none" stroke="${paint.trim}" stroke-width="1.1" stroke-dasharray="18 26" opacity="0.82"/>
           <circle r="${(r - 3.6).toFixed(1)}" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="0.9" stroke-dasharray="8 36" stroke-dashoffset="22"/>
-          <!-- 多层立体轮辐 -->
-          ${spokes}
+          <!-- 多层立体轮辐（6档以上平滑切换为高速旋转光环） -->
+          <g class="wheel-spokes">
+            ${spokes}
+          </g>
         </g>
-        <!-- 高速动态模糊环（随轮速渐显，强化极速视觉联动并消除高频频闪感） -->
+        <!-- 高速半透明旋转光环（6档以上显著激活，取代离散辐条并呈现极速流光环效果） -->
         <g class="wheel-blur" style="transform-origin:0px 0px" opacity="0">
-          <circle r="${(rimR * 0.82).toFixed(1)}" fill="none" stroke="rgba(226,232,240,0.45)" stroke-width="${(rimR * 0.28).toFixed(1)}" stroke-dasharray="14 10 6 12"/>
-          <circle r="${(r - 3.6).toFixed(1)}" fill="none" stroke="${paint.trim}" stroke-width="1.8" stroke-dasharray="28 18" opacity="0.72"/>
+          <circle r="${(rimR * 0.84).toFixed(1)}" fill="none" stroke="${paint.glow || '#38bdf8'}" stroke-width="${(rimR * 0.34).toFixed(1)}" opacity="0.34"/>
+          <circle r="${(rimR * 0.82).toFixed(1)}" fill="none" stroke="rgba(235,248,255,0.68)" stroke-width="${(rimR * 0.22).toFixed(1)}" stroke-dasharray="16 10 8 12"/>
+          <circle r="${(rimR * 0.52).toFixed(1)}" fill="none" stroke="${paint.trim}" stroke-width="2.2" stroke-dasharray="12 10" opacity="0.78"/>
+          <circle r="${(r - 3.6).toFixed(1)}" fill="none" stroke="${paint.trim}" stroke-width="2" stroke-dasharray="30 16" opacity="0.82"/>
         </g>
       </g>`;
   }
@@ -1130,6 +1146,16 @@ export class Car {
     }
   }
 
+  /**
+   * 连击升档（GEAR UP）瞬间：触发约 1.5° 车头上仰（Pitch）弹性动画
+   */
+  gearUp() {
+    this.pitch.impulse(-38);
+    this.susp.impulse(20);
+    this.squash.set(1.03);
+    this.boostTimer = Math.max(this.boostTimer, 0.28);
+  }
+
   land() {
     this.susp.impulse(140);
     this.squash.set(0.9);
@@ -1260,6 +1286,24 @@ export class Car {
         p.setAttribute('opacity', (1 - phase * 0.88).toFixed(2));
       }
     }
+    const speedNorm = showroom ? 0.12 : clamp((speed - 60) / 420, 0, 1.15);
+    if (this.contactShadowEl) {
+      const shScaleX = 1 + speedNorm * 0.14;
+      const shScaleY = 1 - speedNorm * 0.14;
+      const shShiftX = -speedNorm * 10;
+      const shOpacity = clamp(0.68 + speedNorm * 0.3, 0.65, 0.98);
+      this.contactShadowEl.style.transform = `translateX(${shShiftX.toFixed(1)}px) scale(${shScaleX.toFixed(3)}, ${shScaleY.toFixed(3)})`;
+      this.contactShadowEl.setAttribute('opacity', shOpacity.toFixed(2));
+    }
+    if (this.roadReflectionEl) {
+      const shimmer = 0.05 * Math.sin(this.time * 16);
+      const refAlpha = showroom
+        ? 0.22
+        : clamp(0.16 + speedNorm * 0.28 + (gear >= 6 ? 0.16 : 0) + (this.boostTimer > 0 ? 0.14 : 0) + shimmer, 0.14, 0.78);
+      const refScaleX = 1 + speedNorm * 0.16;
+      this.roadReflectionEl.style.transform = `scale(${refScaleX.toFixed(3)}, 1)`;
+      this.roadReflectionEl.setAttribute('opacity', refAlpha.toFixed(2));
+    }
     if (this.underglowEl) {
       const glowAlpha = clamp(0.32 + gear * 0.04 + autoBeat * 0.25 + (this.boostTimer > 0 ? 0.25 : 0), 0.25, 0.9);
       this.underglowEl.setAttribute('opacity', glowAlpha.toFixed(2));
@@ -1267,9 +1311,22 @@ export class Car {
     for (const w of this.wheelEls) {
       w.style.transform = `rotate(${this.spin.toFixed(1)}deg)`;
     }
+    const highSpeedRing = !showroom && gear >= 6;
+    if (this.wheelSpokeEls?.length) {
+      const spokeAlpha = highSpeedRing
+        ? clamp(0.26 - (gear - 6) * 0.04, 0.14, 0.26)
+        : 1;
+      for (const sp of this.wheelSpokeEls) {
+        sp.setAttribute('opacity', spokeAlpha.toFixed(2));
+      }
+    }
     if (this.wheelBlurEls?.length) {
-      const blurAlpha = clamp((rawDegPerSec - 650) / 1600, 0, 0.65);
-      const blurRot = (this.spin * 1.35) % 360;
+      const blurAlpha = showroom
+        ? 0
+        : highSpeedRing
+          ? clamp(0.76 + (gear - 6) * 0.06, 0.76, 0.95)
+          : clamp((rawDegPerSec - 650) / 1600, 0, 0.45);
+      const blurRot = (this.spin * (highSpeedRing ? 1.85 : 1.35)) % 360;
       for (const b of this.wheelBlurEls) {
         b.setAttribute('opacity', blurAlpha.toFixed(2));
         if (blurAlpha > 0.01) b.style.transform = `rotate(${blurRot.toFixed(1)}deg)`;
