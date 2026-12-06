@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#090814">
   <title>NitroWord · 极速词力</title>
-  <link rel="stylesheet" href="./style.css?v=16">
+  <link rel="stylesheet" href="./style.css?v=17">
 </head>
 <body>
 <div id="app">
@@ -44,12 +44,17 @@
         <div class="hero-copy">
           <h1>把单词<span class="ink">踩成</span>氮气。</h1>
         </div>
-        <div class="hero-car-stage" id="title-car-btn" role="button" tabindex="0" aria-label="点击爱车进入传奇车库">
+        <div class="hero-stream-bridge" aria-hidden="true"></div>
+        <div class="hero-car-stage" id="title-car-btn" role="button" tabindex="0" aria-label="点击赛车进入传奇车库">
+          <div class="hero-car-shadow" aria-hidden="true"></div>
+          <div class="hero-horizon" aria-hidden="true"></div>
           <div class="hero-car" id="title-car" aria-hidden="true"></div>
           <div class="car-garage-cue">
             <span class="cue-dot"></span>
             <span class="cue-en">GARAGE</span>
-            <span class="cue-cn">点击爱车进入车库改装</span>
+            <span class="cue-sep" aria-hidden="true">·</span>
+            <span class="cue-cn">点击赛车进入车库改装</span>
+            <span class="cue-arrow" aria-hidden="true">→</span>
           </div>
         </div>
       </div>
@@ -93,10 +98,17 @@
           <label><input type="checkbox" id="set-voice" checked><span>英文发音</span></label>
           <label><input type="checkbox" id="set-motion" checked><span>动效强度</span></label>
         </div>
+        <div class="footer-telemetry" aria-label="出战座驾与行驶简报">
+          <span class="ft-chip ft-car"><em class="ft-key">出战座驾</em><strong id="footer-car-name">双擎烈焰</strong></span>
+          <span class="ft-sep" aria-hidden="true"></span>
+          <span class="ft-chip"><em class="ft-key">累计里程</em><strong id="footer-mileage">0.0 KM</strong></span>
+          <span class="ft-sep" aria-hidden="true"></span>
+          <span class="ft-chip"><em class="ft-key">累计答题</em><strong id="footer-answered">0 词</strong></span>
+        </div>
         <button type="button" class="ghost-btn danger-btn" id="btn-reset-data">🗑 清除统计数据</button>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.06-16:00:10</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.06-16:09:30</div>
   </section>
 
   <!-- ==================== 赛道主画面 ==================== -->
@@ -280,6 +292,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=18"></script>
+<script type="module" src="./js/main.js?v=19"></script>
 </body>
 </html>

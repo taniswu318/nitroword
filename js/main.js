@@ -523,6 +523,17 @@ function refreshTitle() {
   $('#title-known-words').textContent = (store.knownWordCount || 0).toLocaleString('en-US');
   dom.campaignSummary.textContent = `已通关 ${store.clearedCount || 0} / 50 关`;
   dom.campaignBarFill.style.width = `${(((store.clearedCount || 0) / 50) * 100).toFixed(1)}%`;
+
+  const equippedCar = CARS.find((c) => c.id === store.equipped.car) || CARS[0];
+  const totalAnswered = Math.max(store.data.totalQuestions || 0, store.knownWordCount || 0);
+  const mileageKm = (totalAnswered * 0.42).toFixed(1);
+  const footerCarEl = $('#footer-car-name');
+  const footerMileageEl = $('#footer-mileage');
+  const footerAnsweredEl = $('#footer-answered');
+  if (footerCarEl) footerCarEl.textContent = equippedCar.name;
+  if (footerMileageEl) footerMileageEl.textContent = `${mileageKm} KM`;
+  if (footerAnsweredEl) footerAnsweredEl.textContent = `${totalAnswered.toLocaleString('en-US')} 词`;
+
   renderZoneAndStages();
 }
 
