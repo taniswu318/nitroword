@@ -356,8 +356,8 @@ export class FX {
 
     const sideSign = from.x >= (this.w * 0.5 || from.x) ? 1 : -1;
     const cp = {
-      x: (from.x + to.x) / 2 + sideSign * rand(55, 115),
-      y: Math.min(from.y, to.y) - rand(85, 155),
+      x: (from.x + to.x) / 2 + sideSign * rand(50, 105),
+      y: (from.y + to.y) * 0.5 - rand(10, 35),
     };
     this.cans.push({
       from,
@@ -443,7 +443,9 @@ export class FX {
       }
 
       if (c.t >= 1) {
-        // 射入赛车引擎瞬间：爆燃火花 + 双层等离子冲击波 + 车尾排气管向左侧猛烈喷射氮气火焰与浓烟 + 屏幕微震
+        // 射入赛车车顶/引擎盖中心瞬间：吸收爆闪 + 爆燃火花 + 双层等离子冲击波 + 车尾排气管向左侧猛烈喷射氮气火焰与浓烟 + 屏幕微震
+        this._push({ x: c.to.x, y: c.to.y, size: 42, color: c.color, life: 0.28, maxLife: 0.28, kind: 'flash' });
+        this._push({ x: c.to.x, y: c.to.y, size: 58, color: c.color, life: 0.24, maxLife: 0.24, kind: 'squash-flash' });
         this.sparkBurst(c.to.x, c.to.y, c.color, 26, 1.3);
         this.shockwave(c.to.x, c.to.y, c.color, 125);
         this.shockwave(c.to.x, c.to.y, '#ffffff', 75);

@@ -634,8 +634,11 @@ export class Car {
       x: cr.left - sr.left + ((pt.x - CAR_VIEWBOX.x) / CAR_VIEWBOX.w) * cr.width,
       y: cr.top - sr.top + ((pt.y - CAR_VIEWBOX.y) / CAR_VIEWBOX.h) * cr.height,
     });
+    const roofX = bp.roof?.x ?? (((bp.rearWheel?.x ?? 118) + (bp.frontWheel?.x ?? 332)) * 0.5 + 18);
+    const roofY = bp.roof?.y ?? 76;
     return {
       engine: mapPt(bp.engine || { x: 310, y: 92 }),
+      roof: mapPt({ x: roofX, y: roofY }),
       exhaust: mapPt(bp.exhaust || { x: 56, y: 132 }),
     };
   }

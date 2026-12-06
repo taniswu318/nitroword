@@ -17,9 +17,9 @@ import {
 } from './scoring.js?v=12';
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=13';
 import { audio } from './audio.js';
-import { FX } from './fx.js';
+import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=14';
-import { Car } from './car.js';
+import { Car } from './car.js?v=17';
 
 /* ------------------------------------------------------------------ */
 /* DOM                                                                 */
@@ -35,6 +35,7 @@ const dom = {
   carLayer: $('#car-layer'),
   titleCar: $('#title-car'),
   titleCarBtn: $('#title-car-btn'),
+  questionZone: $('.question-zone'),
   wordCard: $('#word-card'),
   wordEn: $('#word-en'),
   wordIpa: $('#word-ipa'),
@@ -214,6 +215,7 @@ function carStageAnchors() {
   const s = dom.stage.getBoundingClientRect();
   return {
     engine: { x: r.left - s.left + r.width * 0.76, y: r.top - s.top + r.height * 0.48 },
+    roof: { x: r.left - s.left + r.width * 0.65, y: r.top - s.top + r.height * 0.44 },
     exhaust: { x: r.left - s.left + r.width * 0.34, y: r.top - s.top + r.height * 0.68 },
   };
 }
@@ -777,6 +779,7 @@ function nextQuestion() {
   dom.wordIpa.textContent = targetSense.ipa || item.word.ipa;
   dom.wordPos.textContent = targetSense.pos;
   dom.wordPoly.classList.toggle('hidden', !isPolysemy);
+  dom.feedback.classList.toggle('is-poly', !item.review && isPolysemy);
   dom.feedback.textContent = item.review
     ? '错题复现 · 瞄准词性一次点对！'
     : isPolysemy
@@ -819,6 +822,7 @@ function nextQuestion() {
 }
 
 function resetVisuals() {
+  dom.questionZone.classList.remove('is-fading-out');
   dom.wordCard.style.transform = '';
   dom.wordCard.style.visibility = '';
   dom.options.style.visibility = '';
@@ -891,6 +895,7 @@ function onDontKnowClick() {
   const due = S.totalAnswered + randInt(3, 6);
   addReview(answerWord, S.question.senseIndex, due);
 
+  dom.feedback.classList.remove('is-poly');
   dom.feedback.textContent = `${targetSense.emoji} [${targetSense.pos}] ${targetSense.zh} — 已记为不认识，点击亮起卡片学习并继续`;
   S.waitingRescue = true;
   updateHUD();
@@ -960,6 +965,7 @@ function handleWrong(btn) {
     : S.totalAnswered + randInt(3, 6);
   addReview(answerWord, S.question.senseIndex, due);
 
+  dom.feedback.classList.remove('is-poly');
   dom.feedback.textContent = `${targetSense.emoji} [${targetSense.pos}] ${targetSense.zh} — 点亮的卡片，点击救车回正！`;
   S.waitingRescue = true;
   updateHUD();
@@ -975,6 +981,7 @@ function rescue(btn) {
   const p = centerInStage(btn);
   fx.sparkBurst(p.x, p.y, '#ffd54a', 20);
   fx.floatingText(p.x, p.y - 34, '救车成功 +', '#7cff3f', 26);
+  dom.feedback.classList.remove('is-poly');
   dom.feedback.textContent = '救车成功！继续飞驰 →';
   if (S.question.item.review) {
     store.resolveReview(S.question.item.word.id);
@@ -985,38 +992,41 @@ function rescue(btn) {
 
 function mergeAndBoost(answerBtn) {
   S.transitioning = true;
-  const a = centerInStage(dom.wordCard);
-  const b = centerInStage(answerBtn);
-  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const origin = centerInStage(answerBtn);
+  const shotGear = S.gear;
+  const flameColors = { blue: '#38bdf8', violet: '#b14cff', gold: '#ffc42e', rainbow: '#ff2bd6' };
+  const nosColor = flameColors[store.equipped.flame] || '#38bdf8';
+  const { roof, exhaust } = carStageAnchors();
 
-  tweenTransform(dom.wordCard,
-    { dx: mid.x - a.x, dy: mid.y - a.y, s: 0.42, r: -12 },
-    0.32, Ease.inCubic, () => { dom.wordCard.style.visibility = 'hidden'; });
+  // 独立特效图层异步发射能量光球飞向赛车车顶/引擎盖中心，不阻塞切题节奏
+  fx.sparkBurst(origin.x, origin.y, '#ffffff', 16, 0.95);
+  fx.shockwave(origin.x, origin.y, nosColor, 92);
+  if (shotGear >= 5) fx.shake(4.0, 0.14);
+  audio.nitro();
+  fx.spawnNosCan(origin, roof, () => {
+    if (S.screen !== 'race') return;
+    if (!S.finishing) raceCar.boost();
+    audio.turbo();
+    if (shotGear >= 3) fx.confetti(roof.x, roof.y, shotGear >= 5 ? 36 : 16);
+    if (shotGear >= 5) fx.sideStreamers(12);
+    if (shotGear >= 7) {
+      fx.starRain(roof.x, roof.y - 30, 18);
+      fx.fireworks(centerInStage(dom.stage).x, 120, shotGear >= 9 ? 3 : 2);
+    }
+    if (shotGear >= 9) fx.coinRain(centerInStage(dom.stage).x, 80, 16);
+  }, nosColor, exhaust);
 
-  tweenTransform(answerBtn,
-    { dx: mid.x - b.x, dy: mid.y - b.y, s: 0.42, r: 12 },
-    0.32, Ease.inCubic, () => { answerBtn.style.visibility = 'hidden'; }, 0.04);
-
-  tweens.wait(0.34, () => {
-    const flameColors = { blue: '#38bdf8', violet: '#b14cff', gold: '#ffc42e', rainbow: '#ff2bd6' };
-    const nosColor = flameColors[store.equipped.flame] || '#38bdf8';
-    const { engine, exhaust } = carStageAnchors();
-    fx.sparkBurst(mid.x, mid.y, '#ffffff', 18, 1.0);
-    fx.shockwave(mid.x, mid.y, nosColor, 105);
-    if (S.gear >= 5) fx.shake(4.5, 0.16);
-    audio.nitro();
-    fx.spawnNosCan(mid, engine, () => {
-      raceCar.boost();
-      audio.turbo();
-      if (S.gear >= 3) fx.confetti(engine.x, engine.y, S.gear >= 5 ? 36 : 16);
-      if (S.gear >= 5) fx.sideStreamers(12);
-      if (S.gear >= 7) {
-        fx.starRain(engine.x, engine.y - 30, 18);
-        fx.fireworks(centerInStage(dom.stage).x, 120, S.gear >= 9 ? 3 : 2);
-      }
-      if (S.gear >= 9) fx.coinRain(centerInStage(dom.stage).x, 80, 16);
-      tweens.wait(0.18, () => { S.transitioning = false; advance(); });
-    }, nosColor, exhaust);
+  // 绿色高亮反馈持续 0.25s 后淡出旧题并切入下一题（总耗时 0.33s <= 0.35s）
+  const holdDur = 0.25;
+  const fadeDur = 0.08;
+  tweens.wait(holdDur, () => {
+    if (S.screen !== 'race') return;
+    dom.questionZone.classList.add('is-fading-out');
+    tweens.wait(fadeDur, () => {
+      if (S.screen !== 'race') return;
+      S.transitioning = false;
+      advance();
+    });
   });
 }
 
@@ -1055,6 +1065,7 @@ function advance() {
     S.transitioning = true;
     S.answered = true;
     updateHUD();
+    dom.questionZone.classList.remove('is-fading-out');
     dom.wordCard.style.visibility = 'hidden';
     dom.options.style.visibility = 'hidden';
     bg.flashFinish();
@@ -1065,6 +1076,7 @@ function advance() {
     fx.fireworks(r.width * 0.34, r.height * 0.24, 3);
     fx.fireworks(r.width * 0.66, r.height * 0.24, 3);
     fx.floatingText(r.width / 2, r.height * 0.42, 'FINISH!', '#ffd54a', 46);
+    dom.feedback.classList.remove('is-poly');
     dom.feedback.textContent = '🏁 冲线完成！准备登台结算…';
     tweens.wait(0.32, () => {
       if (S.screen === 'race' && S.finishing) raceCar.exitStage(dom.stage, { duration: 1.1 });
@@ -1137,8 +1149,10 @@ function updateOverdrive(dt) {
     S.finishing = true;
     S.transitioning = true;
     S.answered = true;
+    dom.questionZone.classList.remove('is-fading-out');
     dom.wordCard.style.visibility = 'hidden';
     dom.options.style.visibility = 'hidden';
+    dom.feedback.classList.remove('is-poly');
     dom.feedback.textContent = '🔥 加时冲线！正在汇总总分…';
     bg.flashFinish();
     audio.milestone();
@@ -1252,9 +1266,11 @@ function exitAndFinishEndless() {
   S.finishing = true;
   S.transitioning = true;
   S.answered = true;
+  dom.questionZone.classList.remove('is-fading-out');
   dom.wordCard.style.visibility = 'hidden';
   dom.options.style.visibility = 'hidden';
   dom.btnDontKnow.classList.add('hidden');
+  dom.feedback.classList.remove('is-poly');
   dom.feedback.textContent = '⛽ 进站冲线！正在生成测速报告…';
   audio.turbo();
   raceCar.exitStage(dom.stage, { duration: 0.9 });
