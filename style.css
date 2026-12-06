@@ -1319,12 +1319,89 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   padding-right: clamp(10px, 4vw, 60px);
   overflow: visible !important;
 }
+.garage-preview::before {
+  content: "";
+  position: absolute;
+  right: clamp(22px, 5vw, 76px);
+  bottom: 12px;
+  width: min(520px, 60%);
+  height: 30px;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72) 0%, rgba(0, 229, 255, 0.14) 54%, transparent 76%);
+  filter: blur(4px);
+  pointer-events: none;
+  z-index: 0;
+}
 .garage-preview .car-svg {
+  position: relative;
+  z-index: 1;
   width: min(640px, 68%);
   max-height: 220px;
   height: auto;
   overflow: visible !important;
-  filter: drop-shadow(0 20px 28px rgba(0, 0, 0, 0.68));
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.62));
+}
+
+/* 换装部位 0.4s 斜向白色/金色扫描高光与微弱脉冲光圈 */
+.garage-equip-fx {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 4;
+}
+.equip-sweep-mask {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--sweep-w, 120px);
+  height: var(--sweep-h, 80px);
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  border-radius: 16px;
+}
+.equip-sweep-beam {
+  position: absolute;
+  top: -30%;
+  left: -75%;
+  width: 58%;
+  height: 160%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.92) 38%,
+    rgba(255, 213, 74, 0.9) 62%,
+    transparent 100%
+  );
+  transform: skewX(-26deg);
+  mix-blend-mode: screen;
+  filter: blur(1.5px);
+  animation: equipSweepMove 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.equip-pulse-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--ring-size, 84px);
+  height: var(--ring-size, 84px);
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 224, 120, 0.85);
+  box-shadow: 0 0 18px rgba(255, 213, 74, 0.42), inset 0 0 12px rgba(255, 255, 255, 0.22);
+  transform: translate(-50%, -50%) scale(0.55);
+  opacity: 0;
+  animation: equipPulseRing 0.4s ease-out forwards;
+}
+@keyframes equipSweepMove {
+  0% { left: -75%; opacity: 0.2; }
+  25% { opacity: 1; }
+  85% { opacity: 0.9; }
+  100% { left: 135%; opacity: 0; }
+}
+@keyframes equipPulseRing {
+  0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0.85; }
+  100% { transform: translate(-50%, -50%) scale(1.38); opacity: 0; }
 }
 
 /* 稀有度徽章 */
@@ -1350,6 +1427,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 
 .hub-card {
   position: relative;
+  overflow: hidden;
   grid-column: span 2;
   display: flex;
   flex-direction: column;
@@ -1363,6 +1441,75 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   border-left: 5px solid var(--cyan);
   clip-path: var(--cut-md);
   transition: transform 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.hub-card-main,
+.hub-card-foot {
+  position: relative;
+  z-index: 1;
+}
+.hub-card-art {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.34;
+  color: var(--cyan);
+  transform: translate3d(0, -48%, 0) scale(1);
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+}
+.hub-card.is-cars .hub-card-art {
+  color: var(--unite-hi);
+  right: 18px;
+}
+.hub-card.is-paint .hub-card-art {
+  color: var(--volt);
+  right: 22px;
+  opacity: 0.56;
+}
+.hub-card.is-flame .hub-card-art {
+  opacity: 0.44;
+}
+.hub-card:hover .hub-card-art {
+  opacity: 0.74;
+  transform: translate3d(-8px, -52%, 0) scale(1.06);
+  filter: drop-shadow(0 0 14px rgba(0, 229, 255, 0.34));
+}
+.hub-card.is-cars:hover .hub-card-art {
+  filter: drop-shadow(0 0 16px rgba(255, 43, 214, 0.42));
+}
+.hub-card.is-paint:hover .hub-card-art {
+  opacity: 0.92;
+  filter: drop-shadow(0 0 14px rgba(216, 255, 0, 0.32));
+}
+.hub-art-svg {
+  display: block;
+  height: auto;
+}
+.hub-art-svg.art-car { width: clamp(168px, 19vw, 232px); }
+.hub-art-svg.art-spoiler { width: 126px; }
+.hub-art-svg.art-wheels { width: 102px; }
+.hub-art-svg.art-flame { width: 132px; }
+.hub-paint-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 14px);
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.hub-paint-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.52);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.38);
+}
+.hub-paint-dot.is-locked {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: none;
 }
 .hub-card.is-cars {
   grid-column: span 3;
@@ -1553,6 +1700,23 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 .garage-item-card.unlockable .item-state { color: var(--green); }
 .garage-item-card.locked .item-state { color: #a6b0cf; }
 
+.part-mini-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(8, 10, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.08);
+}
+.part-mini-svg {
+  width: 32px;
+  height: 32px;
+  display: block;
+}
 .swatch {
   width: 24px;
   height: 24px;
@@ -1731,6 +1895,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .mode-row { grid-template-columns: 1fr; }
   .garage-car-plate { position: relative; left: auto; top: auto; max-width: 100%; }
   .garage-preview { justify-content: center; padding-right: 0; }
+  .garage-preview::before { left: 50%; right: auto; transform: translateX(-50%); width: min(500px, 84%); }
   .garage-preview .car-svg { width: min(640px, 94%); }
   .garage-hub-grid { grid-template-columns: repeat(2, 1fr); }
   .hub-card, .hub-card.is-cars, .hub-card.is-paint { grid-column: span 1; }

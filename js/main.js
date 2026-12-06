@@ -19,7 +19,8 @@ import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=13';
 import { audio } from './audio.js';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=14';
-import { Car } from './car.js?v=17';
+import { Car } from './car.js?v=18';
+import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=18';
 
 /* ------------------------------------------------------------------ */
 /* DOM                                                                 */
@@ -411,6 +412,7 @@ function init() {
       raceCar.setConfig(store.equipped);
       titleCar.setConfig(store.equipped);
       garageCar.boost();
+      triggerGarageEquipFeedback(cat);
       audio.crate();
       renderGarage();
       refreshTitle();
@@ -533,7 +535,7 @@ function onFrame(dt) {
   if (S.screen === 'title') {
     titleCar.update(dt, { speed: 22, gear: 3 });
   } else if (S.screen === 'garage') {
-    garageCar.update(dt, { speed: 42, gear: 5 });
+    garageCar.update(dt, { speed: 6, gear: 1, showroom: true });
   }
 
   if (S.screen !== 'race') return;
@@ -1406,6 +1408,41 @@ function openPurchaseModal(cat, id, meta) {
   dom.btnPurchaseConfirm.focus();
 }
 
+function triggerGarageEquipFeedback(cat) {
+  if (!dom.garageCar) return;
+  const anchors = garageCar.getPartAnchors(dom.garageCar);
+  if (!anchors) return;
+
+  const s = Math.max(0.55, anchors.scale || 1);
+  let spots = [];
+  if (cat === 'wheels') {
+    spots = [
+      { pt: anchors.rearWheel, w: 96 * s, h: 96 * s, ring: 84 * s },
+      { pt: anchors.frontWheel, w: 92 * s, h: 92 * s, ring: 80 * s },
+    ];
+  } else if (cat === 'spoiler') {
+    spots = [{ pt: anchors.spoiler, w: 120 * s, h: 74 * s, ring: 86 * s }];
+  } else if (cat === 'flame') {
+    spots = [{ pt: anchors.exhaust, w: 138 * s, h: 76 * s, ring: 90 * s }];
+  } else {
+    // paint / car：覆盖车身中段的高光扫描与脉冲光圈
+    spots = [{ pt: anchors.body, w: 340 * s, h: 120 * s, ring: 148 * s }];
+  }
+
+  for (const spot of spots) {
+    const fxEl = document.createElement('div');
+    fxEl.className = 'garage-equip-fx';
+    fxEl.style.left = `${spot.pt.x.toFixed(1)}px`;
+    fxEl.style.top = `${spot.pt.y.toFixed(1)}px`;
+    fxEl.style.setProperty('--sweep-w', `${Math.round(spot.w)}px`);
+    fxEl.style.setProperty('--sweep-h', `${Math.round(spot.h)}px`);
+    fxEl.style.setProperty('--ring-size', `${Math.round(spot.ring)}px`);
+    fxEl.innerHTML = '<span class="equip-sweep-mask"><span class="equip-sweep-beam"></span></span><span class="equip-pulse-ring"></span>';
+    dom.garageCar.appendChild(fxEl);
+    setTimeout(() => fxEl.remove(), 440);
+  }
+}
+
 function handleGarageItemAction(cat, id) {
   const status = store.inspectItem(cat, id);
   if (!status.meta) return;
@@ -1419,6 +1456,7 @@ function handleGarageItemAction(cat, id) {
     titleCar.setConfig(store.equipped);
     if (cat === 'car' || cat === 'flame') garageCar.boost();
     else garageCar.wheelie();
+    triggerGarageEquipFeedback(cat);
     audio.nitro();
     renderGarage();
     toast(`${status.meta.name} 已装车生效！`);
@@ -1430,6 +1468,7 @@ function handleGarageItemAction(cat, id) {
   garageCar.setConfig(S.previewConfig);
   if (cat === 'car' || cat === 'flame') garageCar.boost();
   else garageCar.wheelie();
+  triggerGarageEquipFeedback(cat);
   audio.combo(3);
   renderGarage();
 
@@ -1477,10 +1516,15 @@ function renderGarageHub() {
     const unlockBadge = unlockableCount > 0
       ? `<span class="hub-unlock-dot">可解锁 ${unlockableCount}</span>`
       : '';
-    const extraCls = cat.id === 'car' ? 'is-cars' : cat.id === 'paint' ? 'is-paint' : '';
+    const extraCls = cat.id === 'car' ? 'is-cars' : `is-${cat.id}`;
+    const artMarkup = renderHubCategoryArt(cat.id, {
+      unlockedPaintIds: store.data.unlockedParts.paint || [],
+      equippedFlameId: store.equipped.flame || 'blue',
+    });
 
     return `<button type="button" class="hub-card ${extraCls}" data-garage-cat="${cat.id}">
-      <div>
+      <div class="hub-card-art">${artMarkup}</div>
+      <div class="hub-card-main">
         <div class="hub-card-top">
           <span class="hub-icon">${cat.icon}</span>
           <div class="hub-badges">
@@ -1551,9 +1595,7 @@ function renderGarageSub(catId) {
       const equipped = store.equipped[catId] === p.id;
       const previewing = activeCfg[catId] === p.id && !equipped;
       const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
-      const swatch = p.color
-        ? `<span class="swatch" style="background:${swatchStyle(p.color)}"></span>`
-        : '';
+      const miniIcon = renderPartMiniIcon(catId, p);
       return `<button type="button" class="garage-item-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="${catId}" data-id="${p.id}">
         <div>
           <div class="item-top">
@@ -1561,7 +1603,7 @@ function renderGarageSub(catId) {
             ${rarityBadge(p.rarity)}
           </div>
           <div class="item-title-row">
-            ${swatch}
+            ${miniIcon}
             <span class="item-name">${p.name}</span>
           </div>
         </div>

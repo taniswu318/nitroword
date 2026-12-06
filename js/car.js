@@ -643,6 +643,32 @@ export class Car {
     };
   }
 
+  /**
+   * 获取各改装部位在容器内的精确像素锚点（供车库换装扫描高光与脉冲光圈定位）
+   */
+  getPartAnchors(containerEl) {
+    if (!this.svg || !containerEl) return null;
+    const sr = containerEl.getBoundingClientRect();
+    const cr = this.svg.getBoundingClientRect();
+    const bp = this.blueprint || CAR_BLUEPRINTS['hw-twinflame'];
+    const mapPt = (pt) => ({
+      x: cr.left - sr.left + ((pt.x - CAR_VIEWBOX.x) / CAR_VIEWBOX.w) * cr.width,
+      y: cr.top - sr.top + ((pt.y - CAR_VIEWBOX.y) / CAR_VIEWBOX.h) * cr.height,
+    });
+    const rearW = bp.rearWheel || { x: 118, y: 144, r: 30 };
+    const frontW = bp.frontWheel || { x: 332, y: 144, r: 27 };
+    const sp = bp.spoilerMount || { x: 80, y: 96 };
+    const ex = bp.exhaust || { x: 56, y: 132 };
+    return {
+      body: mapPt({ x: (rearW.x + frontW.x) * 0.5, y: 108 }),
+      spoiler: mapPt({ x: sp.x - 10, y: sp.y - 12 }),
+      rearWheel: mapPt(rearW),
+      frontWheel: mapPt(frontW),
+      exhaust: mapPt({ x: ex.x - 20, y: ex.y }),
+      scale: cr.width / CAR_VIEWBOX.w,
+    };
+  }
+
   /* -------------------------------------------------------------- */
   /* 模块化分层 SVG 构建                                             */
   /* -------------------------------------------------------------- */
@@ -1160,28 +1186,39 @@ export class Car {
     }
 
     // 与路面滚动像素速度物理联动：v = ω * R（低中速 1:1 匹配，极高速平滑压缩防 60fps 频闪倒转）
-    const baseRoadPx = opts.roadPxPerSec ?? (speed * 2.85);
-    const boostExtraPx = (this.boostTimer > 0 ? 180 : 0) + (this.reachMode ? 140 : 0);
-    const groundPxPerSec = Math.max(0, baseRoadPx + vx + boostExtraPx);
-    const carW = this.container?.offsetWidth || 600;
-    const avgWheelR = ((this.blueprint?.rearWheel.r ?? 30) + (this.blueprint?.frontWheel.r ?? 29)) * 0.5;
-    const wheelRadiusPx = Math.max(16, avgWheelR * (carW / CAR_VIEWBOX.w));
-    const rawDegPerSec = (groundPxPerSec / (2 * Math.PI * wheelRadiusPx)) * 360;
-    const softCap = 1480;
-    const effectiveDegPerSec = rawDegPerSec <= 900
-      ? rawDegPerSec
-      : 900 + (softCap - 900) * (1 - Math.exp(-(rawDegPerSec - 900) / 950));
+    const showroom = !!opts.showroom;
+    let rawDegPerSec = 0;
+    let effectiveDegPerSec = 0;
+    if (showroom) {
+      // 展厅转盘模式：保持极慢速匀速微转，不产生高速动态模糊
+      effectiveDegPerSec = 26;
+      rawDegPerSec = 26;
+    } else {
+      const baseRoadPx = opts.roadPxPerSec ?? (speed * 2.85);
+      const boostExtraPx = (this.boostTimer > 0 ? 180 : 0) + (this.reachMode ? 140 : 0);
+      const groundPxPerSec = Math.max(0, baseRoadPx + vx + boostExtraPx);
+      const carW = this.container?.offsetWidth || 600;
+      const avgWheelR = ((this.blueprint?.rearWheel.r ?? 30) + (this.blueprint?.frontWheel.r ?? 29)) * 0.5;
+      const wheelRadiusPx = Math.max(16, avgWheelR * (carW / CAR_VIEWBOX.w));
+      rawDegPerSec = (groundPxPerSec / (2 * Math.PI * wheelRadiusPx)) * 360;
+      const softCap = 1480;
+      effectiveDegPerSec = rawDegPerSec <= 900
+        ? rawDegPerSec
+        : 900 + (softCap - 900) * (1 - Math.exp(-(rawDegPerSec - 900) / 950));
+    }
     this.spin = (this.spin + effectiveDegPerSec * dt) % 360;
 
     const bpmFreq = (114 + gear * 2.5) / 60;
-    const autoBeat = gear >= 7 ? Math.pow(Math.max(0, Math.sin(this.time * Math.PI * 2 * bpmFreq)), 6) * (0.9 + (gear - 7) * 0.45) : 0;
+    const autoBeat = (!showroom && gear >= 7) ? Math.pow(Math.max(0, Math.sin(this.time * Math.PI * 2 * bpmFreq)), 6) * (0.9 + (gear - 7) * 0.45) : 0;
     const reachJitter = this.reachMode ? Math.sin(this.time * 75) * 2.2 : 0;
-    const idleBounce = Math.sin(this.time * (7 + gear * 1.6)) * (0.45 + gear * 0.14) - autoBeat * 3.8 + reachJitter;
+    const idleBounce = showroom
+      ? Math.sin(this.time * 2.0) * 0.35
+      : Math.sin(this.time * (7 + gear * 1.6)) * (0.45 + gear * 0.14) - autoBeat * 3.8 + reachJitter;
 
     this.susp.setTarget(idleBounce);
     const surgePitch = -vxNorm * 1.6;
     this.pitch.setTarget((this.reachMode ? -2.4 + Math.sin(this.time * 55) * 0.9 : -autoBeat * 1.4) + surgePitch);
-    this.tilt.setTarget(Math.sin(this.time * 0.9) * 1.1);
+    this.tilt.setTarget(showroom ? Math.sin(this.time * 0.55) * 0.35 : Math.sin(this.time * 0.9) * 1.1);
     this.squash.setTarget(1 + autoBeat * 0.035 + Math.max(0, vxNorm) * 0.025);
 
     this.susp.update(dt);
