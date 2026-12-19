@@ -299,8 +299,59 @@ function preventBrowserZoom() {
   }, { passive: false });
 }
 
+function getFullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function syncFullscreenButtons() {
+  const active = Boolean(getFullscreenElement());
+  document.querySelectorAll('[data-fullscreen-btn]').forEach((btn) => {
+    btn.classList.toggle('is-fullscreen', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.setAttribute('aria-label', active ? '退出全屏模式' : '进入全屏模式');
+    btn.title = active ? '退出全屏模式 (Esc)' : '进入全屏模式';
+    const label = btn.querySelector('.fs-label');
+    if (label) label.textContent = active ? '退出全屏' : '全屏';
+  });
+}
+
+async function toggleFullscreen() {
+  try {
+    if (getFullscreenElement()) {
+      if (document.exitFullscreen) {
+        await document.exitFullscreen();
+      } else if (document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+    } else {
+      const root = document.documentElement;
+      if (root.requestFullscreen) {
+        await root.requestFullscreen();
+      } else if (root.webkitRequestFullscreen) {
+        root.webkitRequestFullscreen();
+      } else {
+        toast('当前浏览器暂不支持全屏模式');
+        return;
+      }
+    }
+  } catch (_) {
+    toast('无法切换全屏模式，请检查浏览器权限');
+  }
+  syncFullscreenButtons();
+}
+
+function initFullscreenControls() {
+  document.querySelectorAll('[data-fullscreen-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => { toggleFullscreen(); });
+  });
+  document.addEventListener('fullscreenchange', syncFullscreenButtons);
+  document.addEventListener('webkitfullscreenchange', syncFullscreenButtons);
+  syncFullscreenButtons();
+}
+
 function init() {
   preventBrowserZoom();
+  initFullscreenControls();
   const settings = store.settings;
   $('#set-sound').checked = settings.sound;
   $('#set-voice').checked = settings.voice;
