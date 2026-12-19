@@ -93,6 +93,19 @@ const LEAD_HOOK = [12, 15, 19, 17, 15, 12, 10, 12, 15, 19, 22, 19, 17, 15, 14, 1
 const STAB_CHORD = [0, 3, 7, 12];
 const CHOIR_VOICING = [0, 7, 12, 15, 19];
 
+const WORD_AUDIO_TIMEOUT_MS = 1500;
+const WORD_AUDIO_CACHE_MAX = 80;
+
+function detectAndroid() {
+  if (typeof navigator === 'undefined') return false;
+  if (navigator.userAgentData && navigator.userAgentData.platform === 'Android') return true;
+  return /Android|HarmonyOS/i.test(navigator.userAgent || '');
+}
+
+function buildWordAudioUrl(word) {
+  return `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(word)}&type=2`;
+}
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -108,6 +121,15 @@ export class AudioEngine {
     this.reachMode = false;
     this.musicPlaying = false;
     this.baseMusicVol = 0.30;
+
+    // 仅针对安卓（或缺少 speechSynthesis 的环境）启用在线真人词典音频优先策略；苹果等平台保持原生 TTS
+    this.isAndroid = detectAndroid();
+    this.useOnlineAudio = this.isAndroid || !('speechSynthesis' in window);
+    this._wordAudioCache = new Map();
+    this._currentWordAudio = null;
+    this._wordAudioTimer = null;
+    this._preloadTimers = [];
+    this._speakSeq = 0;
   }
 
   /* -------------------------------------------------------------- */
@@ -184,7 +206,7 @@ export class AudioEngine {
 
   setVoiceEnabled(v) {
     this.voiceEnabled = !!v;
-    if (!v && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (!v) this.stopSpeech();
   }
 
   /* -------------------------------------------------------------- */
@@ -760,7 +782,191 @@ export class AudioEngine {
     g.linearRampToValueAtTime(this.baseMusicVol, t + 0.16);
   }
 
-  speak(text) {
+  /** 停止当前正在播放的单词发音（兼容在线 Audio 与原生 TTS） */
+  stopSpeech() {
+    this._speakSeq++;
+    if (this._wordAudioTimer) {
+      clearTimeout(this._wordAudioTimer);
+      this._wordAudioTimer = null;
+    }
+    if (this._currentWordAudio) {
+      const prev = this._currentWordAudio;
+      this._currentWordAudio = null;
+      prev.onplaying = null;
+      prev.onended = null;
+      prev.onerror = null;
+      try {
+        prev.pause();
+        prev.currentTime = 0;
+      } catch { /* ignore reset errors before metadata load */ }
+    }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+    }
+    this.restoreDuck();
+  }
+
+  /** 清空待执行的后台音频预加载定时器 */
+  _clearPreloadTimers() {
+    if (!this._preloadTimers.length) return;
+    for (const id of this._preloadTimers) clearTimeout(id);
+    this._preloadTimers.length = 0;
+  }
+
+  /** 获取或创建带 LRU 缓存的词典真人 Audio 实例 */
+  _getOrCreateWordAudio(cleanWord) {
+    const key = cleanWord.toLowerCase();
+    const cached = this._wordAudioCache.get(key);
+    if (cached) {
+      // 刷新 LRU 顺序
+      this._wordAudioCache.delete(key);
+      this._wordAudioCache.set(key, cached);
+      return cached;
+    }
+    const audioEl = new Audio(buildWordAudioUrl(cleanWord));
+    audioEl.preload = 'auto';
+    audioEl.volume = 1;
+    this._wordAudioCache.set(key, audioEl);
+    if (this._wordAudioCache.size > WORD_AUDIO_CACHE_MAX) {
+      const oldestKey = this._wordAudioCache.keys().next().value;
+      const oldestEl = this._wordAudioCache.get(oldestKey);
+      if (oldestEl && oldestEl !== this._currentWordAudio) {
+        this._wordAudioCache.delete(oldestKey);
+      }
+    }
+    return audioEl;
+  }
+
+  /**
+   * 预加载当前关卡词库的真人发音（仅在安卓在线音频模式下生效，避免苹果等平台产生多余请求）
+   */
+  preloadWords(words = []) {
+    if (!this.useOnlineAudio || !this.voiceEnabled || !Array.isArray(words) || !words.length) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    this._clearPreloadTimers();
+
+    const seen = new Set();
+    const list = [];
+    for (const item of words) {
+      const raw = typeof item === 'string' ? item : item?.en;
+      const clean = raw ? String(raw).trim() : '';
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (seen.has(key) || this._wordAudioCache.has(key)) continue;
+      seen.add(key);
+      list.push(clean);
+    }
+
+    // 错峰预加载，优先把带宽留给首题实时播放，其余单词在答题间隙静默缓冲
+    list.forEach((word, idx) => {
+      const timerId = setTimeout(() => {
+        if (!this.voiceEnabled) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        try {
+          const el = this._getOrCreateWordAudio(word);
+          if (el.readyState === 0) el.load();
+        } catch { /* ignore preload errors */ }
+      }, 120 + idx * 65);
+      this._preloadTimers.push(timerId);
+    });
+  }
+
+  /**
+   * 在线真人词典音频优先播放（有道美式真人发音 + Map 缓存 + 防连点重叠 + 1.5s 超时/离线优雅降级 TTS）
+   */
+  playWordAudio(word) {
+    if (!this.voiceEnabled || !word) return;
+    const clean = String(word).trim();
+    if (!clean) return;
+
+    // 防止连点重叠：立即暂停并重置上一条音频/TTS
+    this.stopSpeech();
+    const seq = this._speakSeq;
+
+    // 离线状态直接降级到浏览器 TTS
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this._speakTTS(clean);
+      return;
+    }
+
+    const key = clean.toLowerCase();
+    const audioEl = this._getOrCreateWordAudio(clean);
+    try {
+      audioEl.pause();
+      audioEl.currentTime = 0;
+    } catch { /* ignore */ }
+    this._currentWordAudio = audioEl;
+
+    let settled = false;
+    const cleanupHandlers = () => {
+      if (this._wordAudioTimer) {
+        clearTimeout(this._wordAudioTimer);
+        this._wordAudioTimer = null;
+      }
+      audioEl.onplaying = null;
+      audioEl.onended = null;
+      audioEl.onerror = null;
+    };
+
+    const fallbackToTTS = () => {
+      if (settled || seq !== this._speakSeq) return;
+      settled = true;
+      cleanupHandlers();
+      try {
+        audioEl.pause();
+        audioEl.currentTime = 0;
+      } catch { /* ignore */ }
+      if (this._currentWordAudio === audioEl) this._currentWordAudio = null;
+      // 移除异常缓存项，下次可重新请求
+      if (this._wordAudioCache.get(key) === audioEl) this._wordAudioCache.delete(key);
+      this._speakTTS(clean);
+    };
+
+    audioEl.onplaying = () => {
+      if (seq !== this._speakSeq) return;
+      settled = true;
+      if (this._wordAudioTimer) {
+        clearTimeout(this._wordAudioTimer);
+        this._wordAudioTimer = null;
+      }
+      const estimatedMs = Math.max(450, Math.min(2600, clean.length * 85));
+      const durMs = Number.isFinite(audioEl.duration) && audioEl.duration > 0
+        ? Math.max(400, Math.min(3000, audioEl.duration * 1000))
+        : estimatedMs;
+      this.duck(durMs, 0.7);
+    };
+
+    audioEl.onended = () => {
+      if (seq !== this._speakSeq) return;
+      cleanupHandlers();
+      if (this._currentWordAudio === audioEl) this._currentWordAudio = null;
+      this.restoreDuck();
+    };
+
+    audioEl.onerror = () => {
+      fallbackToTTS();
+    };
+
+    // 1.5 秒加载超时兜底
+    this._wordAudioTimer = setTimeout(() => {
+      fallbackToTTS();
+    }, WORD_AUDIO_TIMEOUT_MS);
+
+    try {
+      const playPromise = audioEl.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch((err) => {
+          if (err && err.name === 'AbortError') return;
+          fallbackToTTS();
+        });
+      }
+    } catch {
+      fallbackToTTS();
+    }
+  }
+
+  /** 原生浏览器 speechSynthesis 朗读（苹果等平台首选；安卓离线/超时兜底） */
+  _speakTTS(text) {
     if (!this.voiceEnabled || !text || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
@@ -772,7 +978,8 @@ export class AudioEngine {
 
       const voices = window.speechSynthesis.getVoices();
       const preferred =
-        voices.find((v) => /en-(US|GB)/i.test(v.lang) && /natural|enhanced|premium|samantha|alex|google|daniel/i.test(v.name))
+        voices.find((v) => /google\s*us\s*english/i.test(v.name))
+        || voices.find((v) => /en-(US|GB)/i.test(v.lang) && /natural|enhanced|premium|samantha|alex|google|daniel/i.test(v.name))
         || voices.find((v) => /^en-(US|GB)/i.test(v.lang))
         || voices.find((v) => /^en/i.test(v.lang));
       if (preferred) u.voice = preferred;
@@ -788,6 +995,15 @@ export class AudioEngine {
     } catch (err) {
       console.warn('[Audio] 发音失败：', err);
     }
+  }
+
+  speak(text) {
+    if (!this.voiceEnabled || !text) return;
+    if (this.useOnlineAudio) {
+      this.playWordAudio(text);
+      return;
+    }
+    this._speakTTS(text);
   }
 }
 

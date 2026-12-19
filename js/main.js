@@ -16,7 +16,7 @@ import {
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=14';
-import { audio } from './audio.js?v=2';
+import { audio } from './audio.js?v=3';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=21';
@@ -696,6 +696,7 @@ function startChampionship(stage) {
     S.N,
   ];
   S.queue = shuffle(words).slice(0, S.N).map((word) => ({ word, primary: true, review: false }));
+  audio.preloadWords(S.queue.map((q) => q.word.en));
   const meta = getStageMeta(stage);
   bg.setZone(Math.ceil(stage / 10));
   dom.pitBtn.classList.add('hidden');
@@ -1335,7 +1336,7 @@ function exitChampionship() {
   endReach(false, true);
   audio.stopMusic();
   audio.setReach(false);
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  audio.stopSpeech();
   dom.airdrop.classList.add('hidden');
   dom.countdown.classList.add('hidden');
   dom.btnDontKnow.classList.add('hidden');
@@ -1389,6 +1390,7 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
   endReach(false, true);
   audio.stopMusic();
   audio.setReach(false);
+  audio.stopSpeech();
   dom.countdown.classList.add('hidden');
   dom.airdrop.classList.add('hidden');
 
