@@ -15,8 +15,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildNioEp9Model } from './car-3d-nio-ep9.js?v=2';
+import { toCreasedNormals, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildNioEp9Model } from './car-3d-nio-ep9.js?v=5';
 
 /* ------------------------------------------------------------------ */
 /* 展厅 3D 车型元数据                                                  */
@@ -49,14 +49,21 @@ export const PAINT_PRESETS = {
   'nio-blue': {
     id: 'nio-blue',
     name: '蔚来宝石蓝 · NIO Blue',
-    bodyColor: 0x2e529e,
-    sheenColor: 0x8fb8ff,
-    accentColor: 0x262c38,
-    caliperColor: 0x94a3b8,
+    bodyColor: 0x224594,
+    sheenColor: 0x1e40af,
+    accentColor: 0x222630,
+    caliperColor: 0x8b98ab,
     rimColor: 0xe6ecf5,
-    drlColor: 0xe8f6ff,
+    drlColor: 0xffffff,
     neonColor: 0x4d79d6,
-    flameOuter: [46, 82, 158],
+    metalness: 0.82,
+    roughness: 0.14,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    sheen: 0.04,
+    envMapIntensity: 1.52,
+    sideFillColor: 0xbad7ff,
+    flameOuter: [34, 69, 148],
     flameMid: [77, 121, 214],
     flameCore: [232, 246, 255],
   },
@@ -307,6 +314,21 @@ function centerExtrudeZ(geometry, depth) {
 function smoothAutomotiveGeometry(geometry, creaseAngle = Math.PI * 0.25) {
   geometry.computeVertexNormals();
   return toCreasedNormals(geometry, creaseAngle);
+}
+
+/**
+ * 焊接重复顶点后重算平滑顶点法线（彻底消除 ExtrudeGeometry 未焊接顶点造成的拉丝伪影）
+ * @param {THREE.BufferGeometry} geometry
+ * @param {number|null} creaseAngle 折角阈值（传 null 时跳过 toCreasedNormals 保留全平滑）
+ * @param {boolean} stripUV 无贴图纯色材质传 true，确保接缝处 100% 焊接
+ */
+function weldAndSmoothGeometry(geometry, creaseAngle = Math.PI * 0.25, stripUV = false) {
+  if (geometry.attributes.normal) geometry.deleteAttribute('normal');
+  if (stripUV && geometry.attributes.uv) geometry.deleteAttribute('uv');
+  const welded = mergeVertices(geometry, 1e-4);
+  if (welded !== geometry) geometry.dispose();
+  welded.computeVertexNormals();
+  return creaseAngle != null ? toCreasedNormals(welded, creaseAngle) : welded;
 }
 
 /**
@@ -1502,12 +1524,12 @@ function buildStudioStage(scene, materials, textures) {
   rimLight.position.set(-5.6, 3.6, -4.4);
   scene.add(rimLight);
 
-  // 柔和侧向紫罗兰补光（平行光替代近距聚光灯，彻底消除展台地面局部过曝白斑）
+  // 柔和侧向补光（默认紫罗兰，NIO Blue 切换为清冷天蓝以防车漆泛粉灰）
   const sideFillLight = new THREE.DirectionalLight(0xc084fc, 0.95);
   sideFillLight.position.set(-3.2, 2.4, 5.2);
   scene.add(sideFillLight);
 
-  return { stageGroup, neonRing, keyLight, rimLight };
+  return { stageGroup, neonRing, keyLight, rimLight, sideFillLight };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1516,17 +1538,17 @@ function buildStudioStage(scene, materials, textures) {
 
 function createMaterialSuite(preset, textures) {
   return {
-    // 汽车烤漆清漆层（metalness: 0.75, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.06）
+    // 汽车烤漆清漆层（支持各配色独立锐度/金属度覆写，未指定时回退默认参数）
     bodyPaint: new THREE.MeshPhysicalMaterial({
       color: preset.bodyColor,
-      metalness: 0.75,
-      roughness: 0.18,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
-      sheen: 0.35,
+      metalness: preset.metalness ?? 0.75,
+      roughness: preset.roughness ?? 0.18,
+      clearcoat: preset.clearcoat ?? 1.0,
+      clearcoatRoughness: preset.clearcoatRoughness ?? 0.06,
+      sheen: preset.sheen ?? 0.35,
       sheenRoughness: 0.24,
       sheenColor: new THREE.Color(preset.sheenColor),
-      envMapIntensity: 1.65,
+      envMapIntensity: preset.envMapIntensity ?? 1.65,
     }),
 
     accentMetal: new THREE.MeshPhysicalMaterial({
@@ -1781,6 +1803,8 @@ export class HypercarGarage3D {
       return buildNioEp9Model(this.materials, {
         centerExtrudeZ,
         smoothAutomotiveGeometry,
+        weldAndSmoothGeometry,
+        mergeVertices,
         tessellateLongEdges,
         sculptBodyPlanform,
       });
@@ -1802,6 +1826,9 @@ export class HypercarGarage3D {
 
     this.materials = createMaterialSuite(preset, this.textures);
     this.stage = buildStudioStage(this.scene, this.materials, this.textures);
+    if (this.stage.sideFillLight) {
+      this.stage.sideFillLight.color.setHex(preset.sideFillColor ?? 0xc084fc);
+    }
     this.car = this._buildModelInstance(this.state.model);
     this._models[this.state.model] = this.car;
     this.scene.add(this.car.carRoot);
@@ -1880,6 +1907,15 @@ export class HypercarGarage3D {
 
     this.materials.bodyPaint.color.setHex(preset.bodyColor);
     this.materials.bodyPaint.sheenColor.setHex(preset.sheenColor);
+    this.materials.bodyPaint.metalness = preset.metalness ?? 0.75;
+    this.materials.bodyPaint.roughness = preset.roughness ?? 0.18;
+    this.materials.bodyPaint.clearcoat = preset.clearcoat ?? 1.0;
+    this.materials.bodyPaint.clearcoatRoughness = preset.clearcoatRoughness ?? 0.06;
+    this.materials.bodyPaint.sheen = preset.sheen ?? 0.35;
+    this.materials.bodyPaint.envMapIntensity = preset.envMapIntensity ?? 1.65;
+    if (this.stage?.sideFillLight) {
+      this.stage.sideFillLight.color.setHex(preset.sideFillColor ?? 0xc084fc);
+    }
     this.materials.accentMetal.color.setHex(preset.accentColor);
     this.materials.caliperPaint.color.setHex(preset.caliperColor);
     this.materials.alloyRim.color.setHex(preset.rimColor);

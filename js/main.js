@@ -1582,7 +1582,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=9')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=12')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       const paint = SHOWROOM_MODELS[targetModel]?.defaultPaint || defaultPaint;
