@@ -5,7 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#090814">
   <title>NitroWord · 极速词力</title>
-  <link rel="stylesheet" href="./style.css?v=20">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <link rel="stylesheet" href="./style.css?v=21">
 </head>
 <body>
 <div id="app">
@@ -115,7 +123,7 @@
         <button type="button" class="ghost-btn danger-btn" id="btn-reset-data">🗑 清除统计数据</button>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.19-21:03:04</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.19-21:44:30</div>
   </section>
 
   <!-- ==================== 赛道主画面 ==================== -->
@@ -244,7 +252,7 @@
       </header>
 
       <!-- 中央展台（主页与子界面共享，实时预览改装效果） -->
-      <div class="garage-stage">
+      <div class="garage-stage" id="garage-stage">
         <div class="garage-car-plate" id="garage-car-plate">
           <div class="plate-title-row">
             <span class="plate-en" id="garage-car-en">TWIN FLAME</span>
@@ -269,6 +277,62 @@
           <span class="garage-sub-count" id="garage-sub-count"></span>
         </div>
         <div class="garage-sub-grid" id="garage-sub-grid"></div>
+      </div>
+
+      <!-- 车库独立新栏目：3D 殿堂展厅（合金车模级 360° 全息交互鉴赏） -->
+      <div class="garage-showroom-3d hidden" id="garage-showroom-3d" aria-label="3D 殿堂展厅">
+        <div class="showroom-3d-viewport" id="garage-3d-viewport"></div>
+
+        <div class="showroom-3d-loading" id="garage-3d-loading">
+          <span class="showroom-spinner" aria-hidden="true"></span>
+          <span>正在点亮 3D 影棚光影与合金清漆反射……</span>
+        </div>
+
+        <div class="showroom-3d-plate">
+          <div class="s3d-plate-top">
+            <span class="s3d-model-code">GOLDEN REX // 3D DIE-CAST</span>
+            <span class="rarity-pill rarity-legendary">殿堂藏品</span>
+          </div>
+          <div class="s3d-model-name">赛博暴龙 GT-X</div>
+          <div class="s3d-model-hint">拖拽 360° 环视清漆曲面 · 滚轮缩放检视卡钳与碳纤尾翼</div>
+        </div>
+
+        <div class="showroom-3d-cams" role="group" aria-label="检视视角切换">
+          <button type="button" class="s3d-cam-btn active" data-s3d-cam="front34">前侧 45°</button>
+          <button type="button" class="s3d-cam-btn" data-s3d-cam="side">正侧流线</button>
+          <button type="button" class="s3d-cam-btn" data-s3d-cam="rear34">车尾扩散</button>
+          <button type="button" class="s3d-cam-btn" data-s3d-cam="closeup">轮毂微距</button>
+        </div>
+
+        <div class="showroom-3d-dock" role="region" aria-label="3D 展车烤漆与动态开关">
+          <div class="s3d-dock-group" role="group" aria-label="金属车漆配色">
+            <span class="s3d-dock-label">烤漆</span>
+            <button type="button" class="s3d-paint-btn active" data-s3d-paint="cyber-purple">
+              <span class="s3d-swatch s3d-swatch-purple" aria-hidden="true"></span>午夜赛博紫
+            </button>
+            <button type="button" class="s3d-paint-btn" data-s3d-paint="golden-rex">
+              <span class="s3d-swatch s3d-swatch-gold" aria-hidden="true"></span>暴龙电镀金
+            </button>
+            <button type="button" class="s3d-paint-btn" data-s3d-paint="titanium-cyan">
+              <span class="s3d-swatch s3d-swatch-silver" aria-hidden="true"></span>极光液态银
+            </button>
+          </div>
+          <div class="s3d-dock-sep" aria-hidden="true"></div>
+          <div class="s3d-dock-group" role="group" aria-label="机械与特效控制">
+            <button type="button" class="s3d-toggle-btn" data-s3d-toggle="spoiler" aria-pressed="true">
+              <span class="s3d-dot" aria-hidden="true"></span>GT 尾翼
+            </button>
+            <button type="button" class="s3d-toggle-btn" data-s3d-toggle="flame" aria-pressed="true">
+              <span class="s3d-dot" aria-hidden="true"></span>氮气尾焰
+            </button>
+            <button type="button" class="s3d-toggle-btn is-boost" data-s3d-toggle="spin" aria-pressed="false">
+              <span class="s3d-dot" aria-hidden="true"></span>车轮飞驰
+            </button>
+            <button type="button" class="s3d-toggle-btn" data-s3d-toggle="autorotate" aria-pressed="true">
+              <span class="s3d-dot" aria-hidden="true"></span>自动巡航
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -314,6 +378,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=25"></script>
+<script type="module" src="./js/main.js?v=26"></script>
 </body>
 </html>

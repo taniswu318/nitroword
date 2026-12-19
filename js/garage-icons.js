@@ -110,6 +110,29 @@ export function renderHubCategoryArt(catId, { unlockedPaintIds = [], equippedFla
       </svg>`;
     }
 
+    case 'showroom3d':
+      return `<svg class="hub-art-svg art-showroom3d" viewBox="0 0 180 108" fill="none" aria-hidden="true">
+        <!-- 360° 全息旋转展台双椭圆轨迹 -->
+        <ellipse cx="92" cy="78" rx="76" ry="20" stroke="currentColor" stroke-width="1.6" opacity="0.55"/>
+        <ellipse cx="92" cy="78" rx="56" ry="13.5" stroke="#00e5ff" stroke-width="1.2" stroke-dasharray="6 4" opacity="0.65"/>
+        <!-- 3D 空间透视坐标轴 -->
+        <line x1="92" y1="12" x2="92" y2="78" stroke="currentColor" stroke-width="1.1" stroke-dasharray="3 3" opacity="0.38"/>
+        <line x1="28" y1="88" x2="152" y2="66" stroke="#00e5ff" stroke-width="1" stroke-dasharray="3 4" opacity="0.35"/>
+        <!-- 等轴测 3D 超跑线框剪影 -->
+        <path d="M36 68 L44 52 L82 36 L118 35 L154 54 L158 66 L138 73 L54 75 Z"
+              fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M76 49 L92 38 L119 38 L136 50 L98 53 Z"
+              fill="#00e5ff" fill-opacity="0.18" stroke="#ffffff" stroke-width="1.3" opacity="0.88"/>
+        <!-- 鹅颈双层 GT 尾翼立体透视 -->
+        <path d="M30 43 L62 36 L68 42 L36 49 Z" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.6"/>
+        <line x1="45" y1="47" x2="50" y2="56" stroke="currentColor" stroke-width="1.8"/>
+        <line x1="57" y1="44" x2="61" y2="53" stroke="currentColor" stroke-width="1.8"/>
+        <!-- 360° 环绕旋转箭头 -->
+        <path d="M158 84 L168 78 L161 72" stroke="#ffd43b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="70" cy="73" rx="9" ry="11" stroke="currentColor" stroke-width="1.8" fill="#080713"/>
+        <ellipse cx="132" cy="69" rx="8.5" ry="10.5" stroke="currentColor" stroke-width="1.8" fill="#080713"/>
+      </svg>`;
+
     default:
       return '';
   }

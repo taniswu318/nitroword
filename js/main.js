@@ -20,7 +20,7 @@ import { audio } from './audio.js?v=3';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=21';
-import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=20';
+import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
 
 const POS_DISPLAY = { 'phr.': '短语', idiom: '习语', slang: '俚语' };
 function formatPosLabel(pos) {
@@ -97,6 +97,10 @@ const dom = {
   garageSubHint: $('#garage-sub-hint'),
   garageSubCount: $('#garage-sub-count'),
   garageSubGrid: $('#garage-sub-grid'),
+  garageStage: $('#garage-stage'),
+  garageShowroom3d: $('#garage-showroom-3d'),
+  garage3dViewport: $('#garage-3d-viewport'),
+  garage3dLoading: $('#garage-3d-loading'),
   garageCar: $('#garage-car'),
   garageEnergy: $('#garage-energy'),
   garageMilestone: $('#garage-milestone'),
@@ -185,6 +189,7 @@ const S = {
 
 function showScreen(name) {
   S.screen = name;
+  if (name !== 'garage') leaveShowroom3D();
   $$('.screen').forEach((el) => el.classList.toggle('active', el.id === `screen-${name}`));
   if (name === 'race') {
     raceCar.setConfig(store.equipped);
@@ -389,6 +394,7 @@ function init() {
   });
   dom.garageBack.addEventListener('click', () => {
     if (S.garageView !== 'hub') {
+      if (S.garageView === 'showroom3d') leaveShowroom3D();
       dom.garageSubGrid.scrollTop = 0;
       S.garageView = 'hub';
       S.previewConfig = { ...store.equipped };
@@ -1440,12 +1446,114 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
 /* ------------------------------------------------------------------ */
 
 const GARAGE_CATEGORIES = [
-  { id: 'car',     en: 'CARS',        name: '传奇座驾', icon: '🏎️', hint: '点击已拥有座驾立即出战；点击未解锁座驾可在展台实时预览或耗能解锁' },
-  { id: 'paint',   en: 'PAINT',       name: '涂装配色', icon: '🎨', hint: '自由切换车身金属漆与传奇全息涂装，实时预览反光质感' },
-  { id: 'spoiler', en: 'SPOILER',     name: '尾翼套件', icon: '🪽', hint: '装配碳纤鹅颈尾翼、液压气动翼与赛博光刃套件' },
-  { id: 'wheels',  en: 'WHEELS',      name: '轮毂样式', icon: '🛞', hint: '更换锻造竞速轮毂、越野铆钉轮与等离子磁能光环' },
-  { id: 'flame',   en: 'NITRO FLAME', name: '氮气尾焰', icon: '🔥', hint: '切换氮气加速时的排气管喷焰色彩与音爆特效' },
+  { id: 'car',        en: 'CARS',        name: '传奇座驾',    icon: '🏎️', hint: '点击已拥有座驾立即出战；点击未解锁座驾可在展台实时预览或耗能解锁' },
+  { id: 'showroom3d', en: '3D SHOWROOM', name: '3D 殿堂展厅', icon: '💎', isShowroom3D: true, hint: '360° 自由拖拽检视合金车模清漆光影、双层鹅颈尾翼与动态氮气尾焰' },
+  { id: 'paint',      en: 'PAINT',       name: '涂装配色',    icon: '🎨', hint: '自由切换车身金属漆与传奇全息涂装，实时预览反光质感' },
+  { id: 'spoiler',    en: 'SPOILER',     name: '尾翼套件',    icon: '🪽', hint: '装配碳纤鹅颈尾翼、液压气动翼与赛博光刃套件' },
+  { id: 'wheels',     en: 'WHEELS',      name: '轮毂样式',    icon: '🛞', hint: '更换锻造竞速轮毂、越野铆钉轮与等离子磁能光环' },
+  { id: 'flame',      en: 'NITRO FLAME', name: '氮气尾焰',    icon: '🔥', hint: '切换氮气加速时的排气管喷焰色彩与音爆特效' },
 ];
+
+let garage3dInstance = null;
+let garage3dLoadingPromise = null;
+let garage3dControlsBound = false;
+
+function bindShowroom3DControls() {
+  if (garage3dControlsBound || !dom.garageShowroom3d) return;
+  garage3dControlsBound = true;
+
+  const paintBtns = dom.garageShowroom3d.querySelectorAll('[data-s3d-paint]');
+  paintBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      paintBtns.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (garage3dInstance) garage3dInstance.setPaint(btn.dataset.s3dPaint);
+      audio.combo(2);
+    });
+  });
+
+  const camBtns = dom.garageShowroom3d.querySelectorAll('[data-s3d-cam]');
+  camBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      camBtns.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (garage3dInstance) garage3dInstance.setCameraPreset(btn.dataset.s3dCam);
+    });
+  });
+
+  dom.garage3dViewport.addEventListener('pointerdown', () => {
+    camBtns.forEach((b) => b.classList.remove('active'));
+  });
+
+  dom.garageShowroom3d.querySelectorAll('[data-s3d-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(next));
+      if (!garage3dInstance) return;
+      const kind = btn.dataset.s3dToggle;
+      if (kind === 'spoiler') garage3dInstance.setSpoilerVisible(next);
+      else if (kind === 'flame') garage3dInstance.setFlameVisible(next);
+      else if (kind === 'spin') {
+        garage3dInstance.setWheelSpinning(next);
+        if (next) audio.nitro();
+      } else if (kind === 'autorotate') {
+        garage3dInstance.setAutoRotate(next);
+      }
+    });
+  });
+}
+
+async function enterShowroom3D() {
+  dom.garageBack.textContent = '← 返回车库';
+  dom.garageKicker.textContent = 'GARAGE · 3D SHOWROOM';
+  dom.garageTitle.textContent = '3D 殿堂展厅';
+  dom.garageStage.classList.add('hidden');
+  dom.garageHub.classList.add('hidden');
+  dom.garageSub.classList.add('hidden');
+  dom.garageShowroom3d.classList.remove('hidden');
+
+  bindShowroom3DControls();
+
+  if (garage3dInstance) {
+    dom.garage3dLoading.classList.add('hidden');
+    garage3dInstance.resume();
+    requestAnimationFrame(() => garage3dInstance && garage3dInstance.resize());
+    return;
+  }
+
+  if (garage3dLoadingPromise) return;
+  dom.garage3dLoading.classList.remove('hidden');
+
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=5')
+    .then(({ HypercarGarage3D }) => {
+      garage3dInstance = new HypercarGarage3D(dom.garage3dViewport, {
+        paint: 'cyber-purple',
+        spoilerVisible: true,
+        flameVisible: true,
+        wheelSpinning: false,
+        autoRotate: true,
+      });
+      window.garage3D = garage3dInstance;
+      dom.garage3dLoading.classList.add('hidden');
+      if (S.screen !== 'garage' || S.garageView !== 'showroom3d') {
+        garage3dInstance.pause();
+      } else {
+        requestAnimationFrame(() => garage3dInstance && garage3dInstance.resize());
+      }
+    })
+    .catch((err) => {
+      console.error('3D 展厅加载失败:', err);
+      dom.garage3dLoading.innerHTML = '<span>3D 渲染引擎加载受阻，请检查网络连接后重试</span>';
+    })
+    .finally(() => {
+      garage3dLoadingPromise = null;
+    });
+}
+
+function leaveShowroom3D() {
+  if (dom.garageShowroom3d) dom.garageShowroom3d.classList.add('hidden');
+  if (garage3dInstance) garage3dInstance.pause();
+}
 
 function rarityBadge(rarityKey) {
   const r = RARITIES[rarityKey] || RARITIES.common;
@@ -1583,6 +1691,28 @@ function renderGarageHub() {
   dom.garageSub.classList.add('hidden');
 
   dom.garageHubGrid.innerHTML = GARAGE_CATEGORIES.map((cat) => {
+    if (cat.isShowroom3D) {
+      const artMarkup = renderHubCategoryArt('showroom3d');
+      return `<button type="button" class="hub-card is-showroom3d" data-garage-cat="${cat.id}">
+        <div class="hub-card-art">${artMarkup}</div>
+        <div class="hub-card-main">
+          <div class="hub-card-top">
+            <span class="hub-icon">${cat.icon}</span>
+            <div class="hub-badges">
+              <span class="hub-3d-badge">360° 实时光影</span>
+              <span class="hub-count">3D 专馆</span>
+            </div>
+          </div>
+          <div class="hub-title-en">${cat.en}</div>
+          <div class="hub-title-cn">${cat.name}</div>
+        </div>
+        <div class="hub-card-foot">
+          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#ffd54a,#9333ea)"></span>赛博暴龙 GT-X</span>
+          <span class="hub-enter">进入鉴赏 →</span>
+        </div>
+      </button>`;
+    }
+
     const list = getCategoryList(cat.id);
     let ownedCount = 0;
     let unlockableCount = 0;
@@ -1706,6 +1836,14 @@ function renderGarageSub(catId) {
 function renderGarage() {
   dom.garageEnergy.textContent = store.energy.toLocaleString('en-US');
   dom.garageMilestone.textContent = store.clearedCount;
+
+  if (S.garageView === 'showroom3d') {
+    enterShowroom3D();
+    return;
+  }
+
+  leaveShowroom3D();
+  dom.garageStage.classList.remove('hidden');
   garageCar.setConfig(S.previewConfig || store.equipped);
   renderGarageStageInfo();
 

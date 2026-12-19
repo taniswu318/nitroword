@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#070611">
+  <title>赛博暴龙 GT-X · 3D 传奇车库原型 | NitroWord</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --void: #070611;
+      --dock-bg: rgba(14, 13, 29, 0.78);
+      --dock-border: rgba(255, 255, 255, 0.14);
+      --ink: #f8fafc;
+      --muted: #9aa5c4;
+      --gilded: #ffd54a;
+      --arc-cyan: #00e5ff;
+      --crimson: #ff0055;
+      --cut-dock: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+      --cut-chip: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--void);
+      color: var(--ink);
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #viewport-3d {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #viewport-3d:active {
+      cursor: grabbing;
+    }
+
+    #viewport-3d canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 顶部左侧展车铭牌 */
+    .hud-header {
+      position: fixed;
+      top: 22px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .brand-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      background: rgba(16, 15, 34, 0.72);
+      border: 1px solid var(--dock-border);
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 600;
+      clip-path: var(--cut-chip);
+      backdrop-filter: blur(10px);
+      transition: color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .back-link:hover {
+      color: var(--ink);
+      border-color: var(--arc-cyan);
+    }
+
+    .rarity-tag {
+      padding: 3px 9px;
+      background: rgba(255, 213, 74, 0.16);
+      border: 1px solid rgba(255, 213, 74, 0.45);
+      color: var(--gilded);
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .car-title {
+      font-family: "Arial Black", "Helvetica Neue", "PingFang SC", sans-serif;
+      font-size: clamp(22px, 2.6vw, 32px);
+      font-weight: 900;
+      letter-spacing: -0.01em;
+      line-height: 1.1;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65);
+    }
+
+    .car-sub {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    /* 顶部右侧快捷检视机位 */
+    .camera-pills {
+      position: fixed;
+      top: 22px;
+      right: 26px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--dock-bg);
+      border: 1px solid var(--dock-border);
+      padding: 6px 8px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      clip-path: var(--cut-dock);
+    }
+
+    .cam-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .cam-btn:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .cam-btn.active {
+      color: var(--arc-cyan);
+      border-color: rgba(0, 229, 255, 0.42);
+      background: rgba(0, 229, 255, 0.11);
+    }
+
+    /* 底部极简悬浮控制坞 */
+    .control-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 12px 20px;
+      background: var(--dock-bg);
+      border: 1px solid var(--dock-border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      clip-path: var(--cut-dock);
+      max-width: calc(100vw - 24px);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dock-label {
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 26px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    /* 金属车漆色卡按钮 */
+    .paint-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .paint-btn:hover {
+      color: var(--ink);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .paint-btn.active {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.11);
+      border-color: var(--gilded);
+      box-shadow: 0 0 16px rgba(255, 213, 74, 0.18);
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      display: inline-block;
+      box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.65);
+      flex-shrink: 0;
+    }
+
+    .swatch-purple {
+      background: radial-gradient(circle at 32% 30%, #d8b4fe, #4c1d95 65%, #1e073d);
+      border: 1.5px solid #ffd54a;
+    }
+
+    .swatch-gold {
+      background: radial-gradient(circle at 32% 30%, #fef08a, #eab308 62%, #78350f);
+      border: 1.5px solid #fffbeb;
+    }
+
+    .swatch-silver {
+      background: radial-gradient(circle at 32% 30%, #ffffff, #94a3b8 62%, #334155);
+      border: 1.5px solid #00e5ff;
+    }
+
+    /* 功能开关按钮 */
+    .toggle-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .toggle-btn:hover {
+      color: var(--ink);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .toggle-btn[aria-pressed="true"] {
+      color: var(--ink);
+      background: rgba(0, 229, 255, 0.13);
+      border-color: rgba(0, 229, 255, 0.52);
+    }
+
+    .toggle-btn.boost-toggle[aria-pressed="true"] {
+      background: rgba(255, 0, 85, 0.18);
+      border-color: #ff3b82;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(255, 0, 85, 0.28);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.26);
+      transition: background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .toggle-btn[aria-pressed="true"] .dot {
+      background: var(--arc-cyan);
+      box-shadow: 0 0 8px var(--arc-cyan);
+    }
+
+    .toggle-btn.boost-toggle[aria-pressed="true"] .dot {
+      background: #ff3b82;
+      box-shadow: 0 0 8px #ff3b82;
+    }
+
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--arc-cyan);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 820px) {
+      .hud-header { top: 14px; left: 14px; }
+      .camera-pills { top: 14px; right: 14px; padding: 4px 6px; }
+      .control-dock {
+        bottom: 12px;
+        padding: 10px 12px;
+        gap: 10px;
+      }
+      .dock-divider { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport-3d" aria-label="3D 超级跑车交互展台"></div>
+
+  <header class="hud-header">
+    <div class="brand-line">
+      <a class="back-link" href="./index.html" title="返回 2D 极速词力主控台">← 返回主控台</a>
+      <span class="rarity-tag">殿堂原型</span>
+    </div>
+    <h1 class="car-title">赛博暴龙 GT-X</h1>
+    <p class="car-sub">拖拽 360° 检视曲面清漆与机械结构 · 滚轮缩放微距细节</p>
+  </header>
+
+  <nav class="camera-pills" aria-label="检视视角切换">
+    <button type="button" class="cam-btn active" data-cam="front34">前侧 45°</button>
+    <button type="button" class="cam-btn" data-cam="side">正侧流线</button>
+    <button type="button" class="cam-btn" data-cam="rear34">车尾扩散</button>
+    <button type="button" class="cam-btn" data-cam="closeup">轮毂微距</button>
+  </nav>
+
+  <section class="control-dock" aria-label="车漆与套件控制台">
+    <div class="dock-group" role="group" aria-label="金属车漆配色">
+      <span class="dock-label">烤漆</span>
+      <button type="button" class="paint-btn active" data-paint="cyber-purple">
+        <span class="swatch swatch-purple" aria-hidden="true"></span>午夜赛博紫
+      </button>
+      <button type="button" class="paint-btn" data-paint="golden-rex">
+        <span class="swatch swatch-gold" aria-hidden="true"></span>暴龙电镀金
+      </button>
+      <button type="button" class="paint-btn" data-paint="titanium-cyan">
+        <span class="swatch swatch-silver" aria-hidden="true"></span>极光液态银
+      </button>
+    </div>
+
+    <div class="dock-divider" aria-hidden="true"></div>
+
+    <div class="dock-group" role="group" aria-label="动态结构开关">
+      <button type="button" class="toggle-btn" id="btn-spoiler" aria-pressed="true">
+        <span class="dot" aria-hidden="true"></span>GT 尾翼
+      </button>
+      <button type="button" class="toggle-btn" id="btn-flame" aria-pressed="true">
+        <span class="dot" aria-hidden="true"></span>氮气尾焰
+      </button>
+      <button type="button" class="toggle-btn boost-toggle" id="btn-spin" aria-pressed="false">
+        <span class="dot" aria-hidden="true"></span>车轮飞驰
+      </button>
+      <button type="button" class="toggle-btn" id="btn-autorotate" aria-pressed="true">
+        <span class="dot" aria-hidden="true"></span>自动巡航
+      </button>
+    </div>
+  </section>
+
+  <script type="module">
+    import { HypercarGarage3D } from './js/car-3d-prototype.js?v=5';
+
+    const viewport = document.getElementById('viewport-3d');
+    const garage = new HypercarGarage3D(viewport, {
+      paint: 'cyber-purple',
+      spoilerVisible: true,
+      flameVisible: true,
+      wheelSpinning: false,
+      autoRotate: true,
+    });
+
+    // 挂载至全局以便调试与自动化多角度验收
+    window.garage3D = garage;
+
+    // 1. 切换 3 款金属烤漆配色
+    const paintBtns = document.querySelectorAll('[data-paint]');
+    paintBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        paintBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        garage.setPaint(btn.dataset.paint);
+      });
+    });
+
+    // 2. 开关双层 GT 鹅颈尾翼 / 氮气等离子尾焰 / 车轮高速旋转 / 自动巡航
+    function bindToggle(id, handler) {
+      const btn = document.getElementById(id);
+      btn.addEventListener('click', () => {
+        const next = btn.getAttribute('aria-pressed') !== 'true';
+        btn.setAttribute('aria-pressed', String(next));
+        handler(next);
+      });
+      return btn;
+    }
+
+    bindToggle('btn-spoiler', (on) => garage.setSpoilerVisible(on));
+    bindToggle('btn-flame', (on) => garage.setFlameVisible(on));
+    bindToggle('btn-spin', (on) => garage.setWheelSpinning(on));
+    const autoBtn = bindToggle('btn-autorotate', (on) => garage.setAutoRotate(on));
+
+    // 3. 快捷视角检视（切换到固定检视视角时暂停自动巡航以便细致观察贴合度）
+    const camBtns = document.querySelectorAll('[data-cam]');
+    camBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        camBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        garage.setCameraPreset(btn.dataset.cam);
+      });
+    });
+
+    // 用户手动拖拽旋转展车时清除预设高亮（保持阻尼丝滑交互）
+    viewport.addEventListener('pointerdown', () => {
+      camBtns.forEach((b) => b.classList.remove('active'));
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1785 @@
+/**
+ * car-3d-prototype.js — Three.js 程序化高精度 3D 超级跑车与影棚展台模块
+ *
+ * 原型设定：GOLDEN REX // 赛博暴龙 GT-X（融合「黄金暴龙」与「赛博激光」视觉基因）
+ * 建模规范：
+ *   1. 主流线车身采用 THREE.Shape + bezierCurveTo + absarc 精确勾勒低趴侧面轮廓，
+ *      经 ExtrudeGeometry（开启 5 段平滑倒角 bevel）拉伸并经 toCreasedNormals 生成丝滑曲面法线。
+ *   2. 模块化高精组件：全包覆深色高反曲面座舱玻璃与内舱、双层碳纤鹅颈式 GT 尾翼、
+ *      立体外露刀锋 LED 大灯与内凹贯穿式发光尾灯带、五鳍文丘里后扩散器与双边四出钛合金排气、
+ *      四轮独立总成（旋转层：热熔宽胎 + 5组双辐条轮毂 + 中央锁止螺母；静止层：打孔通风刹车盘 + 六活塞卡钳）。
+ *   3. 动态双层半透明等离子尾焰（AdditiveBlending + 软羽化渐变贴图，层次分明零边界裁剪）。
+ *   4. RoomEnvironment + PMREMGenerator 影棚级金属清漆反射与深色霓虹旋转展台。
+ */
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ------------------------------------------------------------------ */
+/* 3 套典藏级金属烤漆配色方案                                          */
+/* ------------------------------------------------------------------ */
+
+export const PAINT_PRESETS = {
+  'cyber-purple': {
+    id: 'cyber-purple',
+    name: '午夜赛博紫 · 鎏金',
+    bodyColor: 0x380d75,
+    sheenColor: 0xd8b4fe,
+    accentColor: 0xffd54a,     // 24K 鎏金饰条与背脊
+    caliperColor: 0x00e5ff,    // 电弧青六活塞卡钳
+    rimColor: 0xeab308,        // 香槟金锻造轮毂
+    drlColor: 0x00e5ff,
+    neonColor: 0xb54cff,
+    flameOuter: [168, 85, 247],
+    flameMid: [0, 229, 255],
+    flameCore: [235, 250, 255],
+  },
+  'golden-rex': {
+    id: 'golden-rex',
+    name: '黄金暴龙 · 电镀金',
+    bodyColor: 0xd4940a,
+    sheenColor: 0xfff3b0,
+    accentColor: 0x1e222d,     // 曜石黑甲点缀
+    caliperColor: 0xff1744,    // 赛道烈红卡钳
+    rimColor: 0xfacc15,        // 电镀纯金轮毂
+    drlColor: 0xffe066,
+    neonColor: 0xffbe0b,
+    flameOuter: [249, 115, 22],
+    flameMid: [253, 224, 71],
+    flameCore: [255, 252, 235],
+  },
+  'titanium-cyan': {
+    id: 'titanium-cyan',
+    name: '极光液态银 · 青电弧',
+    bodyColor: 0x738296,
+    sheenColor: 0xf1f5f9,
+    accentColor: 0x00e5ff,     // 赛博青电弧饰条
+    caliperColor: 0xff6b00,    // 熔岩橙卡钳
+    rimColor: 0xdbe4ee,        // 切削拉丝银轮毂
+    drlColor: 0x38bdf8,
+    neonColor: 0x00e5ff,
+    flameOuter: [14, 165, 233],
+    flameMid: [56, 239, 255],
+    flameCore: [240, 253, 255],
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* 程序化纹理生成器（碳纤维编织 / 打孔刹车盘 / 等离子软羽化 / 地面暗影） */
+/* ------------------------------------------------------------------ */
+
+function createCarbonFiberTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#12141b';
+  ctx.fillRect(0, 0, size, size);
+
+  const cell = 16;
+  for (let y = 0; y < size; y += cell) {
+    for (let x = 0; x < size; x += cell) {
+      const shift = ((x / cell + y / cell) % 2) === 0;
+      const grad = ctx.createLinearGradient(x, y, x + cell, y + cell);
+      if (shift) {
+        grad.addColorStop(0, '#2e3342');
+        grad.addColorStop(0.5, '#1b1f29');
+        grad.addColorStop(1, '#0d0f15');
+      } else {
+        grad.addColorStop(0, '#10131a');
+        grad.addColorStop(0.5, '#252b38');
+        grad.addColorStop(1, '#141720');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 8);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createDrilledRotorTexture() {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  ctx.fillStyle = '#b8c0cc';
+  ctx.fillRect(0, 0, size, size);
+
+  for (let r = 80; r < 248; r += 2) {
+    const shade = 166 + Math.sin(r * 0.65) * 18;
+    ctx.strokeStyle = `rgb(${shade},${shade + 4},${shade + 10})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const arms = 10;
+  for (let i = 0; i < arms; i++) {
+    const baseAngle = (i / arms) * Math.PI * 2;
+    ctx.strokeStyle = '#303540';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    for (let step = 0; step <= 12; step++) {
+      const t = step / 12;
+      const rad = 122 + t * 110;
+      const ang = baseAngle + t * 0.28;
+      const px = cx + Math.cos(ang) * rad;
+      const py = cy + Math.sin(ang) * rad;
+      if (step === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    const holeAngleOffset = baseAngle + (Math.PI / arms);
+    for (let h = 0; h < 4; h++) {
+      const rad = 132 + h * 28;
+      const ang = holeAngleOffset + h * 0.085;
+      const hx = cx + Math.cos(ang) * rad;
+      const hy = cy + Math.sin(ang) * rad;
+      ctx.fillStyle = '#12151c';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 5.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * 生成柔和半透明等离子渐变纹理（喷口根部软淡入 -> 峰值能量 -> 尾端平滑归零，避免过曝死白）
+ */
+function createPlasmaGradientTexture(outerRgb, midRgb, coreRgb, isInner = false) {
+  const w = 256;
+  const h = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  const rgba = (rgb, a) => `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`;
+  const grad = ctx.createLinearGradient(0, 0, w, 0);
+
+  if (isInner) {
+    grad.addColorStop(0.0, rgba(coreRgb, 0.20));
+    grad.addColorStop(0.10, rgba(coreRgb, 0.82));
+    grad.addColorStop(0.32, rgba(midRgb, 0.62));
+    grad.addColorStop(0.68, rgba(midRgb, 0.18));
+    grad.addColorStop(1.0, rgba(outerRgb, 0.0));
+  } else {
+    grad.addColorStop(0.0, rgba(midRgb, 0.12));
+    grad.addColorStop(0.12, rgba(midRgb, 0.58));
+    grad.addColorStop(0.42, rgba(outerRgb, 0.44));
+    grad.addColorStop(0.76, rgba(outerRgb, 0.14));
+    grad.addColorStop(1.0, rgba(outerRgb, 0.0));
+  }
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createContactShadowTexture() {
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  ctx.clearRect(0, 0, w, h);
+  const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, 18, w * 0.5, h * 0.5, w * 0.48);
+  grad.addColorStop(0.0, 'rgba(0, 0, 0, 0.94)');
+  grad.addColorStop(0.56, 'rgba(0, 0, 0, 0.72)');
+  grad.addColorStop(0.84, 'rgba(0, 0, 0, 0.24)');
+  grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+
+  ctx.save();
+  ctx.scale(1.0, 0.5);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(w * 0.5, h * 1.0, w * 0.47, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  return new THREE.CanvasTexture(canvas);
+}
+
+function createTurntableSurfaceTexture() {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  const bg = ctx.createRadialGradient(cx, cy, 12, cx, cy, cx);
+  bg.addColorStop(0, '#161529');
+  bg.addColorStop(0.68, '#0e0d1c');
+  bg.addColorStop(1, '#080712');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+  for (let r = 36; r < 246; r += 18) {
+    ctx.lineWidth = r % 54 === 0 ? 1.5 : 0.8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/* ------------------------------------------------------------------ */
+/* 几何辅助：居中 Z 轴 + 曲面塑性 + 折角平滑法线 (toCreasedNormals)      */
+/* ------------------------------------------------------------------ */
+
+function centerExtrudeZ(geometry, depth) {
+  geometry.translate(0, 0, -depth * 0.5);
+  return geometry;
+}
+
+function smoothAutomotiveGeometry(geometry, creaseAngle = Math.PI * 0.34) {
+  geometry.computeVertexNormals();
+  return toCreasedNormals(geometry, creaseAngle);
+}
+
+function sculptBodyPlanform(geometry, fnZScale, fnYOffset = null) {
+  const pos = geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const nextZ = z * fnZScale(x, y);
+    pos.setZ(i, nextZ);
+    if (fnYOffset) {
+      pos.setY(i, y + fnYOffset(x, y, nextZ));
+    }
+  }
+  pos.needsUpdate = true;
+  return geometry;
+}
+
+/* ------------------------------------------------------------------ */
+/* 核心车身与高精结构件程序化构建                                      */
+/* ------------------------------------------------------------------ */
+
+const AXLE = {
+  frontX: 1.35,
+  frontY: 0.345,
+  frontR: 0.345,
+  frontZ: 0.875,
+  rearX: -1.32,
+  rearY: 0.365,
+  rearR: 0.365,
+  rearZ: 0.865,
+};
+
+function buildHypercarModel(materials) {
+  const carRoot = new THREE.Group();
+  carRoot.name = 'GoldenRexHypercar';
+
+  const chassisGroup = new THREE.Group();
+  carRoot.add(chassisGroup);
+
+  /* ================================================================
+     1. 流线型车身（THREE.Shape + bezierCurveTo + ExtrudeGeometry）
+     低趴侧面流线轮廓：锐利前唇、圆弧前后轮拱切口、座舱安装槽与快背车尾、
+     上翘鸭尾及内凹贯穿尾灯槽，5 段平滑倒角 + toCreasedNormals 消除折面感
+     ================================================================ */
+  const sillY = 0.165;  // bevelSize=0.035 外扩后底边离地 0.13m
+  const fArchR = 0.415; // bevelSize=0.035 内缩后轮拱净空半径 0.380 > 前胎 0.345
+  const rArchR = 0.435; // bevelSize=0.035 内缩后轮拱净空半径 0.400 > 后胎 0.365
+
+  const fDy = sillY - AXLE.frontY;
+  const fDx = Math.sqrt(fArchR * fArchR - fDy * fDy);
+  const fAlpha = Math.asin((AXLE.frontY - sillY) / fArchR);
+
+  const rDy = sillY - AXLE.rearY;
+  const rDx = Math.sqrt(rArchR * rArchR - rDy * rDy);
+  const rAlpha = Math.asin((AXLE.rearY - sillY) / rArchR);
+
+  const mainBodyShape = new THREE.Shape();
+  mainBodyShape.moveTo(AXLE.frontX + fDx, sillY);
+  // 锐利车头前唇与低趴破风鲨鱼鼻
+  mainBodyShape.bezierCurveTo(1.94, 0.162, 2.16, 0.168, 2.27, 0.205);
+  mainBodyShape.bezierCurveTo(2.31, 0.235, 2.27, 0.30, 2.14, 0.385);
+  // 前机盖流线弧坡至前翼子板肩部
+  mainBodyShape.bezierCurveTo(1.92, 0.52, 1.64, 0.66, 1.35, 0.705);
+  // 过渡至座舱下腰线（为全包覆深色玻璃座舱留出纯净侧窗下沿，避免车漆遮挡侧窗）
+  mainBodyShape.bezierCurveTo(1.14, 0.715, 0.96, 0.725, 0.78, 0.728);
+  mainBodyShape.bezierCurveTo(0.32, 0.705, -0.18, 0.725, -0.62, 0.79);
+  // 快背溜背车尾背脊与上翘鸭尾（Kammback Kick-up Tail）
+  mainBodyShape.bezierCurveTo(-0.98, 0.855, -1.42, 0.85, -1.78, 0.845);
+  mainBodyShape.bezierCurveTo(-1.96, 0.845, -2.10, 0.88, -2.21, 0.905);
+  // 车尾内凹贯穿灯槽（向内退至 x=-2.08，令贯穿式尾灯带完整外露且受鸭尾遮檐映衬）
+  mainBodyShape.lineTo(-2.20, 0.83);
+  mainBodyShape.bezierCurveTo(-2.09, 0.80, -2.08, 0.68, -2.15, 0.58);
+  // 后保险杠下切衔接后轮拱后端
+  mainBodyShape.bezierCurveTo(-2.15, 0.40, -1.96, 0.22, AXLE.rearX - rDx, sillY);
+  // 圆弧后轮拱切口
+  mainBodyShape.absarc(AXLE.rearX, AXLE.rearY, rArchR, Math.PI + rAlpha, -rAlpha, true);
+  // 侧裙底沿
+  mainBodyShape.lineTo(AXLE.frontX - fDx, sillY);
+  // 圆弧前轮拱切口
+  mainBodyShape.absarc(AXLE.frontX, AXLE.frontY, fArchR, Math.PI + fAlpha, -fAlpha, true);
+
+  const mainDepth = 1.62;
+  let mainBodyGeo = new THREE.ExtrudeGeometry(mainBodyShape, {
+    depth: mainDepth,
+    steps: 18,
+    curveSegments: 48,
+    bevelEnabled: true,
+    bevelThickness: 0.085,
+    bevelSize: 0.035,
+    bevelSegments: 5,
+  });
+  centerExtrudeZ(mainBodyGeo, mainDepth);
+
+  sculptBodyPlanform(
+    mainBodyGeo,
+    (x) => {
+      const fBulge = Math.exp(-Math.pow((x - 1.32) / 0.65, 2)) * 0.065;
+      const rBulge = Math.exp(-Math.pow((x + 1.28) / 0.70, 2)) * 0.085;
+      const waistPinch = -Math.exp(-Math.pow((x - 0.08) / 0.68, 2)) * 0.055;
+      const noseTaper = x > 1.50 ? -Math.pow((x - 1.50) / 0.90, 1.45) * 0.16 : 0;
+      const tailTaper = x < -1.85 ? -Math.pow((-1.85 - x) / 0.60, 1.35) * 0.05 : 0;
+      return 1.0 + fBulge + rBulge + waistPinch + noseTaper + tailTaper;
+    },
+    (x, y, z) => {
+      // 平滑横向机盖弧度（无尖锐凹坑，消除机盖表面暗点）
+      if (x > 0.85 && y > 0.42) {
+        const hoodT = THREE.MathUtils.clamp((x - 0.85) / 1.40, 0, 1);
+        const normZ = Math.abs(z) / 0.92;
+        return -normZ * normZ * 0.032 * hoodT;
+      }
+      return 0;
+    }
+  );
+  mainBodyGeo = smoothAutomotiveGeometry(mainBodyGeo, Math.PI * 0.36);
+
+  const mainBodyMesh = new THREE.Mesh(mainBodyGeo, materials.bodyPaint);
+  mainBodyMesh.castShadow = true;
+  mainBodyMesh.receiveShadow = true;
+  chassisGroup.add(mainBodyMesh);
+
+  /* ================================================================
+     1B. 宽体前后翼子板肩甲（内侧深嵌车身 0.35m 彻底消除轮眉接缝裂隙）
+     ================================================================ */
+  for (const side of [-1, 1]) {
+    // 后宽体肌肉肩甲
+    const rearHaunchShape = new THREE.Shape();
+    rearHaunchShape.moveTo(-0.36, 0.21);
+    rearHaunchShape.bezierCurveTo(-0.24, 0.45, -0.34, 0.68, -0.64, 0.78);
+    rearHaunchShape.bezierCurveTo(-1.02, 0.86, -1.52, 0.86, -2.02, 0.80);
+    rearHaunchShape.bezierCurveTo(-2.14, 0.68, -2.13, 0.44, -1.94, 0.22);
+    rearHaunchShape.lineTo(AXLE.rearX - rDx - 0.015, 0.185);
+    rearHaunchShape.absarc(AXLE.rearX, AXLE.rearY, rArchR + 0.006, Math.PI + rAlpha, -rAlpha, true);
+    rearHaunchShape.closePath();
+
+    let rHaunchGeo = new THREE.ExtrudeGeometry(rearHaunchShape, {
+      depth: 0.34,
+      steps: 4,
+      curveSegments: 40,
+      bevelEnabled: true,
+      bevelThickness: 0.055,
+      bevelSize: 0.024,
+      bevelSegments: 5,
+    });
+    centerExtrudeZ(rHaunchGeo, 0.34);
+    rHaunchGeo = smoothAutomotiveGeometry(rHaunchGeo, Math.PI * 0.36);
+
+    const rHaunch = new THREE.Mesh(rHaunchGeo, materials.bodyPaint);
+    rHaunch.position.z = side * 0.79; // 外沿延伸至 ±1.015，内沿深嵌至 ±0.565 零接缝
+    rHaunch.castShadow = true;
+    rHaunch.receiveShadow = true;
+    chassisGroup.add(rHaunch);
+
+    // 前宽体翼子板轮眉（内侧深嵌至 ±0.52，顶部与机盖平滑齐平零缝隙）
+    const frontHaunchShape = new THREE.Shape();
+    frontHaunchShape.moveTo(AXLE.frontX + fDx + 0.015, 0.185);
+    frontHaunchShape.bezierCurveTo(1.94, 0.21, 2.06, 0.33, 1.95, 0.48);
+    frontHaunchShape.bezierCurveTo(1.76, 0.65, 1.44, 0.695, 1.04, 0.66);
+    frontHaunchShape.bezierCurveTo(0.82, 0.56, 0.76, 0.36, 0.86, 0.195);
+    frontHaunchShape.lineTo(AXLE.frontX - fDx - 0.015, 0.185);
+    frontHaunchShape.absarc(AXLE.frontX, AXLE.frontY, fArchR + 0.004, Math.PI + fAlpha, -fAlpha, true);
+    frontHaunchShape.closePath();
+
+    let fHaunchGeo = new THREE.ExtrudeGeometry(frontHaunchShape, {
+      depth: 0.38,
+      steps: 4,
+      curveSegments: 40,
+      bevelEnabled: true,
+      bevelThickness: 0.05,
+      bevelSize: 0.022,
+      bevelSegments: 5,
+    });
+    centerExtrudeZ(fHaunchGeo, 0.38);
+    fHaunchGeo = smoothAutomotiveGeometry(fHaunchGeo, Math.PI * 0.36);
+
+    const fHaunch = new THREE.Mesh(fHaunchGeo, materials.bodyPaint);
+    fHaunch.position.z = side * 0.76; // 外沿 ±1.00，内沿深嵌至 ±0.52 彻底消除12点钟方向空隙
+    fHaunch.castShadow = true;
+    fHaunch.receiveShadow = true;
+    chassisGroup.add(fHaunch);
+
+    // 侧门深邃碳纤进气风道
+    const scoopShape = new THREE.Shape();
+    scoopShape.moveTo(0.58, 0.24);
+    scoopShape.bezierCurveTo(0.40, 0.45, 0.08, 0.57, -0.44, 0.64);
+    scoopShape.lineTo(-0.56, 0.29);
+    scoopShape.closePath();
+
+    let scoopGeo = new THREE.ExtrudeGeometry(scoopShape, {
+      depth: 0.10,
+      bevelEnabled: true,
+      bevelThickness: 0.02,
+      bevelSize: 0.014,
+      bevelSegments: 3,
+    });
+    centerExtrudeZ(scoopGeo, 0.10);
+    scoopGeo = smoothAutomotiveGeometry(scoopGeo);
+    const scoopMesh = new THREE.Mesh(scoopGeo, materials.carbon);
+    scoopMesh.position.z = side * 0.855;
+    chassisGroup.add(scoopMesh);
+
+    // 黄金暴龙侧翼鎏金导流刀锋
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(0.68, 0.22);
+    bladeShape.bezierCurveTo(0.26, 0.35, -0.10, 0.47, -0.48, 0.65);
+    bladeShape.lineTo(-0.54, 0.60);
+    bladeShape.bezierCurveTo(-0.16, 0.41, 0.20, 0.30, 0.60, 0.19);
+    bladeShape.closePath();
+
+    let bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+      depth: 0.04,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.008,
+      bevelSegments: 3,
+    });
+    centerExtrudeZ(bladeGeo, 0.04);
+    bladeGeo = smoothAutomotiveGeometry(bladeGeo);
+    const bladeMesh = new THREE.Mesh(bladeGeo, materials.accentMetal);
+    bladeMesh.position.z = side * 0.92;
+    bladeMesh.castShadow = true;
+    chassisGroup.add(bladeMesh);
+  }
+
+  // 四轮轮拱深黑防穿帮内衬（仅包覆左右轮腔区 z=±0.56..±0.94，严禁穿透中央低趴机盖！）
+  const buildArchLiner = (cx, cy, radius) => {
+    for (const side of [-1, 1]) {
+      const linerGeo = new THREE.CylinderGeometry(radius, radius, 0.34, 32, 1, false, -0.25, Math.PI + 0.5);
+      linerGeo.rotateX(Math.PI * 0.5);
+      const liner = new THREE.Mesh(linerGeo, materials.matteUnderbody);
+      liner.position.set(cx, cy - 0.015, side * 0.76);
+      chassisGroup.add(liner);
+    }
+  };
+  buildArchLiner(AXLE.frontX, AXLE.frontY, 0.362);
+  buildArchLiner(AXLE.rearX, AXLE.rearY, 0.382);
+
+  /* ================================================================
+     2. 独立全包覆战斗机水滴座舱玻璃（前挡风 + 两侧深色高反侧窗 + 溜背车顶盖）
+     ================================================================ */
+  const canopyShape = new THREE.Shape();
+  canopyShape.moveTo(0.98, 0.69);
+  canopyShape.bezierCurveTo(0.76, 0.85, 0.44, 1.02, 0.08, 1.085);
+  canopyShape.bezierCurveTo(-0.28, 1.10, -0.72, 1.01, -1.16, 0.88);
+  canopyShape.lineTo(-1.12, 0.76);
+  canopyShape.bezierCurveTo(-0.58, 0.71, 0.16, 0.68, 0.98, 0.69);
+  canopyShape.closePath();
+
+  const canopyDepth = 1.24;
+  let canopyGeo = new THREE.ExtrudeGeometry(canopyShape, {
+    depth: canopyDepth,
+    steps: 16,
+    curveSegments: 44,
+    bevelEnabled: true,
+    bevelThickness: 0.095,
+    bevelSize: 0.028,
+    bevelSegments: 5,
+  });
+  centerExtrudeZ(canopyGeo, canopyDepth);
+
+  sculptBodyPlanform(canopyGeo, (x, y) => {
+    const roofT = THREE.MathUtils.clamp((y - 0.71) / 0.39, 0, 1);
+    const tumblehome = 1.0 - roofT * roofT * 0.24;
+    const rearTaper = x < -0.25 ? 1.0 - Math.pow((-0.25 - x) / 1.15, 1.35) * 0.26 : 1.0;
+    const frontTaper = x > 0.45 ? 1.0 - Math.pow((x - 0.45) / 0.85, 1.25) * 0.14 : 1.0;
+    return tumblehome * rearTaper * frontTaper;
+  });
+  canopyGeo = smoothAutomotiveGeometry(canopyGeo, Math.PI * 0.4);
+
+  const canopyMesh = new THREE.Mesh(canopyGeo, materials.windshield);
+  canopyMesh.castShadow = true;
+  chassisGroup.add(canopyMesh);
+
+  // 溜背车顶烤漆顶盖脊（贴合水滴座舱顶部与后部快背C柱，保留完整深色前风挡与左右侧窗）
+  const roofCapShape = new THREE.Shape();
+  roofCapShape.moveTo(0.18, 1.072);
+  roofCapShape.bezierCurveTo(-0.22, 1.112, -0.74, 1.025, -1.32, 0.865);
+  roofCapShape.lineTo(-1.26, 0.825);
+  roofCapShape.bezierCurveTo(-0.72, 0.965, -0.22, 1.055, 0.16, 1.045);
+  roofCapShape.closePath();
+
+  let roofCapGeo = new THREE.ExtrudeGeometry(roofCapShape, {
+    depth: 0.72,
+    steps: 8,
+    curveSegments: 32,
+    bevelEnabled: true,
+    bevelThickness: 0.06,
+    bevelSize: 0.016,
+    bevelSegments: 4,
+  });
+  centerExtrudeZ(roofCapGeo, 0.72);
+  sculptBodyPlanform(roofCapGeo, (x) => {
+    return x < -0.3 ? 1.0 - Math.pow((-0.3 - x) / 1.25, 1.3) * 0.34 : 1.0;
+  });
+  roofCapGeo = smoothAutomotiveGeometry(roofCapGeo, Math.PI * 0.38);
+  const roofCapMesh = new THREE.Mesh(roofCapGeo, materials.bodyPaint);
+  roofCapMesh.castShadow = true;
+  chassisGroup.add(roofCapMesh);
+
+  // 座舱内部细节（运动桶椅头枕 + 赛博青发光仪表环，透过半透明高反挡风玻璃清晰可见）
+  const interiorGroup = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.28), materials.matteUnderbody);
+    seatBack.position.set(-0.14, 0.84, side * 0.25);
+    seatBack.rotation.z = 0.34;
+    interiorGroup.add(seatBack);
+
+    const headrestTrim = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.16), materials.accentMetal);
+    headrestTrim.position.set(-0.19, 0.97, side * 0.25);
+    headrestTrim.rotation.z = 0.34;
+    interiorGroup.add(headrestTrim);
+  }
+  const dashArc = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.025, 0.64), materials.drlEmissive);
+  dashArc.position.set(0.48, 0.80, 0);
+  interiorGroup.add(dashArc);
+  chassisGroup.add(interiorGroup);
+
+  // 引擎舱百叶窗与中央鎏金龙脊鲨鱼鳍
+  for (let i = 0; i < 4; i++) {
+    const t = i / 3;
+    const lx = -0.82 - t * 0.68;
+    const ly = 0.985 - t * 0.115;
+    const lw = 0.54 - t * 0.14;
+    const louver = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.024, lw), materials.carbon);
+    louver.position.set(lx, ly, 0);
+    louver.rotation.z = 0.17;
+    chassisGroup.add(louver);
+  }
+
+  const spineShape = new THREE.Shape();
+  spineShape.moveTo(-0.48, 1.055);
+  spineShape.bezierCurveTo(-0.88, 1.06, -1.32, 0.98, -1.78, 0.86);
+  spineShape.lineTo(-1.78, 0.82);
+  spineShape.lineTo(-0.48, 0.98);
+  spineShape.closePath();
+  let spineGeo = new THREE.ExtrudeGeometry(spineShape, {
+    depth: 0.024,
+    bevelEnabled: true,
+    bevelThickness: 0.007,
+    bevelSize: 0.005,
+    bevelSegments: 3,
+  });
+  centerExtrudeZ(spineGeo, 0.024);
+  spineGeo = smoothAutomotiveGeometry(spineGeo);
+  chassisGroup.add(new THREE.Mesh(spineGeo, materials.accentMetal));
+
+  // 外后视镜
+  for (const side of [-1, 1]) {
+    const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.022, 0.13), materials.carbon);
+    stalk.position.set(0.56, 0.785, side * 0.69);
+    stalk.rotation.x = side * -0.20;
+    stalk.rotation.y = side * -0.25;
+    chassisGroup.add(stalk);
+
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 0.095), materials.bodyPaint);
+    cap.position.set(0.53, 0.81, side * 0.77);
+    cap.rotation.y = side * -0.18;
+    cap.castShadow = true;
+    chassisGroup.add(cap);
+  }
+
+  /* ================================================================
+     3. 前碳纤风刀前唇、侧裙、五鳍文丘里后扩散器与双边四出钛合金尾管
+     ================================================================ */
+  const splitterShape = new THREE.Shape();
+  splitterShape.moveTo(1.74, -0.84);
+  splitterShape.lineTo(2.22, -0.78);
+  splitterShape.bezierCurveTo(2.38, -0.45, 2.38, 0.45, 2.22, 0.78);
+  splitterShape.lineTo(1.74, 0.84);
+  splitterShape.closePath();
+
+  let splitterGeo = new THREE.ExtrudeGeometry(splitterShape, {
+    depth: 0.026,
+    curveSegments: 28,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.01,
+    bevelSegments: 3,
+  });
+  splitterGeo.rotateX(Math.PI * 0.5);
+  splitterGeo = smoothAutomotiveGeometry(splitterGeo);
+  const splitterMesh = new THREE.Mesh(splitterGeo, materials.carbon);
+  splitterMesh.position.y = 0.132;
+  splitterMesh.castShadow = true;
+  chassisGroup.add(splitterMesh);
+
+  for (const side of [-1, 1]) {
+    const canardShape = new THREE.Shape();
+    canardShape.moveTo(2.04, 0.12);
+    canardShape.lineTo(2.31, 0.12);
+    canardShape.lineTo(2.23, 0.245);
+    canardShape.lineTo(2.00, 0.195);
+    canardShape.closePath();
+    let canardGeo = new THREE.ExtrudeGeometry(canardShape, {
+      depth: 0.016,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
+      bevelSegments: 2,
+    });
+    centerExtrudeZ(canardGeo, 0.016);
+    canardGeo = smoothAutomotiveGeometry(canardGeo);
+    const canard = new THREE.Mesh(canardGeo, materials.accentMetal);
+    canard.position.z = side * 0.81;
+    chassisGroup.add(canard);
+
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.036, 0.14), materials.carbon);
+    skirt.position.set(0.02, 0.132, side * 0.915);
+    skirt.castShadow = true;
+    chassisGroup.add(skirt);
+
+    const skirtTrim = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.012, 0.02), materials.accentMetal);
+    skirtTrim.position.set(0.02, 0.151, side * 0.98);
+    chassisGroup.add(skirtTrim);
+  }
+
+  const undertray = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.05, 1.56), materials.matteUnderbody);
+  undertray.position.set(0.04, 0.155, 0);
+  chassisGroup.add(undertray);
+
+  // 后部五鳍文丘里扩散器
+  const diffuserGroup = new THREE.Group();
+  const diffShellShape = new THREE.Shape();
+  diffShellShape.moveTo(-1.72, 0.14);
+  diffShellShape.lineTo(-2.22, 0.25);
+  diffShellShape.lineTo(-2.25, 0.46);
+  diffShellShape.lineTo(-1.76, 0.42);
+  diffShellShape.closePath();
+
+  let diffShellGeo = new THREE.ExtrudeGeometry(diffShellShape, {
+    depth: 1.58,
+    bevelEnabled: true,
+    bevelThickness: 0.03,
+    bevelSize: 0.015,
+    bevelSegments: 3,
+  });
+  centerExtrudeZ(diffShellGeo, 1.58);
+  diffShellGeo = smoothAutomotiveGeometry(diffShellGeo);
+  const diffShell = new THREE.Mesh(diffShellGeo, materials.carbon);
+  diffShell.castShadow = true;
+  diffuserGroup.add(diffShell);
+
+  for (const sz of [-0.66, -0.30, 0.0, 0.30, 0.66]) {
+    const finShape = new THREE.Shape();
+    finShape.moveTo(-1.76, 0.125);
+    finShape.lineTo(-2.25, 0.185);
+    finShape.lineTo(-2.29, 0.38);
+    finShape.lineTo(-1.84, 0.32);
+    finShape.closePath();
+    let finGeo = new THREE.ExtrudeGeometry(finShape, {
+      depth: 0.018,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
+      bevelSegments: 2,
+    });
+    centerExtrudeZ(finGeo, 0.018);
+    finGeo = smoothAutomotiveGeometry(finGeo);
+    const fin = new THREE.Mesh(finGeo, sz === 0 ? materials.accentMetal : materials.carbon);
+    fin.position.z = sz;
+    diffuserGroup.add(fin);
+  }
+
+  const rainLight = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.078, 0.05), materials.tailLightEmissive);
+  rainLight.position.set(-2.265, 0.28, 0);
+  diffuserGroup.add(rainLight);
+  chassisGroup.add(diffuserGroup);
+
+  // 双边双出钛合金排气尾管
+  const exhaustNozzles = [];
+  const exhaustZOffsets = [-0.55, -0.41, 0.41, 0.55];
+  const pipeLathePts = [
+    new THREE.Vector2(0.044, 0.0),
+    new THREE.Vector2(0.056, 0.0),
+    new THREE.Vector2(0.058, 0.15),
+    new THREE.Vector2(0.052, 0.175),
+    new THREE.Vector2(0.043, 0.175),
+    new THREE.Vector2(0.043, 0.02),
+  ];
+  const pipeGeo = new THREE.LatheGeometry(pipeLathePts, 32);
+  pipeGeo.rotateZ(Math.PI * 0.5);
+
+  const innerBoreGeo = new THREE.CylinderGeometry(0.042, 0.042, 0.14, 24);
+  innerBoreGeo.rotateZ(Math.PI * 0.5);
+
+  for (const ez of exhaustZOffsets) {
+    const pipeGroup = new THREE.Group();
+    pipeGroup.position.set(-2.14, 0.385, ez);
+
+    const outerSleeve = new THREE.Mesh(pipeGeo, materials.exhaustTitanium);
+    outerSleeve.castShadow = true;
+    pipeGroup.add(outerSleeve);
+
+    const innerBore = new THREE.Mesh(innerBoreGeo, materials.matteUnderbody);
+    innerBore.position.x = -0.07;
+    pipeGroup.add(innerBore);
+
+    const hotRingGeo = new THREE.TorusGeometry(0.039, 0.0045, 10, 24);
+    hotRingGeo.rotateY(Math.PI * 0.5);
+    const hotRing = new THREE.Mesh(hotRingGeo, materials.exhaustGlow);
+    hotRing.position.x = -0.155;
+    pipeGroup.add(hotRing);
+
+    chassisGroup.add(pipeGroup);
+    exhaustNozzles.push(new THREE.Vector3(-2.315, 0.385, ez));
+  }
+
+  /* ================================================================
+     4. 车头两侧纤细回旋镖激光 LED 大灯 & 车尾内凹贯穿式深红尾灯带
+     ================================================================ */
+  // 4A. 贴合前翼子板曲面的流线 Y 型刀锋激光灯带（精确浮于鼻翼曲面 +12mm，纤薄锐利不穿模）
+  for (const side of [-1, 1]) {
+    const headlampGroup = new THREE.Group();
+    headlampGroup.position.set(1.98, 0.498, side * 0.60);
+    headlampGroup.rotation.z = -0.42;          // 严格贴合前机盖下倾坡度
+    headlampGroup.rotation.y = side * -0.22;   // 顺应破风车鼻向两侧微掠
+    headlampGroup.rotation.x = side * 0.10;
+
+    // 纤薄熏黑碳纤灯框底衬
+    const trimBase = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.020, 0.135), materials.matteUnderbody);
+    headlampGroup.add(trimBase);
+
+    // 主远近光超薄白钻激光刃
+    const mainBlade = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.018, 0.044), materials.headlightEmissive);
+    mainBlade.position.set(0.01, 0.011, side * -0.024);
+    headlampGroup.add(mainBlade);
+
+    // 外侧分叉暴龙獠牙日间行车灯刃（Y-Shape Cyber DRL）
+    const outerFang = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.017, 0.030), materials.drlEmissive);
+    outerFang.position.set(0.035, 0.011, side * 0.034);
+    outerFang.rotation.y = side * 0.24;
+    headlampGroup.add(outerFang);
+
+    chassisGroup.add(headlampGroup);
+  }
+
+  // 4B. 车尾贯穿式深红激光尾灯带（嵌于内凹尾槽内，饱满深红不泛白，两端干净收边）
+  const tailBarGroup = new THREE.Group();
+  const tailBacking = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.092, 1.72), materials.matteUnderbody);
+  tailBacking.position.set(-2.14, 0.725, 0);
+  tailBarGroup.add(tailBacking);
+
+  const tailSegCount = 22;
+  const tailSpan = 1.72;
+  const segW = tailSpan / tailSegCount;
+  for (let i = 0; i < tailSegCount; i++) {
+    const zc = -tailSpan * 0.5 + (i + 0.5) * segW;
+    const nz = Math.abs(zc) / (tailSpan * 0.5);
+    const xc = -2.185 + nz * nz * 0.048;
+    const segMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.038, 0.026, segW + 0.004),
+      materials.tailLightEmissive
+    );
+    segMesh.position.set(xc, 0.732, zc);
+    tailBarGroup.add(segMesh);
+
+    if (nz > 0.24) {
+      const subSeg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.034, 0.013, segW + 0.003),
+        materials.tailLightEmissive
+      );
+      subSeg.position.set(xc + 0.005, 0.695, zc);
+      tailBarGroup.add(subSeg);
+    }
+  }
+
+  // 尾槽两端竖向折角收尾灯刃（严格收纳于尾槽内沿 z=±0.855，不刺破翼子板外侧）
+  for (const side of [-1, 1]) {
+    const outerClaw = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.078, 0.026), materials.tailLightEmissive);
+    outerClaw.position.set(-2.145, 0.712, side * 0.855);
+    outerClaw.rotation.z = 0.24;
+    tailBarGroup.add(outerClaw);
+  }
+  chassisGroup.add(tailBarGroup);
+
+  /* ================================================================
+     5. 双层碳纤维 GT 鹅颈式大尾翼（支架锚固后机盖 + 双层弧形翼片 + 侧端板）
+     ================================================================ */
+  const spoilerGroup = new THREE.Group();
+  spoilerGroup.name = 'GooseneckGTWing';
+
+  const pylonShape = new THREE.Shape();
+  pylonShape.moveTo(-1.56, 0.78);
+  pylonShape.bezierCurveTo(-1.67, 0.96, -1.82, 1.18, -1.96, 1.29);
+  pylonShape.bezierCurveTo(-2.05, 1.34, -2.14, 1.33, -2.16, 1.25);
+  pylonShape.lineTo(-2.12, 1.19);
+  pylonShape.lineTo(-2.02, 1.20);
+  pylonShape.bezierCurveTo(-2.03, 1.26, -1.96, 1.25, -1.88, 1.15);
+  pylonShape.bezierCurveTo(-1.76, 1.01, -1.67, 0.88, -1.65, 0.78);
+  pylonShape.closePath();
+
+  let pylonGeo = new THREE.ExtrudeGeometry(pylonShape, {
+    depth: 0.024,
+    curveSegments: 28,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.004,
+    bevelSegments: 3,
+  });
+  centerExtrudeZ(pylonGeo, 0.024);
+  pylonGeo = smoothAutomotiveGeometry(pylonGeo);
+
+  for (const side of [-1, 1]) {
+    const pz = side * 0.34;
+    const pylon = new THREE.Mesh(pylonGeo, materials.carbon);
+    pylon.position.z = pz;
+    pylon.castShadow = true;
+    spoilerGroup.add(pylon);
+
+    // CNC 底座锚固法兰（严丝合缝贴合在后机盖表面 y=0.852）
+    const flange = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.032, 0.064), materials.accentMetal);
+    flange.position.set(-1.61, 0.852, pz);
+    flange.rotation.z = 0.04;
+    spoilerGroup.add(flange);
+  }
+
+  const wingSpan = 1.88;
+  const buildAirfoilGeo = (chord, thickness, camberAngle) => {
+    const foil = new THREE.Shape();
+    foil.moveTo(chord * 0.5, 0);
+    foil.bezierCurveTo(chord * 0.25, -thickness * 0.85, -chord * 0.2, -thickness * 0.55, -chord * 0.5, 0.006);
+    foil.bezierCurveTo(-chord * 0.2, thickness * 0.35, chord * 0.22, thickness * 0.42, chord * 0.5, 0);
+
+    let geo = new THREE.ExtrudeGeometry(foil, {
+      depth: wingSpan,
+      steps: 24,
+      curveSegments: 24,
+      bevelEnabled: true,
+      bevelThickness: 0.006,
+      bevelSize: 0.003,
+      bevelSegments: 2,
+    });
+    centerExtrudeZ(geo, wingSpan);
+    geo.rotateZ(-camberAngle);
+
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const nz = Math.abs(z) / (wingSpan * 0.5);
+      const gullY = Math.sin(nz * Math.PI) * 0.026 - nz * nz * 0.012;
+      const sweepX = -nz * nz * 0.065;
+      pos.setX(i, x + sweepX);
+      pos.setY(i, y + gullY);
+    }
+    pos.needsUpdate = true;
+    return smoothAutomotiveGeometry(geo, Math.PI * 0.35);
+  };
+
+  const mainWingMesh = new THREE.Mesh(buildAirfoilGeo(0.27, 0.036, 0.14), materials.carbon);
+  mainWingMesh.position.set(-2.07, 1.205, 0);
+  mainWingMesh.castShadow = true;
+  spoilerGroup.add(mainWingMesh);
+
+  const upperFlapMesh = new THREE.Mesh(buildAirfoilGeo(0.145, 0.024, 0.34), materials.carbon);
+  upperFlapMesh.position.set(-2.225, 1.265, 0);
+  upperFlapMesh.castShadow = true;
+  spoilerGroup.add(upperFlapMesh);
+
+  for (const rz of [-0.52, 0.0, 0.52]) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.055, 0.012), materials.accentMetal);
+    rib.position.set(-2.16, 1.235, rz);
+    rib.rotation.z = -0.35;
+    spoilerGroup.add(rib);
+  }
+
+  const endplateShape = new THREE.Shape();
+  endplateShape.moveTo(-1.89, 1.13);
+  endplateShape.lineTo(-1.94, 1.28);
+  endplateShape.lineTo(-2.36, 1.35);
+  endplateShape.lineTo(-2.39, 1.15);
+  endplateShape.lineTo(-2.18, 1.07);
+  endplateShape.closePath();
+
+  let endplateGeo = new THREE.ExtrudeGeometry(endplateShape, {
+    depth: 0.016,
+    bevelEnabled: true,
+    bevelThickness: 0.004,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+  });
+  centerExtrudeZ(endplateGeo, 0.016);
+  endplateGeo = smoothAutomotiveGeometry(endplateGeo);
+
+  for (const side of [-1, 1]) {
+    const plate = new THREE.Mesh(endplateGeo, materials.carbon);
+    plate.position.z = side * (wingSpan * 0.5 + 0.008);
+    plate.castShadow = true;
+    spoilerGroup.add(plate);
+
+    const plateTrim = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.016, 0.008), materials.accentMetal);
+    plateTrim.position.set(-2.15, 1.31, side * (wingSpan * 0.5 + 0.02));
+    plateTrim.rotation.z = -0.16;
+    spoilerGroup.add(plateTrim);
+  }
+
+  chassisGroup.add(spoilerGroup);
+
+  /* ================================================================
+     6. 精细四轮总成（旋转轮组 spinGroup vs 固定制动层 fixedBrakeGroup）
+     ================================================================ */
+  const wheelSpinGroups = [];
+
+  const createWheelAssembly = ({ x, y, z, radius, width, isRear }) => {
+    const side = Math.sign(z);
+    const wheelRoot = new THREE.Group();
+    wheelRoot.position.set(x, y, z);
+
+    // -------- A. 旋转层（深灰哑光宽胎 + 5组双辐条合金轮毂 + 中心锁孔） --------
+    const spinGroup = new THREE.Group();
+    wheelRoot.add(spinGroup);
+    wheelSpinGroups.push(spinGroup);
+
+    const rimRadius = radius * 0.68;
+    const halfW = width * 0.5;
+    const sh = 0.026;
+
+    const tireProfile = [
+      new THREE.Vector2(rimRadius - 0.006, -halfW + 0.018),
+      new THREE.Vector2(rimRadius + 0.032, -halfW),
+      new THREE.Vector2(radius - sh, -halfW + 0.006),
+      new THREE.Vector2(radius, -halfW + sh + 0.008),
+      new THREE.Vector2(radius, halfW - sh - 0.008),
+      new THREE.Vector2(radius - sh, halfW - 0.006),
+      new THREE.Vector2(rimRadius + 0.032, halfW),
+      new THREE.Vector2(rimRadius - 0.006, halfW - 0.018),
+    ];
+    const tireGeo = new THREE.LatheGeometry(tireProfile, 60);
+    tireGeo.rotateX(Math.PI * 0.5);
+    const tireMesh = new THREE.Mesh(tireGeo, materials.rubberTire);
+    tireMesh.castShadow = true;
+    tireMesh.receiveShadow = true;
+    spinGroup.add(tireMesh);
+
+    const sidewallRingGeo = new THREE.RingGeometry(rimRadius + 0.026, rimRadius + 0.033, 52);
+    const sidewallRing = new THREE.Mesh(sidewallRingGeo, materials.accentMetal);
+    sidewallRing.position.z = side * (halfW + 0.001);
+    if (side < 0) sidewallRing.rotation.y = Math.PI;
+    spinGroup.add(sidewallRing);
+
+    const barrelPts = [
+      new THREE.Vector2(rimRadius - 0.016, -halfW + 0.022),
+      new THREE.Vector2(rimRadius + 0.005, -halfW + 0.014),
+      new THREE.Vector2(rimRadius + 0.005, halfW - 0.014),
+      new THREE.Vector2(rimRadius - 0.012, halfW - 0.014),
+      new THREE.Vector2(rimRadius - 0.024, halfW - 0.045),
+      new THREE.Vector2(rimRadius - 0.024, -halfW + 0.045),
+    ];
+    const barrelGeo = new THREE.LatheGeometry(barrelPts, 52);
+    barrelGeo.rotateX(Math.PI * 0.5);
+    const barrelMesh = new THREE.Mesh(barrelGeo, materials.alloyRim);
+    barrelMesh.castShadow = true;
+    spinGroup.add(barrelMesh);
+
+    const dishZ = side * (halfW - 0.038);
+    const hubZ = side * (halfW - 0.062);
+    const hubRadius = rimRadius * 0.29;
+    const spokeLen = rimRadius - 0.014 - hubRadius * 0.72;
+
+    const centerHubGeo = new THREE.CylinderGeometry(hubRadius, hubRadius * 1.08, 0.052, 32);
+    centerHubGeo.rotateX(Math.PI * 0.5);
+    const centerHub = new THREE.Mesh(centerHubGeo, materials.alloyRim);
+    centerHub.position.z = hubZ;
+    spinGroup.add(centerHub);
+
+    for (let g = 0; g < 5; g++) {
+      const groupAngle = (g / 5) * Math.PI * 2;
+      for (const pairSign of [-1, 1]) {
+        const spokeAngle = groupAngle + pairSign * 0.165;
+        const midR = hubRadius * 0.75 + spokeLen * 0.5;
+        const spokeGeo = new THREE.BoxGeometry(0.021, spokeLen, 0.023);
+        const spoke = new THREE.Mesh(spokeGeo, materials.alloyRim);
+
+        const sx = Math.cos(spokeAngle) * midR;
+        const sy = Math.sin(spokeAngle) * midR;
+        spoke.position.set(
+          sx + Math.cos(groupAngle + Math.PI * 0.5) * pairSign * -0.012,
+          sy + Math.sin(groupAngle + Math.PI * 0.5) * pairSign * -0.012,
+          (hubZ + dishZ) * 0.5
+        );
+        spoke.rotation.z = spokeAngle - Math.PI * 0.5 + pairSign * -0.07;
+        spoke.rotation.x = Math.sin(spokeAngle) * side * -0.14;
+        spoke.rotation.y = Math.cos(spokeAngle) * side * 0.14;
+        spoke.castShadow = true;
+        spinGroup.add(spoke);
+      }
+    }
+
+    const lockHexGeo = new THREE.CylinderGeometry(hubRadius * 0.56, hubRadius * 0.64, 0.026, 6);
+    lockHexGeo.rotateX(Math.PI * 0.5);
+    const lockNut = new THREE.Mesh(lockHexGeo, materials.caliperPaint);
+    lockNut.position.z = hubZ + side * 0.024;
+    spinGroup.add(lockNut);
+
+    const lockBoreGeo = new THREE.CylinderGeometry(hubRadius * 0.30, hubRadius * 0.24, 0.032, 20);
+    lockBoreGeo.rotateX(Math.PI * 0.5);
+    const lockBore = new THREE.Mesh(lockBoreGeo, materials.matteUnderbody);
+    lockBore.position.z = hubZ + side * 0.026;
+    spinGroup.add(lockBore);
+
+    // -------- B. 静止制动层（钻孔通风金属刹车盘 + 亮色卡钳，固定不随轮毂旋转） --------
+    const fixedBrakeGroup = new THREE.Group();
+    wheelRoot.add(fixedBrakeGroup);
+
+    const brakeZ = side * (halfW - 0.095);
+    const discRadius = rimRadius * 0.80;
+
+    const discGeo = new THREE.CylinderGeometry(discRadius, discRadius, 0.022, 48);
+    discGeo.rotateX(Math.PI * 0.5);
+    const discMesh = new THREE.Mesh(discGeo, materials.brakeDisc);
+    discMesh.position.z = brakeZ;
+    fixedBrakeGroup.add(discMesh);
+
+    const bellGeo = new THREE.CylinderGeometry(discRadius * 0.44, discRadius * 0.44, 0.028, 28);
+    bellGeo.rotateX(Math.PI * 0.5);
+    const bellMesh = new THREE.Mesh(bellGeo, materials.carbon);
+    bellMesh.position.z = brakeZ;
+    fixedBrakeGroup.add(bellMesh);
+
+    const calInner = discRadius * 0.58;
+    const calOuter = discRadius * 1.07;
+    const calSpan = 0.92;
+    const calCenterAng = isRear ? 0.35 : Math.PI - 0.35;
+
+    const calShape = new THREE.Shape();
+    calShape.absarc(0, 0, calOuter, calCenterAng - calSpan * 0.5, calCenterAng + calSpan * 0.5, false);
+    calShape.absarc(0, 0, calInner, calCenterAng + calSpan * 0.5, calCenterAng - calSpan * 0.5, true);
+    calShape.closePath();
+
+    let calGeo = new THREE.ExtrudeGeometry(calShape, {
+      depth: 0.056,
+      curveSegments: 24,
+      bevelEnabled: true,
+      bevelThickness: 0.008,
+      bevelSize: 0.007,
+      bevelSegments: 3,
+    });
+    centerExtrudeZ(calGeo, 0.056);
+    calGeo = smoothAutomotiveGeometry(calGeo);
+    const caliperMesh = new THREE.Mesh(calGeo, materials.caliperPaint);
+    caliperMesh.position.z = brakeZ + side * 0.006;
+    fixedBrakeGroup.add(caliperMesh);
+
+    carRoot.add(wheelRoot);
+  };
+
+  createWheelAssembly({ x: AXLE.frontX, y: AXLE.frontY, z: AXLE.frontZ, radius: AXLE.frontR, width: 0.275, isRear: false });
+  createWheelAssembly({ x: AXLE.frontX, y: AXLE.frontY, z: -AXLE.frontZ, radius: AXLE.frontR, width: 0.275, isRear: false });
+  createWheelAssembly({ x: AXLE.rearX, y: AXLE.rearY, z: AXLE.rearZ, radius: AXLE.rearR, width: 0.335, isRear: true });
+  createWheelAssembly({ x: AXLE.rearX, y: AXLE.rearY, z: -AXLE.rearZ, radius: AXLE.rearR, width: 0.335, isRear: true });
+
+  /* ================================================================
+     7. 动态双层半透明等离子尾焰特效（内窄外宽层次分明，软羽化无边界裁剪）
+     ================================================================ */
+  const flamesGroup = new THREE.Group();
+  flamesGroup.name = 'PlasmaExhaustFlames';
+  const flamePlumes = [];
+
+  const createPlumeGeometry = (baseR, length) => {
+    const segsX = 28;
+    const segsR = 24;
+    const geo = new THREE.CylinderGeometry(baseR * 0.08, baseR, length, segsR, segsX, true);
+    geo.translate(0, length * 0.5, 0);
+    geo.rotateZ(Math.PI * 0.5);
+
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i);
+      const py = pos.getY(i);
+      const pz = pos.getZ(i);
+      const t = THREE.MathUtils.clamp(-px / length, 0, 1);
+      // 柔和流线水滴轮廓（根部收敛贴合管口内径，中前段微膨胀，尾端纤细消散）
+      const envelope = Math.sin(Math.pow(t, 0.58) * Math.PI) * 1.15 + (1 - t) * 0.62;
+      const curR = Math.hypot(py, pz) || 1e-5;
+      const targetR = baseR * envelope * (1 - t * 0.72);
+      const scale = targetR / curR;
+      pos.setY(i, py * scale);
+      pos.setZ(i, pz * scale);
+      uv.setXY(i, t, uv.getY(i));
+    }
+    pos.needsUpdate = true;
+    uv.needsUpdate = true;
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  // 外层半透明宽幅等离子鞘 + 内层纤细高温聚变芯（避免双层叠加过曝成纯白块）
+  const outerPlumeGeo = createPlumeGeometry(0.038, 0.70);
+  const innerPlumeGeo = createPlumeGeometry(0.017, 0.44);
+  const shockRingGeo = new THREE.RingGeometry(0.006, 0.021, 24);
+  shockRingGeo.rotateY(-Math.PI * 0.5);
+
+  exhaustNozzles.forEach((nozzlePos, idx) => {
+    const unit = new THREE.Group();
+    unit.position.copy(nozzlePos);
+
+    const outerMesh = new THREE.Mesh(outerPlumeGeo, materials.flameOuter);
+    outerMesh.frustumCulled = false;
+    outerMesh.renderOrder = 10;
+    unit.add(outerMesh);
+
+    const innerMesh = new THREE.Mesh(innerPlumeGeo, materials.flameInner);
+    innerMesh.frustumCulled = false;
+    innerMesh.renderOrder = 11;
+    unit.add(innerMesh);
+
+    const shock1 = new THREE.Mesh(shockRingGeo, materials.flameShock);
+    shock1.position.x = -0.10;
+    shock1.renderOrder = 12;
+    unit.add(shock1);
+
+    const shock2 = new THREE.Mesh(shockRingGeo, materials.flameShock);
+    shock2.position.x = -0.22;
+    shock2.scale.setScalar(0.68);
+    shock2.renderOrder = 12;
+    unit.add(shock2);
+
+    flamesGroup.add(unit);
+    flamePlumes.push({
+      unit,
+      outerMesh,
+      innerMesh,
+      shock1,
+      shock2,
+      phase: idx * 1.41,
+    });
+  });
+
+  const flameLight = new THREE.PointLight(0xa855f7, 1.35, 2.4, 2.0);
+  flameLight.position.set(-2.55, 0.40, 0);
+  flamesGroup.add(flameLight);
+
+  chassisGroup.add(flamesGroup);
+
+  return {
+    carRoot,
+    chassisGroup,
+    spoilerGroup,
+    flamesGroup,
+    flamePlumes,
+    flameLight,
+    wheelSpinGroups,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 影棚展台与灯光系统（深色反光圆形旋转展台 + 霓虹光环 + 三点影棚布光） */
+/* ------------------------------------------------------------------ */
+
+function buildStudioStage(scene, materials, textures) {
+  const stageGroup = new THREE.Group();
+  stageGroup.name = 'ShowroomTurntable';
+
+  // 顶部深色高质感圆形展台（顶面精确位于 y = 0.000）
+  const podiumTop = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.26, 3.34, 0.14, 96),
+    materials.turntableTop
+  );
+  podiumTop.position.y = -0.07;
+  podiumTop.receiveShadow = true;
+  stageGroup.add(podiumTop);
+
+  const podiumBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.40, 3.56, 0.14, 96),
+    materials.turntableBase
+  );
+  podiumBase.position.y = -0.20;
+  podiumBase.receiveShadow = true;
+  stageGroup.add(podiumBase);
+
+  // 展台边缘微弱霓虹光环
+  const neonRingGeo = new THREE.TorusGeometry(3.31, 0.016, 16, 128);
+  neonRingGeo.rotateX(Math.PI * 0.5);
+  const neonRing = new THREE.Mesh(neonRingGeo, materials.stageNeon);
+  neonRing.position.y = -0.012;
+  stageGroup.add(neonRing);
+
+  const innerRingGeo = new THREE.TorusGeometry(2.68, 0.006, 10, 108);
+  innerRingGeo.rotateX(Math.PI * 0.5);
+  const innerRing = new THREE.Mesh(innerRingGeo, materials.stageNeonSubtle);
+  innerRing.position.y = 0.001;
+  stageGroup.add(innerRing);
+
+  // 车底接地接触暗影（Contact AO）
+  const aoPlaneGeo = new THREE.PlaneGeometry(4.90, 2.42);
+  aoPlaneGeo.rotateX(-Math.PI * 0.5);
+  const aoMat = new THREE.MeshBasicMaterial({
+    map: textures.contactShadow,
+    transparent: true,
+    opacity: 0.90,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  const aoMesh = new THREE.Mesh(aoPlaneGeo, aoMat);
+  aoMesh.position.set(-0.02, 0.002, 0);
+  stageGroup.add(aoMesh);
+
+  const floorGeo = new THREE.CircleGeometry(28, 64);
+  floorGeo.rotateX(-Math.PI * 0.5);
+  const floorMat = new THREE.MeshStandardMaterial({
+    color: 0x06050f,
+    roughness: 0.48,
+    metalness: 0.30,
+    envMapIntensity: 0.35,
+  });
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.position.y = -0.27;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  scene.add(stageGroup);
+
+  // ==================== 影棚三点布光（柔和无刺眼地板高光斑） ====================
+  const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x161233, 0.72);
+  scene.add(hemiLight);
+
+  // 主平行光（开启柔和阴影 PCFSoftShadowMap）
+  const keyLight = new THREE.DirectionalLight(0xfff8eb, 2.45);
+  keyLight.position.set(4.8, 7.2, 3.6);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.camera.near = 1.0;
+  keyLight.shadow.camera.far = 18.0;
+  const d = 3.6;
+  keyLight.shadow.camera.left = -d;
+  keyLight.shadow.camera.right = d;
+  keyLight.shadow.camera.top = d;
+  keyLight.shadow.camera.bottom = -d;
+  keyLight.shadow.bias = -0.0004;
+  keyLight.shadow.radius = 3.2;
+  scene.add(keyLight);
+
+  // 冷色调轮廓补光（Rim Light — 勾勒溜背车顶与宽体翼子板边缘）
+  const rimLight = new THREE.DirectionalLight(0x38bdf8, 2.15);
+  rimLight.position.set(-5.6, 3.6, -4.4);
+  scene.add(rimLight);
+
+  // 柔和侧向紫罗兰补光（平行光替代近距聚光灯，彻底消除展台地面局部过曝白斑）
+  const sideFillLight = new THREE.DirectionalLight(0xc084fc, 0.95);
+  sideFillLight.position.set(-3.2, 2.4, 5.2);
+  scene.add(sideFillLight);
+
+  return { stageGroup, neonRing, keyLight, rimLight };
+}
+
+/* ------------------------------------------------------------------ */
+/* 材质工厂（汽车清漆 MeshPhysicalMaterial）                           */
+/* ------------------------------------------------------------------ */
+
+function createMaterialSuite(preset, textures) {
+  return {
+    // 汽车烤漆清漆层（metalness: 0.75, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.06）
+    bodyPaint: new THREE.MeshPhysicalMaterial({
+      color: preset.bodyColor,
+      metalness: 0.75,
+      roughness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      sheen: 0.35,
+      sheenRoughness: 0.24,
+      sheenColor: new THREE.Color(preset.sheenColor),
+      envMapIntensity: 1.65,
+    }),
+
+    accentMetal: new THREE.MeshPhysicalMaterial({
+      color: preset.accentColor,
+      metalness: 0.92,
+      roughness: 0.16,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.8,
+    }),
+
+    carbon: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: textures.carbon,
+      roughness: 0.28,
+      metalness: 0.35,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.11,
+      envMapIntensity: 1.25,
+    }),
+
+    // 深色半透明镜面高反射座舱挡风玻璃（深曜石熏黑镜面反射）
+    windshield: new THREE.MeshPhysicalMaterial({
+      color: 0x010205,
+      metalness: 0.28,
+      roughness: 0.02,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.015,
+      transparent: true,
+      opacity: 0.92,
+      ior: 1.54,
+      reflectivity: 1.0,
+      envMapIntensity: 1.85,
+    }),
+
+    rubberTire: new THREE.MeshStandardMaterial({
+      color: 0x1b1d23,
+      roughness: 0.84,
+      metalness: 0.06,
+      envMapIntensity: 0.42,
+    }),
+
+    alloyRim: new THREE.MeshPhysicalMaterial({
+      color: preset.rimColor,
+      metalness: 0.92,
+      roughness: 0.15,
+      clearcoat: 0.75,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.75,
+    }),
+
+    brakeDisc: new THREE.MeshStandardMaterial({
+      color: 0xd8dee9,
+      map: textures.rotor,
+      metalness: 0.88,
+      roughness: 0.28,
+      bumpMap: textures.rotor,
+      bumpScale: 0.008,
+      envMapIntensity: 1.3,
+    }),
+
+    caliperPaint: new THREE.MeshPhysicalMaterial({
+      color: preset.caliperColor,
+      metalness: 0.45,
+      roughness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.4,
+    }),
+
+    exhaustTitanium: new THREE.MeshPhysicalMaterial({
+      color: 0xcbd5e1,
+      metalness: 0.95,
+      roughness: 0.15,
+      clearcoat: 0.6,
+      envMapIntensity: 1.8,
+    }),
+
+    exhaustGlow: new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+    }),
+
+    headlightEmissive: new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xe0f8ff,
+      emissiveIntensity: 3.6,
+      roughness: 0.08,
+    }),
+
+    drlEmissive: new THREE.MeshStandardMaterial({
+      color: preset.drlColor,
+      emissive: preset.drlColor,
+      emissiveIntensity: 3.0,
+      roughness: 0.12,
+    }),
+
+    tailLightEmissive: new THREE.MeshStandardMaterial({
+      color: 0x2a0004,
+      emissive: 0xff001a,
+      emissiveIntensity: 2.25,
+      roughness: 0.12,
+    }),
+
+    matteUnderbody: new THREE.MeshStandardMaterial({
+      color: 0x080a0f,
+      roughness: 0.92,
+      metalness: 0.08,
+    }),
+
+    flameOuter: new THREE.MeshBasicMaterial({
+      map: textures.plasmaOuter,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+
+    flameInner: new THREE.MeshBasicMaterial({
+      map: textures.plasmaInner,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+
+    flameShock: new THREE.MeshBasicMaterial({
+      color: 0xdff9ff,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+
+    turntableTop: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: textures.turntable,
+      metalness: 0.45,
+      roughness: 0.38,
+      clearcoat: 0.22,
+      clearcoatRoughness: 0.28,
+      envMapIntensity: 0.95,
+    }),
+
+    turntableBase: new THREE.MeshStandardMaterial({
+      color: 0x0c0b18,
+      metalness: 0.75,
+      roughness: 0.28,
+    }),
+
+    stageNeon: new THREE.MeshStandardMaterial({
+      color: preset.neonColor,
+      emissive: preset.neonColor,
+      emissiveIntensity: 2.0,
+      roughness: 0.2,
+    }),
+
+    stageNeonSubtle: new THREE.MeshStandardMaterial({
+      color: preset.neonColor,
+      emissive: preset.neonColor,
+      emissiveIntensity: 0.85,
+      transparent: true,
+      opacity: 0.5,
+    }),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 3D 车库展厅控制器                                                   */
+/* ------------------------------------------------------------------ */
+
+export class HypercarGarage3D {
+  constructor(container, options = {}) {
+    this.container = container;
+    this.state = {
+      paint: options.paint || 'cyber-purple',
+      spoilerVisible: options.spoilerVisible !== false,
+      flameVisible: options.flameVisible !== false,
+      wheelSpinning: Boolean(options.wheelSpinning),
+      autoRotate: options.autoRotate !== false,
+    };
+
+    this._disposed = false;
+    this._clock = new THREE.Clock();
+    this._elapsed = 0;
+    this._wheelOmega = 0;
+    this._spoilerBlend = this.state.spoilerVisible ? 1 : 0;
+    this._flameBlend = this.state.flameVisible ? 1 : 0;
+
+    this._initEngine();
+    this._initAssets();
+    this._bindEvents();
+    this._animate = this._animate.bind(this);
+    this._rafId = requestAnimationFrame(this._animate);
+  }
+
+  _initEngine() {
+    const width = this.container.clientWidth || window.innerWidth;
+    const height = this.container.clientHeight || window.innerHeight;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x070611);
+    this.scene.fog = new THREE.FogExp2(0x070611, 0.044);
+
+    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 80);
+    this.camera.position.set(4.55, 1.92, 4.85);
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(width, height);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.16;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.container.appendChild(this.renderer.domElement);
+
+    const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+    pmremGenerator.compileEquirectangularShader();
+    const roomEnv = new RoomEnvironment();
+    this._envRT = pmremGenerator.fromScene(roomEnv, 0.032);
+    this.scene.environment = this._envRT.texture;
+    this.scene.environmentIntensity = 1.22;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.055;
+    this.controls.target.set(0, 0.50, 0);
+    this.controls.minDistance = 2.8;
+    this.controls.maxDistance = 11.5;
+    this.controls.minPolarAngle = 0.16;
+    this.controls.maxPolarAngle = Math.PI * 0.482;
+    this.controls.enablePan = false;
+    this.controls.autoRotate = this.state.autoRotate;
+    this.controls.autoRotateSpeed = 1.05;
+    this.controls.update();
+  }
+
+  _initAssets() {
+    const preset = PAINT_PRESETS[this.state.paint] || PAINT_PRESETS['cyber-purple'];
+
+    this.textures = {
+      carbon: createCarbonFiberTexture(),
+      rotor: createDrilledRotorTexture(),
+      contactShadow: createContactShadowTexture(),
+      turntable: createTurntableSurfaceTexture(),
+      plasmaOuter: createPlasmaGradientTexture(preset.flameOuter, preset.flameMid, preset.flameCore, false),
+      plasmaInner: createPlasmaGradientTexture(preset.flameOuter, preset.flameMid, preset.flameCore, true),
+    };
+
+    this.materials = createMaterialSuite(preset, this.textures);
+    this.stage = buildStudioStage(this.scene, this.materials, this.textures);
+    this.car = buildHypercarModel(this.materials);
+    this.scene.add(this.car.carRoot);
+
+    this.car.flameLight.color.setRGB(
+      preset.flameOuter[0] / 255,
+      preset.flameOuter[1] / 255,
+      preset.flameOuter[2] / 255
+    );
+  }
+
+  _bindEvents() {
+    this._onResize = () => {
+      if (this._disposed) return;
+      const w = this.container.clientWidth;
+      const h = this.container.clientHeight;
+      if (w < 8 || h < 8) return;
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(w, h);
+    };
+    window.addEventListener('resize', this._onResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      this._resizeObserver = new ResizeObserver(() => this._onResize());
+      this._resizeObserver.observe(this.container);
+    }
+  }
+
+  resize() {
+    if (this._onResize) this._onResize();
+  }
+
+  pause() {
+    if (this._paused || this._disposed) return;
+    this._paused = true;
+    if (this._rafId) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
+  }
+
+  resume() {
+    if (this._disposed || !this._paused) return;
+    this._paused = false;
+    this._clock.getDelta(); // 清除暂停期间累积的时间差
+    this.resize();
+    this._rafId = requestAnimationFrame(this._animate);
+  }
+
+  setPaint(paintId) {
+    const preset = PAINT_PRESETS[paintId];
+    if (!preset) return;
+    this.state.paint = paintId;
+
+    this.materials.bodyPaint.color.setHex(preset.bodyColor);
+    this.materials.bodyPaint.sheenColor.setHex(preset.sheenColor);
+    this.materials.accentMetal.color.setHex(preset.accentColor);
+    this.materials.caliperPaint.color.setHex(preset.caliperColor);
+    this.materials.alloyRim.color.setHex(preset.rimColor);
+    this.materials.drlEmissive.color.setHex(preset.drlColor);
+    this.materials.drlEmissive.emissive.setHex(preset.drlColor);
+    this.materials.stageNeon.color.setHex(preset.neonColor);
+    this.materials.stageNeon.emissive.setHex(preset.neonColor);
+    this.materials.stageNeonSubtle.color.setHex(preset.neonColor);
+    this.materials.stageNeonSubtle.emissive.setHex(preset.neonColor);
+
+    const nextOuter = createPlasmaGradientTexture(preset.flameOuter, preset.flameMid, preset.flameCore, false);
+    const nextInner = createPlasmaGradientTexture(preset.flameOuter, preset.flameMid, preset.flameCore, true);
+    this.textures.plasmaOuter.dispose();
+    this.textures.plasmaInner.dispose();
+    this.textures.plasmaOuter = nextOuter;
+    this.textures.plasmaInner = nextInner;
+    this.materials.flameOuter.map = nextOuter;
+    this.materials.flameInner.map = nextInner;
+    this.materials.flameOuter.needsUpdate = true;
+    this.materials.flameInner.needsUpdate = true;
+
+    this.car.flameLight.color.setRGB(
+      preset.flameOuter[0] / 255,
+      preset.flameOuter[1] / 255,
+      preset.flameOuter[2] / 255
+    );
+  }
+
+  setSpoilerVisible(visible) {
+    this.state.spoilerVisible = Boolean(visible);
+  }
+
+  setFlameVisible(visible) {
+    this.state.flameVisible = Boolean(visible);
+  }
+
+  setWheelSpinning(spinning) {
+    this.state.wheelSpinning = Boolean(spinning);
+  }
+
+  setAutoRotate(enabled) {
+    this.state.autoRotate = Boolean(enabled);
+    this.controls.autoRotate = this.state.autoRotate;
+  }
+
+  setCameraPreset(presetName) {
+    const views = {
+      front34: { pos: [4.65, 1.88, 4.85], target: [-0.05, 0.50, 0] },
+      side:    { pos: [-0.12, 1.28, 8.15], target: [-0.12, 0.52, 0] },
+      rear34:  { pos: [-5.75, 2.15, 5.10], target: [-0.30, 0.55, 0] },
+      closeup: { pos: [2.25, 0.86, 2.55], target: [1.18, 0.38, 0.52] },
+    };
+    const v = views[presetName];
+    if (!v) return;
+    this.camera.position.set(v.pos[0], v.pos[1], v.pos[2]);
+    this.controls.target.set(v.target[0], v.target[1], v.target[2]);
+    this.controls.update();
+  }
+
+  _animate() {
+    if (this._disposed || this._paused) return;
+    this._rafId = requestAnimationFrame(this._animate);
+
+    const dt = Math.min(this._clock.getDelta(), 0.05);
+    this._elapsed += dt;
+    const t = this._elapsed;
+
+    // 1. 车轮高速旋转（仅外胎与5组双辐条旋转，内部钻孔刹车盘与亮色卡钳固定不动）
+    const targetOmega = this.state.wheelSpinning ? 36.0 : 0.0;
+    this._wheelOmega += (targetOmega - this._wheelOmega) * Math.min(1, dt * 5.5);
+
+    if (this._wheelOmega > 0.01) {
+      const dTheta = this._wheelOmega * dt;
+      for (const spinGrp of this.car.wheelSpinGroups) {
+        spinGrp.rotation.z -= dTheta;
+      }
+    }
+
+    const speedRatio = this._wheelOmega / 36.0;
+    this.car.chassisGroup.position.y = speedRatio * (Math.sin(t * 48.0) * 0.0014 - 0.0035);
+    this.car.chassisGroup.rotation.z = speedRatio * -0.0032;
+
+    // 2. 尾翼显隐
+    const targetSpoiler = this.state.spoilerVisible ? 1 : 0;
+    this._spoilerBlend += (targetSpoiler - this._spoilerBlend) * Math.min(1, dt * 14.0);
+    this.car.spoilerGroup.visible = this._spoilerBlend > 0.02;
+
+    // 3. 动态双层半透明等离子尾焰脉动
+    const targetFlame = this.state.flameVisible ? 1 : 0;
+    this._flameBlend += (targetFlame - this._flameBlend) * Math.min(1, dt * 12.0);
+    this.car.flamesGroup.visible = this._flameBlend > 0.01;
+
+    if (this.car.flamesGroup.visible) {
+      const boostMul = 1.0 + speedRatio * 0.55;
+      for (const plume of this.car.flamePlumes) {
+        const wave1 = Math.sin(t * 28.0 + plume.phase);
+        const wave2 = Math.cos(t * 43.0 + plume.phase * 1.7);
+        const jitter = 1.0 + wave1 * 0.12 + wave2 * 0.07;
+
+        const lenScale = this._flameBlend * boostMul * jitter;
+        const radScale = this._flameBlend * (0.94 + wave2 * 0.09 + speedRatio * 0.12);
+
+        plume.outerMesh.scale.set(lenScale, radScale, radScale);
+        plume.innerMesh.scale.set(
+          lenScale * (0.92 + wave1 * 0.07),
+          radScale * 0.85,
+          radScale * 0.85
+        );
+
+        plume.shock1.position.x = -0.10 * lenScale;
+        plume.shock2.position.x = -0.22 * lenScale;
+        const shockPulse = Math.max(0, 0.58 + wave1 * 0.25) * this._flameBlend;
+        plume.shock1.scale.setScalar(shockPulse * (0.9 + speedRatio * 0.2));
+        plume.shock2.scale.setScalar(shockPulse * 0.68);
+      }
+
+      this.materials.flameOuter.opacity = (0.56 + Math.sin(t * 34.0) * 0.10) * this._flameBlend;
+      this.materials.flameInner.opacity = (0.68 + Math.cos(t * 41.0) * 0.10) * this._flameBlend;
+      this.car.flameLight.intensity = (1.2 + speedRatio * 1.2 + Math.sin(t * 31.0) * 0.3) * this._flameBlend;
+    }
+
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  dispose() {
+    this._disposed = true;
+    if (this._rafId) cancelAnimationFrame(this._rafId);
+    window.removeEventListener('resize', this._onResize);
+    if (this._resizeObserver) this._resizeObserver.disconnect();
+    this.controls.dispose();
+    if (this._envRT) this._envRT.dispose();
+    this.renderer.dispose();
+  }
+}

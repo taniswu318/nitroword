@@ -1739,6 +1739,11 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 .hub-card.is-flame .hub-card-art {
   opacity: 0.44;
 }
+.hub-card.is-showroom3d .hub-card-art {
+  color: var(--gold);
+  right: 16px;
+  opacity: 0.52;
+}
 .hub-card:hover .hub-card-art {
   opacity: 0.74;
   transform: translate3d(-8px, -52%, 0) scale(1.06);
@@ -1755,7 +1760,8 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   display: block;
   height: auto;
 }
-.hub-art-svg.art-car { width: clamp(168px, 19vw, 232px); }
+.hub-art-svg.art-car { width: clamp(154px, 16vw, 198px); }
+.hub-art-svg.art-showroom3d { width: clamp(142px, 15vw, 176px); }
 .hub-art-svg.art-spoiler { width: 126px; }
 .hub-art-svg.art-wheels { width: 102px; }
 .hub-art-svg.art-flame { width: 132px; }
@@ -1781,12 +1787,28 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   box-shadow: none;
 }
 .hub-card.is-cars {
-  grid-column: span 3;
+  grid-column: span 2;
   border-left-color: var(--unite);
   background: linear-gradient(135deg, rgba(64, 14, 46, 0.92), rgba(18, 15, 40, 0.96));
 }
+.hub-card.is-showroom3d {
+  grid-column: span 2;
+  border-left-color: var(--gold);
+  border-color: rgba(255, 212, 59, 0.42);
+  background:
+    radial-gradient(ellipse 80% 90% at 88% 20%, rgba(168, 85, 247, 0.28), transparent 64%),
+    linear-gradient(135deg, rgba(54, 34, 14, 0.92), rgba(20, 14, 42, 0.96));
+}
+.hub-card.is-showroom3d:hover {
+  border-color: var(--gold);
+  box-shadow: 0 16px 40px rgba(255, 212, 59, 0.22);
+}
+.hub-card.is-showroom3d:hover .hub-card-art {
+  opacity: 0.92;
+  filter: drop-shadow(0 0 16px rgba(255, 212, 59, 0.45));
+}
 .hub-card.is-paint {
-  grid-column: span 3;
+  grid-column: span 2;
   border-left-color: var(--volt);
 }
 .hub-card:hover {
@@ -1831,7 +1853,17 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   color: var(--cyan);
 }
 .hub-card.is-cars .hub-title-en { color: var(--unite-hi); }
+.hub-card.is-showroom3d .hub-title-en { color: var(--gold); }
 .hub-card.is-paint .hub-title-en { color: var(--volt); }
+
+.hub-3d-badge {
+  padding: 5px 10px;
+  font: 900 12.5px/1 var(--body);
+  color: #1c1100;
+  background: linear-gradient(135deg, #ffe066, #f59e0b);
+  border-radius: 3px;
+  box-shadow: 0 0 14px rgba(255, 212, 59, 0.42);
+}
 .hub-title-cn {
   margin-top: 4px;
   font: 900 26px/1.15 var(--display);
@@ -2189,6 +2221,236 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 }
 
 /* ============================================================
+   车库独立新栏目：3D 殿堂展厅（内嵌全尺寸交互影棚）
+   ============================================================ */
+
+.garage-showroom-3d {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 360px;
+  margin: 14px 0 18px;
+  background: #070611;
+  border: 1.5px solid rgba(255, 212, 59, 0.36);
+  clip-path: var(--cut-md);
+  overflow: hidden;
+  user-select: none;
+}
+
+.showroom-3d-viewport {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.showroom-3d-viewport:active {
+  cursor: grabbing;
+}
+.showroom-3d-viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.showroom-3d-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(7, 6, 17, 0.86);
+  color: var(--muted);
+  font: 700 15px/1.4 var(--body);
+}
+.showroom-spinner {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 212, 59, 0.25);
+  border-top-color: var(--gold);
+  animation: s3dSpin 0.8s linear infinite;
+}
+@keyframes s3dSpin {
+  to { transform: rotate(360deg); }
+}
+
+.showroom-3d-plate {
+  position: absolute;
+  top: 18px;
+  left: 22px;
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.s3d-plate-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.s3d-model-code {
+  font: 900 13px/1 var(--mono);
+  letter-spacing: 1.8px;
+  color: var(--gold);
+}
+.s3d-model-name {
+  font: 900 clamp(22px, 2.5vw, 30px)/1.1 var(--display);
+  font-style: italic;
+  color: #ffffff;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.72);
+}
+.s3d-model-hint {
+  font: 600 13px/1.35 var(--body);
+  color: var(--muted);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+
+.showroom-3d-cams {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 7px;
+  background: rgba(14, 13, 30, 0.82);
+  border: 1px solid var(--line-bright);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  clip-path: var(--cut-sm);
+}
+.s3d-cam-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 11px;
+  font: 700 12.5px/1 var(--body);
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+.s3d-cam-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+.s3d-cam-btn.active {
+  color: var(--cyan);
+  border-color: rgba(0, 229, 255, 0.45);
+  background: rgba(0, 229, 255, 0.12);
+}
+
+.showroom-3d-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 10px 18px;
+  background: rgba(14, 13, 30, 0.84);
+  border: 1px solid var(--line-bright);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  clip-path: var(--cut-md);
+}
+.s3d-dock-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.s3d-dock-label {
+  font: 700 12.5px/1 var(--body);
+  color: var(--muted);
+  margin-right: 3px;
+}
+.s3d-dock-sep {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.15);
+}
+.s3d-paint-btn,
+.s3d-toggle-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--muted);
+  font: 700 12.5px/1 var(--body);
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+.s3d-paint-btn:hover,
+.s3d-toggle-btn:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.32);
+}
+.s3d-paint-btn.active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--gold);
+  box-shadow: 0 0 14px rgba(255, 212, 59, 0.2);
+}
+.s3d-swatch {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.s3d-swatch-purple {
+  background: radial-gradient(circle at 32% 30%, #d8b4fe, #4c1d95 65%, #1e073d);
+  border: 1.5px solid #ffd54a;
+}
+.s3d-swatch-gold {
+  background: radial-gradient(circle at 32% 30%, #fef08a, #eab308 62%, #78350f);
+  border: 1.5px solid #fffbeb;
+}
+.s3d-swatch-silver {
+  background: radial-gradient(circle at 32% 30%, #ffffff, #94a3b8 62%, #334155);
+  border: 1.5px solid #00e5ff;
+}
+
+.s3d-toggle-btn[aria-pressed="true"] {
+  color: #ffffff;
+  background: rgba(0, 229, 255, 0.14);
+  border-color: rgba(0, 229, 255, 0.55);
+}
+.s3d-toggle-btn.is-boost[aria-pressed="true"] {
+  background: rgba(255, 0, 85, 0.2);
+  border-color: var(--unite-hi);
+  box-shadow: 0 0 16px rgba(255, 0, 85, 0.3);
+}
+.s3d-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.26);
+}
+.s3d-toggle-btn[aria-pressed="true"] .s3d-dot {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+.s3d-toggle-btn.is-boost[aria-pressed="true"] .s3d-dot {
+  background: var(--unite-hi);
+  box-shadow: 0 0 8px var(--unite-hi);
+}
+
+/* ============================================================
    响应式适配
    ============================================================ */
 
@@ -2204,8 +2466,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .garage-preview::before { left: 50%; right: auto; transform: translateX(-50%); width: min(500px, 84%); }
   .garage-preview .car-svg { width: min(640px, 94%); max-height: 195px; }
   .garage-hub-grid { grid-template-columns: repeat(2, 1fr); }
-  .hub-card, .hub-card.is-cars, .hub-card.is-paint { grid-column: span 1; }
-  .hub-card.is-cars { grid-column: span 2; }
+  .hub-card, .hub-card.is-cars, .hub-card.is-showroom3d, .hub-card.is-paint { grid-column: span 1; }
   .garage-sub-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
@@ -2241,8 +2502,14 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .plate-cn { font-size: 22px; }
   .plate-desc { font-size: 13px; }
   .garage-hub-grid { grid-template-columns: 1fr; }
-  .hub-card.is-cars { grid-column: span 1; }
+  .hub-card.is-cars, .hub-card.is-showroom3d { grid-column: span 1; }
   .garage-sub-grid { grid-template-columns: 1fr; }
+  .showroom-3d-plate { top: 12px; left: 14px; }
+  .s3d-model-hint { display: none; }
+  .showroom-3d-cams { top: 12px; right: 12px; padding: 3px 5px; }
+  .s3d-cam-btn { padding: 5px 8px; font-size: 11.5px; }
+  .showroom-3d-dock { bottom: 10px; padding: 8px 10px; gap: 8px; }
+  .s3d-dock-sep { display: none; }
   .reach-overlay { bottom: clamp(128px, 22vh, 172px); }
 }
 
