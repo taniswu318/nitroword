@@ -778,7 +778,7 @@ export class AudioEngine {
       if (preferred) u.voice = preferred;
 
       // 立即触发 Ducking（压低 30%），并在朗读结束事件时平滑恢复
-      const estimatedMs = Math.max(450, Math.min(1400, text.length * 85));
+      const estimatedMs = Math.max(450, Math.min(2600, text.length * 85));
       this.duck(estimatedMs, 0.7);
       u.onstart = () => this.duck(estimatedMs, 0.7);
       u.onend = () => this.restoreDuck();

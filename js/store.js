@@ -18,8 +18,10 @@ export const RARITIES = {
 };
 
 /* ------------------------------------------------------------------ */
-/* 14 款传奇车模（3 普通 / 4 稀有 / 4 史诗 / 3 传奇）                  */
+/* 20 款传奇车模（3 普通 / 6 稀有 / 6 史诗 / 5 传奇）                  */
 /* ------------------------------------------------------------------ */
+
+export const TOTAL_STAGES = 80;
 
 export const CARS = [
   {
@@ -53,6 +55,16 @@ export const CARS = [
     desc: '经典美式肌肉皮卡 · 机盖隆起锁销 · 货斗双氮气瓶与龙门射灯',
   },
   {
+    id: 'asphalt-lykan',
+    name: '莱肯星钻超跑',
+    en: 'Lykan Apex',
+    rarity: 'rare',
+    unlockStage: 10,
+    cost: 360,
+    palette: ['#ef4444', '#38bdf8'],
+    desc: '狂野飙车经典星钻神车 · 钻石切割多面体棱角 · 反向刀锋激光大灯',
+  },
+  {
     id: 'jdm-popup',
     name: '赤影跳灯跑车',
     en: 'Midnight RX',
@@ -71,6 +83,16 @@ export const CARS = [
     cost: 450,
     palette: ['#e01b24', '#f2f2f2'],
     desc: '碳纤前盖导流风道 · 轮拱鲨鱼鳃百叶窗 · 四点矩阵大灯',
+  },
+  {
+    id: 'asphalt-ferrari',
+    name: '跃马红影 SF',
+    en: 'Scuderia Rosso',
+    rarity: 'rare',
+    unlockStage: 16,
+    cost: 500,
+    palette: ['#dc2626', '#facc15'],
+    desc: '意式雕塑中置超跑 · 标志性深邃侧进气道 · 赛道炽焰红流线机身',
   },
   {
     id: 'armor-offroad',
@@ -93,6 +115,16 @@ export const CARS = [
     desc: '铆钉宽体叶子板 · 外露铝合金中冷器 · 经典四圆尾灯',
   },
   {
+    id: 'asphalt-mclaren',
+    name: '塞纳极风 GT',
+    en: 'Senna Aero',
+    rarity: 'epic',
+    unlockStage: 24,
+    cost: 720,
+    palette: ['#f97316', '#0f172a'],
+    desc: '极致赛道空气动力学怪兽 · 蝴蝶门透明透视下窗 · 车顶潜望镜进气',
+  },
+  {
     id: 'retro-lemans',
     name: '银箭勒芒 66',
     en: 'Silver Arrow 66',
@@ -111,6 +143,16 @@ export const CARS = [
     cost: 880,
     palette: ['#1b2b5a', '#24d6c4'],
     desc: '战斗机水滴全景座舱 · 碳纤维中央鲨鱼鳍 · 文丘里底盘',
+  },
+  {
+    id: 'asphalt-lambo',
+    name: '狂牛幻影 V12',
+    en: 'Terzo Bull',
+    rarity: 'epic',
+    unlockStage: 32,
+    cost: 920,
+    palette: ['#1e293b', '#38bdf8'],
+    desc: '极端楔形战斗机概念超跑 · Y 字形电弧激光灯带 · 隐身折线碳纤车身',
   },
   {
     id: 'future-maglev',
@@ -133,6 +175,16 @@ export const CARS = [
     desc: '多面体折线隐身装甲 · 贯穿式霓虹激光带 · 等离子喷口',
   },
   {
+    id: 'asphalt-bugatti',
+    name: '火流星 W16',
+    en: 'Bolide W16',
+    rarity: 'legendary',
+    unlockStage: 42,
+    cost: 1350,
+    palette: ['#2563eb', '#0f172a'],
+    desc: '终极 W16 赛道神兽 · 标志性镀铬大 C 字侧环 · X 形烈焰尾灯',
+  },
+  {
     id: 'f1-apex',
     name: '传奇方程式',
     en: 'Apex GP',
@@ -151,6 +203,16 @@ export const CARS = [
     cost: 1620,
     palette: ['#f97316', '#38bdf8'],
     desc: '双体喷气推进超音速赛车 · 双发涡轮进气舱 · 矢量后燃喷口',
+  },
+  {
+    id: 'asphalt-jesko',
+    name: '幽灵神速 Jesko',
+    en: 'Jesko Absolut',
+    rarity: 'legendary',
+    unlockStage: 50,
+    cost: 1750,
+    palette: ['#94a3b8', '#f97316'],
+    desc: '极速破 500 公里幽灵神车 · 环绕式战斗机圆顶风挡 · 长尾双鲨鱼尾鳍',
   },
   {
     id: 'hw-dragon',
@@ -286,7 +348,7 @@ export function migrateProfile(raw) {
   };
 
   const clearedStages = Array.isArray(raw.clearedStages)
-    ? Array.from(new Set(raw.clearedStages.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 50))).sort((a, b) => a - b)
+    ? Array.from(new Set(raw.clearedStages.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= TOTAL_STAGES))).sort((a, b) => a - b)
     : [];
   const clearedSet = new Set(clearedStages);
 
@@ -442,7 +504,7 @@ export class Store {
     const accBonus = accuracy >= 0.8 ? ECONOMY.highAccBonus : ECONOMY.baseAccBonus;
     const earned = clearBonus + accBonus;
 
-    if (firstClear && st >= 1 && st <= 50) {
+    if (firstClear && st >= 1 && st <= TOTAL_STAGES) {
       this.data.clearedStages.push(st);
       this.data.clearedStages.sort((a, b) => a - b);
     }

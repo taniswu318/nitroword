@@ -276,7 +276,12 @@ export class Background {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  setZone(zone) { this.zone = clamp(Math.round(zone) || 1, 1, 5); }
+  setZone(zone) {
+    const z = Math.round(zone) || 1;
+    // Zone 6(短语)->湾岸高速3, Zone 7(习语)->峡谷漂移2, Zone 8(俚语)->赛博都市4
+    const map = { 6: 3, 7: 2, 8: 4 };
+    this.zone = clamp(map[z] || z, 1, 5);
+  }
   setGear(gear) { this.gear = clamp(gear, 1, 9); }
   setE(E) { this.E = clamp(E, 0, 1.2); }
   setSpeed(kmh) { this.speedKmh = kmh; }

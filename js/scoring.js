@@ -135,12 +135,14 @@ export function formatHP(v) {
 
 export class ComboWindow {
   constructor(duration = COMBO_WINDOW_MS) {
+    this.baseDuration = duration;
     this.duration = duration;
     this.left = duration;
     this.active = false;
   }
 
-  reset() {
+  reset(durationMs = this.baseDuration) {
+    this.duration = Math.max(1000, Number(durationMs) || this.baseDuration);
     this.left = this.duration;
     this.active = true;
   }

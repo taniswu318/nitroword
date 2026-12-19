@@ -527,12 +527,12 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   color: #fff;
 }
 
-/* 5 大主题赛区切换栏 */
+/* 8 大主题赛区切换栏（4 × 2 网格） */
 .zone-tabs {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   margin-top: 18px;
 }
@@ -564,6 +564,10 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 }
 .zone-tab.active small { color: #1b2200; opacity: 1; }
 .zone-tab.pending:not(.active) { opacity: 0.58; border-style: dashed; }
+.zone-tab.is-expr:not(.active) {
+  border-color: rgba(45, 212, 191, 0.36);
+  background: rgba(45, 212, 191, 0.06);
+}
 
 /* 每区 10 关矩阵选择器 */
 .level-picker {
@@ -981,6 +985,14 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   color: #fff;
   text-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
   overflow-wrap: anywhere;
+}
+.word-en.is-phrase {
+  font-size: clamp(24px, 4vw, 42px);
+  line-height: 1.15;
+}
+.word-en.is-long-phrase {
+  font-size: clamp(19px, 3vw, 32px);
+  line-height: 1.2;
 }
 .word-meta {
   display: flex;
@@ -2079,7 +2091,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .plate-val strong { font-size: 24px; }
   .brand-cn { display: none; }
   .hero h1 { font-size: clamp(36px, 10vw, 56px); }
-  .zone-tabs { grid-template-columns: repeat(3, 1fr); }
+  .zone-tabs { grid-template-columns: repeat(2, 1fr); }
   .level-picker { grid-template-columns: repeat(2, 1fr); }
   .result-stats { grid-template-columns: repeat(2, 1fr); }
   .hud-row { flex-wrap: wrap; }

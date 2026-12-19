@@ -25,10 +25,15 @@ import { ZONE2_STAGES } from './vocab-z2.js';
 import { ZONE3_STAGES } from './vocab-z3.js';
 import { ZONE4_STAGES } from './vocab-z4.js';
 import { ZONE5_STAGES } from './vocab-z5.js';
+import { ZONE6_STAGES } from './vocab-z6.js';
+import { ZONE7_STAGES } from './vocab-z7.js';
+import { ZONE8_STAGES } from './vocab-z8.js';
 
 /* ------------------------------------------------------------------ */
-/* 5 大主题赛区 × 每区 10 关 = 50 关全局规划                           */
+/* 8 大主题赛区 × 每区 10 关 = 80 关全局规划                           */
 /* ------------------------------------------------------------------ */
+
+export const TOTAL_STAGES = 80;
 
 export const ZONES = [
   { id: 1, name: '新手起步区', sub: '霓虹街头 · Rookie Street',   stages: [1, 10],  tierRange: [1, 4],  color: '#35d6ff' },
@@ -36,6 +41,9 @@ export const ZONES = [
   { id: 3, name: '湾岸高速区', sub: '午夜流光 · Wangan Midnight', stages: [21, 30], tierRange: [5, 7],  color: '#ff7a18' },
   { id: 4, name: '赛博都市区', sub: '电光天际 · Cyber Metro',     stages: [31, 40], tierRange: [7, 9],  color: '#ff2bd6' },
   { id: 5, name: '传奇殿堂区', sub: '勒芒巅峰 · Apex Legends',    stages: [41, 50], tierRange: [9, 10], color: '#ffd54a' },
+  { id: 6, name: '短语狂飙区', sub: '高频搭配 · Turbo Phrases',   stages: [51, 60], tierRange: [4, 8],  color: '#2dd4bf', kind: 'phrase' },
+  { id: 7, name: '习语漂移区', sub: '地道习语 · Idiom Drift',     stages: [61, 70], tierRange: [5, 9],  color: '#fb923c', kind: 'idiom' },
+  { id: 8, name: '街头俚语区', sub: '潮流口语 · Street Slang',    stages: [71, 80], tierRange: [6, 10], color: '#c084fc', kind: 'slang' },
 ];
 
 const STAGE_TITLES = {
@@ -54,6 +62,15 @@ const STAGE_TITLES = {
   // Zone 5: 传奇殿堂区（第 41～50 关，130 词）
   41: '蒙扎高速环', 42: '斯帕艾尔罗格', 43: '银石高速弯', 44: '铃鹿立体交', 45: '摩纳哥隧道',
   46: '纽北绿色地狱', 47: '勒芒慕尚直道', 48: '黄昏耐力战', 49: '破纪录排位', 50: '传奇暴龙王座',
+  // Zone 6: 短语狂飙区（第 51～60 关，150 条高频短语，含多义短语）
+  51: '短语起飞线', 52: '街区快闪弯', 53: '双义变速箱', 54: '涡轮增压道', 55: '连续漂移坡',
+  56: '极速超车区', 57: '氮气突破口', 58: '全油门直道', 59: '风暴耐力环', 60: '短语大师赛',
+  // Zone 7: 习语漂移区（第 61～70 关，150 条经典习语）
+  61: '小菜一碟弯', 62: '一石二鸟坡', 63: '破冰加速带', 64: '云端飞跃桥', 65: '双赢立交环',
+  66: '风雨无阻道', 67: '千钧一发弯', 68: '一帆风顺湾', 69: '破框奇想谷', 70: '油门踩到底',
+  // Zone 8: 街头俚语区（第 71～80 关，140 条美式口语 & 游戏俚语）
+  71: '街头热身赛', 72: '大神级操作', 73: '史上最强道', 74: '燃爆霓虹夜', 75: '校园彩蛋街',
+  76: '极速速通局', 77: '油门焊死弯', 78: '电讯暗语站', 79: '黑马逆袭坡', 80: '甩麦封神榜',
 };
 
 /* ------------------------------------------------------------------ */
@@ -207,9 +224,9 @@ export const RAW_STAGES = {
   ],
 };
 
-// 合并第 11～50 关全量主题赛区词库（总计 640 词，含 104 组精选一词多义词）
-Object.assign(RAW_STAGES, ZONE2_STAGES, ZONE3_STAGES, ZONE4_STAGES, ZONE5_STAGES);
-for (let st = 11; st <= 50; st++) {
+// 合并第 11～80 关全量主题赛区词库（单词 50 关 + 短语/习语/俚语 30 关）
+Object.assign(RAW_STAGES, ZONE2_STAGES, ZONE3_STAGES, ZONE4_STAGES, ZONE5_STAGES, ZONE6_STAGES, ZONE7_STAGES, ZONE8_STAGES);
+for (let st = 11; st <= TOTAL_STAGES; st++) {
   if (!RAW_STAGES[st]) RAW_STAGES[st] = [];
 }
 
@@ -222,7 +239,10 @@ function computeStageTier(stage) {
   if (stage <= 6) return 2;
   if (stage <= 8) return 3;
   if (stage <= 10) return 4;
-  return clamp(Math.ceil(stage / 5), 1, 10);
+  if (stage <= 50) return clamp(Math.ceil(stage / 5), 1, 10);
+  // Zone 6~8（短语/习语/俚语）按各区内部 1~10 关平滑映射 4~10
+  const idxInZone = ((stage - 1) % 10) + 1;
+  return clamp(3 + Math.ceil(idxInZone * 0.7), 4, 10);
 }
 
 function normalizeEntry(raw, stage, index) {
@@ -313,7 +333,8 @@ function registerWord(w) {
   WORDS_EN_SET.add(key);
   WORDS_BY_ID.set(w.id, w);
   WORDS.push(w);
-  const tierArr = WORDS_BY_TIER[w.tier];
+  const isExpression = w.zone >= 6;
+  const tierArr = !isExpression ? WORDS_BY_TIER[w.tier] : null;
   if (tierArr) tierArr.push(w);
   const tierPosMap = SENSES_BY_TIER_POS[w.tier];
   for (const sense of w.senses) {
@@ -329,7 +350,7 @@ function registerWord(w) {
   return true;
 }
 
-for (let st = 1; st <= 50; st++) {
+for (let st = 1; st <= TOTAL_STAGES; st++) {
   const zone = Math.ceil(st / 10);
   const tier = computeStageTier(st);
   const entries = (RAW_STAGES[st] || []).map((raw, idx) => normalizeEntry(raw, st, idx));
@@ -446,7 +467,7 @@ export function getZoneMeta(zoneId) {
 }
 
 export function getStageMeta(stage) {
-  return STAGES[clamp(Number(stage) || 1, 1, 50) - 1];
+  return STAGES[clamp(Number(stage) || 1, 1, TOTAL_STAGES) - 1];
 }
 
 export function isStageReady(stage) {
@@ -455,7 +476,7 @@ export function isStageReady(stage) {
 }
 
 export function getWordsByStage(stage) {
-  return WORDS_BY_STAGE[clamp(Number(stage) || 1, 1, 50)] || [];
+  return WORDS_BY_STAGE[clamp(Number(stage) || 1, 1, TOTAL_STAGES)] || [];
 }
 
 /** 兼容旧版调用名 */

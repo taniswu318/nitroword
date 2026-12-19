@@ -493,4 +493,297 @@ export const EXTRA_CAR_BLUEPRINTS = {
       `;
     },
   },
+
+  /* 7. 莱肯星钻超跑 (asphalt-lykan) —— Asphalt 经典钻石棱角 Hypercar */
+  'asphalt-lykan': {
+    rearWheel: { x: 112, y: 142, r: 30 },
+    frontWheel: { x: 342, y: 142, r: 30 },
+    exhaust: { x: 48, y: 132 },
+    engine: { x: 174, y: 102 },
+    spoilerMount: { x: 70, y: 92 },
+    underGlow: { x1: 78, x2: 376, y: 150 },
+    drawBody(u, p) {
+      return `
+        <!-- 碳纤前铲与锯齿后扩散器底盘 -->
+        <path d="M 48 138 L 76 149 L 382 149 L 418 140 L 410 130 L 56 130 Z"
+              fill="url(#${u}-carbon)" stroke="#334155" stroke-width="1.2"/>
+        <!-- 钻石多面体棱角超跑车身 -->
+        <path d="M 52 135 L 58 96 L 106 88 L 164 62 L 246 62 L 306 90 L 386 102 L 416 122 L 414 138 L 376 142
+                 A 34 34 0 0 0 308 142 L 146 142 A 34 34 0 0 0 78 142 L 52 136 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.55)" stroke-width="1.5" stroke-linejoin="round"/>
+        <!-- 清漆曲面高光 -->
+        <path d="M 58 96 L 106 88 L 164 62 L 246 62 L 306 90 L 386 102 L 414 120 L 60 116 Z"
+              fill="url(#${u}-spec)" opacity="0.86"/>
+        <!-- 标志性钻石切割侧进气风刀与立体折面 -->
+        <polygon points="154,104 222,94 206,136 148,136" fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.35)" stroke-width="1"/>
+        <polygon points="168,107 208,101 198,131 160,131" fill="#070b14"/>
+        <path d="M 224 94 L 308 112 L 298 136 L 210 136 Z" fill="${p.accent}" opacity="0.22"/>
+        <!-- 锐利钻石切割侧窗 -->
+        <path d="M 164 68 L 242 68 L 296 92 L 154 92 Z"
+              fill="url(#${u}-glass)" stroke="#e0f2fe" stroke-width="1.4" stroke-linejoin="round"/>
+        ${glassSheen('174,71 206,71 182,91 162,91', '218,71 236,71 214,91 198,91')}
+        <line x1="226" y1="68" x2="216" y2="92" stroke="#090d16" stroke-width="2.6"/>
+        <!-- 竞速菱形拉花 -->
+        <g class="car-livery">
+          <polygon points="228,102 356,112 346,120 220,111" fill="${p.accent}" opacity="0.92"/>
+          <polygon points="236,115 332,122 324,127 230,120" fill="${p.trim}" opacity="0.88"/>
+        </g>
+        <!-- 标志性反向刀锋钻石 LED 大灯 + 锐利双爪尾灯 -->
+        ${headlightBeam(396, 114)}
+        <g filter="url(#${u}-led-glow)">
+          <polygon points="364,104 404,114 396,119 368,111" fill="#e0f2fe"/>
+          <polygon points="374,108 400,114 394,117 376,112" fill="#38bdf8"/>
+          <polygon points="55,100 72,102 68,109 54,108" fill="#ff2a4a"/>
+          <polygon points="54,112 66,113 64,118 53,118" fill="#ff2a4a"/>
+        </g>
+        <!-- 侧裙锋利分缝 -->
+        <path d="M 222 92 L 210 138 M 302 92 L 304 138" fill="none" stroke="rgba(6,10,20,0.75)" stroke-width="1.4"/>
+      `;
+    },
+  },
+
+  /* 8. 跃马红影 SF (asphalt-ferrari) —— 意式经典中置 V12 混合动力超跑 */
+  'asphalt-ferrari': {
+    rearWheel: { x: 110, y: 142, r: 30 },
+    frontWheel: { x: 344, y: 142, r: 30 },
+    exhaust: { x: 48, y: 132 },
+    engine: { x: 162, y: 100 },
+    spoilerMount: { x: 68, y: 92 },
+    underGlow: { x1: 76, x2: 378, y: 150 },
+    drawBody(u, p) {
+      return `
+        <!-- 碳纤地面效应底盘与大口径后扩散器 -->
+        <path d="M 48 139 L 76 149 L 382 149 L 418 140 L 412 132 L 54 132 Z"
+              fill="url(#${u}-carbon)" stroke="#334155" stroke-width="1.2"/>
+        <!-- 意式雕塑流线低趴车身 -->
+        <path d="M 52 135 L 56 98 C 86 92, 122 86, 152 66 C 188 56, 240 58, 286 86 C 334 94, 386 102, 418 122 L 414 138 L 378 142
+                 A 34 34 0 0 0 310 142 L 144 142 A 34 34 0 0 0 76 142 L 52 136 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.52)" stroke-width="1.5" stroke-linejoin="round"/>
+        <!-- 曲面液态高光 -->
+        <path d="M 56 98 C 86 92, 122 86, 152 66 C 188 56, 240 58, 286 86 C 334 94, 386 102, 416 120 L 58 118 Z"
+              fill="url(#${u}-spec)" opacity="0.88"/>
+        <!-- 标志性深邃 C 字侧进气道与碳纤导风鳍 -->
+        <path d="M 152 100 C 176 96, 212 96, 232 106 L 216 135 L 148 135 Z"
+              fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+        <path d="M 162 105 C 182 103, 206 104, 220 111 L 208 130 L 158 130 Z" fill="#070b14"/>
+        <line x1="166" y1="116" x2="214" y2="116" stroke="${p.accent}" stroke-width="2.2"/>
+        <!-- 战斗机式黑顶水滴驾驶舱 -->
+        <path d="M 154 70 C 186 60, 234 62, 280 88 L 150 91 Z"
+              fill="url(#${u}-glass)" stroke="#cbd5e1" stroke-width="1.4"/>
+        ${glassSheen('168,69 200,66 178,89 158,89', '212,67 232,69 212,89 196,89')}
+        <!-- 经典盾形翼子板徽章与赛道双色腰线 -->
+        <g class="car-livery">
+          <polygon points="304,102 314,102 312,112 309,116 306,112" fill="#facc15" stroke="#111827" stroke-width="1"/>
+          <path d="M 232 114 L 368 118 L 362 124 L 226 121 Z" fill="${p.trim}" opacity="0.88"/>
+        </g>
+        <!-- 后置透明引擎盖散热百叶 -->
+        <g stroke="rgba(255,255,255,0.4)" stroke-width="1.2">
+          <line x1="88" y1="94" x2="114" y2="90"/>
+          <line x1="96" y1="99" x2="124" y2="95"/>
+          <line x1="104" y1="104" x2="132" y2="100"/>
+        </g>
+        <!-- L 形锋利前大灯 + 双圆经典尾灯 -->
+        ${headlightBeam(396, 114)}
+        <g filter="url(#${u}-led-glow)">
+          <path d="M 358 104 L 402 115 L 392 120 L 354 109 Z" fill="#fef9c3"/>
+          <circle cx="58" cy="105" r="4.5" fill="#ef4444" stroke="#fecaca" stroke-width="1"/>
+        </g>
+        <path d="M 228 91 L 216 138 M 292 90 L 296 138" fill="none" stroke="rgba(6,10,20,0.72)" stroke-width="1.4"/>
+      `;
+    },
+  },
+
+  /* 9. 塞纳极风 GT (asphalt-mclaren) —— 极致赛道空气动力学神车 */
+  'asphalt-mclaren': {
+    rearWheel: { x: 110, y: 142, r: 30 },
+    frontWheel: { x: 344, y: 142, r: 30 },
+    exhaust: { x: 48, y: 130 },
+    engine: { x: 168, y: 98 },
+    spoilerMount: { x: 66, y: 88 },
+    underGlow: { x1: 76, x2: 380, y: 150 },
+    drawBody(u, p) {
+      return `
+        <!-- 超长碳纤前扰流铲与双层气动侧裙 -->
+        <path d="M 46 138 L 76 149 L 386 149 L 422 140 L 414 130 L 54 130 Z"
+              fill="url(#${u}-carbon)" stroke="#334155" stroke-width="1.2"/>
+        <!-- 车顶潜望镜式引擎进气口 (Roof Scoop) -->
+        <path d="M 164 60 L 204 54 L 210 64 L 160 68 Z"
+              fill="url(#${u}-carbon)" stroke="${p.accent}" stroke-width="1.2"/>
+        <!-- 塞纳低趴极致空气动力车身 -->
+        <path d="M 52 134 L 56 92 L 128 84 L 164 62 L 244 62 L 296 88 L 386 98 L 418 122 L 416 138 L 378 142
+                 A 34 34 0 0 0 310 142 L 144 142 A 34 34 0 0 0 76 142 L 52 136 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.52)" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 56 92 L 128 84 L 164 62 L 244 62 L 296 88 L 386 98 L 416 120 L 58 115 Z"
+              fill="url(#${u}-spec)" opacity="0.86"/>
+        <!-- 标志性蝴蝶门透明玻璃下透视窗 (Glass Lower Door Panel) -->
+        <path d="M 166 66 L 240 66 L 288 90 L 158 92 Z"
+              fill="url(#${u}-glass)" stroke="#e0f2fe" stroke-width="1.4"/>
+        <polygon points="212,102 280,100 274,128 202,128"
+                 fill="url(#${u}-glass)" stroke="${p.accent}" stroke-width="1.5"/>
+        ${glassSheen('176,69 206,69 184,90 166,90', '222,104 250,104 238,126 214,126')}
+        <!-- 后侧大型碳纤散热风道 -->
+        <polygon points="142,96 202,96 192,134 138,134" fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+        <polygon points="150,102 192,102 184,128 146,128" fill="#070b14"/>
+        <!-- 前翼子板导流条与赛道涂装 -->
+        <g class="car-livery">
+          <path d="M 294 96 L 380 105 L 374 111 L 290 103 Z" fill="${p.accent}" opacity="0.92"/>
+          <path d="M 60 98 L 136 92 L 134 99 L 60 105 Z" fill="${p.trim}" opacity="0.9"/>
+        </g>
+        <!-- 狭长刀片大灯与极细光带尾灯 -->
+        ${headlightBeam(396, 114)}
+        <g filter="url(#${u}-led-glow)">
+          <path d="M 366 105 L 406 115 L 400 120 L 364 111 Z" fill="#ffffff"/>
+          <rect x="54" y="102" width="16" height="4" rx="2" fill="#ff2a4a"/>
+        </g>
+        <path d="M 204 94 L 196 138 M 288 92 L 290 138" fill="none" stroke="rgba(6,10,20,0.75)" stroke-width="1.4"/>
+      `;
+    },
+  },
+
+  /* 10. 狂牛幻影 V12 (asphalt-lambo) —— 极端楔形战斗机超跑 (Terzo / Veneno 风格) */
+  'asphalt-lambo': {
+    rearWheel: { x: 110, y: 142, r: 30 },
+    frontWheel: { x: 344, y: 142, r: 30 },
+    exhaust: { x: 46, y: 132 },
+    engine: { x: 162, y: 98 },
+    spoilerMount: { x: 64, y: 90 },
+    underGlow: { x1: 74, x2: 384, y: 150 },
+    drawBody(u, p) {
+      return `
+        <!-- 激进锯齿碳纤底盘与前风刀 -->
+        <path d="M 46 138 L 74 149 L 386 149 L 424 140 L 416 129 L 54 129 Z"
+              fill="url(#${u}-carbon)" stroke="#334155" stroke-width="1.2"/>
+        <!-- 标志性极低楔形隐身战机折线车身 -->
+        <path d="M 50 134 L 56 92 L 122 84 L 178 60 L 256 64 L 328 92 L 404 110 L 422 128 L 414 139 L 378 142
+                 A 34 34 0 0 0 310 142 L 144 142 A 34 34 0 0 0 76 142 L 50 136 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.55)" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 56 92 L 122 84 L 178 60 L 256 64 L 328 92 L 404 110 L 420 124 L 58 114 Z"
+              fill="url(#${u}-spec)" opacity="0.88"/>
+        <!-- 锐利六边形暗黑座舱窗 -->
+        <path d="M 178 65 L 252 69 L 314 94 L 166 92 Z"
+              fill="url(#${u}-glass)" stroke="#e0f2fe" stroke-width="1.4" stroke-linejoin="round"/>
+        ${glassSheen('186,68 218,70 194,91 176,91', '228,70 246,72 224,92 208,92')}
+        <!-- 标志性斜切鲨鱼鳃侧进气与发光能量光刃 -->
+        <polygon points="146,96 226,96 206,136 138,136" fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.35)" stroke-width="1.1"/>
+        <polygon points="156,102 214,102 198,130 148,130" fill="#070b14"/>
+        <!-- 狂牛标志性 Y 字形发光灯带（车头 + 车侧 + 车尾） -->
+        ${headlightBeam(402, 118)}
+        <g filter="url(#${u}-led-glow)">
+          <path d="M 368 106 L 396 116 L 412 119 M 396 116 L 382 124" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+          <path d="M 372 108 L 396 116 L 408 119" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/>
+          <path d="M 164 114 L 204 114 L 194 128" fill="none" stroke="${p.accent}" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M 54 102 L 68 106 L 56 114" fill="none" stroke="#ff2a4a" stroke-width="3" stroke-linecap="round"/>
+        </g>
+        <!-- 隐身几何涂装线条 -->
+        <g class="car-livery">
+          <polygon points="228,104 358,116 348,123 220,113" fill="${p.accent}" opacity="0.9"/>
+          <polygon points="82,92 142,88 134,96 76,99" fill="${p.trim}" opacity="0.9"/>
+        </g>
+        <path d="M 226 94 L 208 138 M 308 94 L 304 138" fill="none" stroke="rgba(6,10,20,0.78)" stroke-width="1.4"/>
+      `;
+    },
+  },
+
+  /* 11. 火流星 W16 (asphalt-bugatti) —— 标志性大 C 字侧环 W16 终极超跑 */
+  'asphalt-bugatti': {
+    rearWheel: { x: 110, y: 142, r: 30 },
+    frontWheel: { x: 344, y: 142, r: 30 },
+    exhaust: { x: 46, y: 130 },
+    engine: { x: 164, y: 98 },
+    spoilerMount: { x: 66, y: 90 },
+    underGlow: { x1: 76, x2: 382, y: 150 },
+    drawBody(u, p) {
+      return `
+        <!-- 全碳纤维赛道地面效应底盘 -->
+        <path d="M 46 138 L 76 149 L 386 149 L 420 140 L 414 130 L 54 130 Z"
+              fill="url(#${u}-carbon)" stroke="#334155" stroke-width="1.2"/>
+        <!-- 车顶中央 W16 进气脊背 -->
+        <path d="M 110 86 L 166 56 L 214 58 L 214 68 L 122 92 Z"
+              fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.4)" stroke-width="1.1"/>
+        <!-- 双拼色低趴流线 W16 车身（后半碳黑 + 前半金属漆） -->
+        <path d="M 52 134 L 56 96 C 90 90, 128 84, 166 62 C 204 56, 250 60, 294 86 C 344 94, 392 104, 418 124 L 414 138 L 378 142
+                 A 34 34 0 0 0 310 142 L 144 142 A 34 34 0 0 0 76 142 L 52 136 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.55)" stroke-width="1.5" stroke-linejoin="round"/>
+        <!-- 后部外露深黑碳纤维引擎舱壳体 -->
+        <path d="M 54 135 L 57 96 C 94 90, 134 84, 174 64 L 222 64 C 194 92, 194 120, 212 142 L 144 142 A 34 34 0 0 0 76 142 L 54 136 Z"
+              fill="url(#${u}-carbon)" opacity="0.92"/>
+        <path d="M 166 62 C 204 56, 250 60, 294 86 C 344 94, 392 104, 416 122 L 164 118 Z"
+              fill="url(#${u}-spec)" opacity="0.86"/>
+        <!-- 标志性超大镀铬/高亮 C 字形侧翼环线 (Signature Bugatti C-Line) -->
+        <path d="M 258 66 C 186 62, 164 102, 186 136 L 284 136"
+              fill="none" stroke="url(#${u}-chrome)" stroke-width="5.2" stroke-linecap="round"/>
+        <path d="M 258 66 C 186 62, 164 102, 186 136 L 284 136"
+              fill="none" stroke="${p.accent}" stroke-width="2" stroke-linecap="round"/>
+        <!-- 泪滴状战斗机侧窗 -->
+        <path d="M 192 69 C 218 65, 248 68, 286 89 L 194 92 C 188 84, 188 74, 192 69 Z"
+              fill="url(#${u}-glass)" stroke="#e0f2fe" stroke-width="1.4"/>
+        ${glassSheen('204,70 230,70 212,90 198,90', '240,72 256,75 238,90 226,90')}
+        <!-- 赛道条纹与 W16 徽标 -->
+        <g class="car-livery">
+          <path d="M 224 108 L 368 115 L 362 122 L 218 115 Z" fill="${p.accent}" opacity="0.9"/>
+          <text x="134" y="106" font-size="11" font-weight="900" font-style="italic" text-anchor="middle" fill="${p.trim}" font-family="Arial Black, system-ui">W16</text>
+        </g>
+        <!-- 四点像素激光前灯 + X 形烈焰尾灯 -->
+        ${headlightBeam(398, 116)}
+        <g filter="url(#${u}-led-glow)">
+          <rect x="372" y="108" width="26" height="5" rx="2.5" fill="#e0f2fe"/>
+          <circle cx="378" cy="110.5" r="1.6" fill="#38bdf8"/>
+          <circle cx="385" cy="110.5" r="1.6" fill="#38bdf8"/>
+          <circle cx="392" cy="110.5" r="1.6" fill="#38bdf8"/>
+          <path d="M 54 100 L 66 116 M 66 100 L 54 116" stroke="#ff2a4a" stroke-width="2.6" stroke-linecap="round"/>
+        </g>
+      `;
+    },
+  },
+
+  /* 12. 幽灵神速 Jesko (asphalt-jesko) —— 500km/h 极速双尾鳍神车 (Koenigsegg Jesko Absolut) */
+  'asphalt-jesko': {
+    rearWheel: { x: 112, y: 142, r: 30 },
+    frontWheel: { x: 344, y: 142, r: 30 },
+    exhaust: { x: 44, y: 130 },
+    engine: { x: 162, y: 98 },
+    spoilerMount: { x: 64, y: 86 },
+    underGlow: { x1: 74, x2: 384, y: 150 },
+    drawBody(u, p) {
+      return `
+        <!-- 超低阻碳纤地面效应底盘与长尾扩散器 -->
+        <path d="M 44 137 L 76 149 L 386 149 L 424 140 L 416 130 L 52 130 Z"
+              fill="url(#${u}-carbon)" stroke="#334155" stroke-width="1.2"/>
+        <!-- 标志性 Jesko Absolut 战斗机双垂直安定尾鳍 (Twin Shark Fins) -->
+        <path d="M 52 98 L 62 62 L 96 68 L 132 94 Z"
+              fill="url(#${u}-carbon)" stroke="${p.accent}" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M 62 66 L 90 71 L 114 92 L 72 94 Z" fill="${p.accent}" opacity="0.28"/>
+        <!-- 长尾水滴极速 Megacar 车身 -->
+        <path d="M 48 134 L 50 98 C 88 92, 132 84, 174 58 C 216 52, 266 58, 306 88 C 354 96, 396 106, 422 124 L 416 138 L 378 142
+                 A 34 34 0 0 0 310 142 L 146 142 A 34 34 0 0 0 78 142 L 48 135 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.58)" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 50 98 C 88 92, 132 84, 174 58 C 216 52, 266 58, 306 88 C 354 96, 396 106, 420 122 L 52 118 Z"
+              fill="url(#${u}-spec)" opacity="0.88"/>
+        <!-- 标志性环绕式战斗机圆顶座舱玻璃 (Wrap-around Fighter Canopy) -->
+        <path d="M 176 63 C 214 55, 258 60, 298 90 L 172 93 C 166 80, 168 68, 176 63 Z"
+              fill="url(#${u}-glass)" stroke="#f8fafc" stroke-width="1.5"/>
+        ${glassSheen('188,63 222,60 202,91 180,91', '236,63 256,67 236,91 220,91')}
+        <line x1="234" y1="60" x2="228" y2="92" stroke="#090d16" stroke-width="2.4"/>
+        <!-- 标志性深邃旋风侧进气风道与碳纤侧刃 -->
+        <path d="M 148 100 L 222 96 L 208 134 L 146 134 Z"
+              fill="url(#${u}-carbon)" stroke="rgba(255,255,255,0.35)" stroke-width="1"/>
+        <polygon points="158,106 210,103 200,128 154,128" fill="#070b14"/>
+        <line x1="162" y1="117" x2="205" y2="115" stroke="${p.accent}" stroke-width="2.4"/>
+        <!-- 幽灵竞速闪电条纹与 500+ 徽记 -->
+        <g class="car-livery">
+          <path d="M 224 106 L 372 114 L 366 121 L 218 113 Z" fill="${p.accent}" opacity="0.94"/>
+          <path d="M 232 118 L 348 124 L 342 128 L 228 122 Z" fill="${p.trim}" opacity="0.9"/>
+          <polygon points="74,73 84,75 80,86 70,84" fill="${p.trim}" opacity="0.95"/>
+        </g>
+        <!-- 锋利飞镖 LED 大灯 + 喷气脉冲尾灯 -->
+        ${headlightBeam(402, 118)}
+        <g filter="url(#${u}-led-glow)">
+          <path d="M 366 105 L 408 117 L 398 122 L 362 111 Z" fill="#fef08a"/>
+          <path d="M 372 108 L 404 117 L 396 120 L 370 112 Z" fill="#ffffff"/>
+          <polygon points="50,104 66,106 62,114 49,112" fill="#ff2a4a"/>
+        </g>
+        <path d="M 222 94 L 210 138 M 298 92 L 300 138" fill="none" stroke="rgba(6,10,20,0.75)" stroke-width="1.4"/>
+      `;
+    },
+  },
 };

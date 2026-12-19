@@ -7,20 +7,25 @@ import {
   Clock, TweenManager, Ease, randInt, shuffle, pick,
 } from './core.js';
 import {
-  ZONES, MAX_TIER, getStageMeta, isStageReady, getWordsByStage,
+  ZONES, TOTAL_STAGES, MAX_TIER, getStageMeta, isStageReady, getWordsByStage,
   getWordsByTier, makeQuestion, loadExtendedVocab, isExtendedVocabLoaded,
-} from './vocab.js?v=11';
+} from './vocab.js?v=12';
 import {
   championshipE, overdriveE, endlessE, gearFromE,
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
-} from './scoring.js?v=12';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=13';
-import { audio } from './audio.js';
+} from './scoring.js?v=13';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=14';
+import { audio } from './audio.js?v=2';
 import { FX } from './fx.js?v=17';
-import { Background } from './bg.js?v=20';
-import { Car } from './car.js?v=20';
+import { Background } from './bg.js?v=21';
+import { Car } from './car.js?v=21';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=20';
+
+const POS_DISPLAY = { 'phr.': '短语', idiom: '习语', slang: '俚语' };
+function formatPosLabel(pos) {
+  return POS_DISPLAY[pos] || pos;
+}
 
 /* ------------------------------------------------------------------ */
 /* DOM                                                                 */
@@ -362,7 +367,7 @@ function init() {
 
   const openResetModal = () => {
     dom.resetSummary.textContent =
-      `当前存档：已认识 ${(store.knownWordCount || 0).toLocaleString('en-US')} 词 · 已通 ${store.clearedCount || 0}/50 关 · 最高词汇量 ${(store.data.bestVocab || 0).toLocaleString('en-US')} 词 · 能量 ${(store.energy || 0).toLocaleString('en-US')} EP`;
+      `当前存档：已认识 ${(store.knownWordCount || 0).toLocaleString('en-US')} 词 · 已通 ${store.clearedCount || 0}/${TOTAL_STAGES} 关 · 最高词汇量 ${(store.data.bestVocab || 0).toLocaleString('en-US')} 词 · 能量 ${(store.energy || 0).toLocaleString('en-US')} EP`;
     dom.resetConfirmCheck.checked = false;
     dom.btnResetConfirm.disabled = true;
     dom.resetModal.classList.remove('hidden');
@@ -466,7 +471,7 @@ function renderZoneAndStages() {
       if (isStageReady(st)) readyInZone++;
     }
     const active = S.selectedZone === z.id;
-    return `<button type="button" class="zone-tab ${active ? 'active' : ''} ${readyInZone === 0 ? 'pending' : ''}" data-zone="${z.id}">
+    return `<button type="button" class="zone-tab ${active ? 'active' : ''} ${readyInZone === 0 ? 'pending' : ''} ${z.kind ? 'is-expr' : ''}" data-zone="${z.id}">
       <strong>${z.name}</strong>
       <small>${readyInZone ? `${clearedInZone}/10 已通` : `${a}-${b} 待扩充`}</small>
     </button>`;
@@ -518,11 +523,11 @@ function renderZoneAndStages() {
 
 function refreshTitle() {
   $('#title-energy').textContent = (store.energy || 0).toLocaleString('en-US');
-  $('#title-stage-prog').textContent = `${store.clearedCount || 0}/50`;
+  $('#title-stage-prog').textContent = `${store.clearedCount || 0}/${TOTAL_STAGES}`;
   $('#title-best-vocab').textContent = (store.data.bestVocab || 0).toLocaleString('en-US');
   $('#title-known-words').textContent = (store.knownWordCount || 0).toLocaleString('en-US');
-  dom.campaignSummary.textContent = `已通关 ${store.clearedCount || 0} / 50 关`;
-  dom.campaignBarFill.style.width = `${(((store.clearedCount || 0) / 50) * 100).toFixed(1)}%`;
+  dom.campaignSummary.textContent = `已通关 ${store.clearedCount || 0} / ${TOTAL_STAGES} 关`;
+  dom.campaignBarFill.style.width = `${(((store.clearedCount || 0) / TOTAL_STAGES) * 100).toFixed(1)}%`;
 
   const equippedCar = CARS.find((c) => c.id === store.equipped.car) || CARS[0];
   const totalAnswered = Math.max(store.data.totalQuestions || 0, store.knownWordCount || 0);
@@ -788,15 +793,23 @@ function nextQuestion() {
   dom.btnDontKnow.classList.toggle('hidden', S.mode !== 'endless');
 
   const { targetSense, isPolysemy } = S.question;
-  dom.wordEn.textContent = item.word.en;
-  dom.wordIpa.textContent = targetSense.ipa || item.word.ipa;
-  dom.wordPos.textContent = targetSense.pos;
+  const enText = item.word.en;
+  const isExpr = targetSense.pos === 'phr.' || targetSense.pos === 'idiom' || targetSense.pos === 'slang';
+  dom.wordEn.textContent = enText;
+  dom.wordEn.classList.toggle('is-phrase', enText.length > 12 && enText.length <= 22);
+  dom.wordEn.classList.toggle('is-long-phrase', enText.length > 22);
+  const ipaText = targetSense.ipa || item.word.ipa || '';
+  dom.wordIpa.textContent = ipaText;
+  dom.wordIpa.classList.toggle('hidden', !ipaText);
+  dom.wordPos.textContent = formatPosLabel(targetSense.pos);
   dom.wordPoly.classList.toggle('hidden', !isPolysemy);
   dom.feedback.classList.toggle('is-poly', !item.review && isPolysemy);
   dom.feedback.textContent = item.review
-    ? '错题复现 · 瞄准词性一次点对！'
+    ? '错题复现 · 瞄准释义一次点对！'
     : isPolysemy
-      ? `一词多义 · 请选【${targetSense.pos}】对应的正确中文`
+      ? (isExpr
+        ? `多义短语 · 请选【${ipaText || '当前语境'}】对应的正确中文`
+        : `一词多义 · 请选【${formatPosLabel(targetSense.pos)}】对应的正确中文`)
       : '看英文，点中文';
 
   dom.options.innerHTML = '';
@@ -809,7 +822,7 @@ function nextQuestion() {
     btn.type = 'button';
     btn.className = 'option-card';
     btn.dataset.index = i;
-    btn.innerHTML = `<span class="opt-index">${i + 1}</span><span class="opt-emoji">${opt.emoji}</span><span class="opt-label">${opt.zh}</span><span class="opt-pos">${opt.pos}</span>`;
+    btn.innerHTML = `<span class="opt-index">${i + 1}</span><span class="opt-emoji">${opt.emoji}</span><span class="opt-label">${opt.zh}</span><span class="opt-pos">${formatPosLabel(opt.pos)}</span>`;
     btn.addEventListener('click', () => {
       btn.blur();
       onOptionClick(i);
@@ -828,7 +841,8 @@ function nextQuestion() {
     triggerReach();
   }
 
-  comboWin.reset();
+  const comboMs = isExpr ? (enText.length > 18 || targetSense.pos === 'idiom' ? 8000 : 7000) : 5500;
+  comboWin.reset(comboMs);
   computeAndApplyIntensity();
   audio.speak(item.word.en);
   updateHUD();
@@ -1249,7 +1263,7 @@ function finishChampionship() {
   const fullHouse = canUnlockOverdrive(S.firstCorrect, S.N);
   showResult({
     trophy: fullHouse ? '🏆' : '🏁',
-    kicker: `STAGE ${S.stage} / 50 COMPLETE`,
+    kicker: `STAGE ${S.stage} / ${TOTAL_STAGES} COMPLETE`,
     title: fullHouse ? '大满贯冲线！' : '赛段通关',
     sub: `第 ${S.stage} 关 · ${meta.title}（${stageRes.firstClear ? '首次通关奖励' : '复刷充能奖励'}已发放）`,
     accuracyBase: S.N,
