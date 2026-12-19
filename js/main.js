@@ -1524,7 +1524,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=5')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=7')
     .then(({ HypercarGarage3D }) => {
       garage3dInstance = new HypercarGarage3D(dom.garage3dViewport, {
         paint: 'cyber-purple',

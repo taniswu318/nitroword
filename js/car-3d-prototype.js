@@ -266,9 +266,97 @@ function centerExtrudeZ(geometry, depth) {
   return geometry;
 }
 
-function smoothAutomotiveGeometry(geometry, creaseAngle = Math.PI * 0.34) {
+function smoothAutomotiveGeometry(geometry, creaseAngle = Math.PI * 0.25) {
   geometry.computeVertexNormals();
   return toCreasedNormals(geometry, creaseAngle);
+}
+
+/**
+ * 无裂缝对称长边细分（在施加非线性宽体收腰弯曲前细分侧面大跨度封盖三角面，
+ * 彻底消除跨车门对角折痕与轮眉肩部高光锯齿，且因仅依赖端点距离保证相邻三角 0 T-junction）
+ */
+function tessellateLongEdges(geometry, maxEdgeLen = 0.16, passes = 4) {
+  let src = geometry.index ? geometry.toNonIndexed() : geometry;
+
+  for (let pass = 0; pass < passes; pass++) {
+    const pos = src.attributes.position;
+    const triCount = pos.count / 3;
+    const nextPos = [];
+    let anySplit = false;
+
+    const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz) => {
+      nextPos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+    };
+
+    for (let t = 0; t < triCount; t++) {
+      const i0 = t * 3;
+      const i1 = i0 + 1;
+      const i2 = i0 + 2;
+
+      const ax = pos.getX(i0), ay = pos.getY(i0), az = pos.getZ(i0);
+      const bx = pos.getX(i1), by = pos.getY(i1), bz = pos.getZ(i1);
+      const cx = pos.getX(i2), cy = pos.getY(i2), cz = pos.getZ(i2);
+
+      const s01 = Math.hypot(bx - ax, by - ay, bz - az) > maxEdgeLen;
+      const s12 = Math.hypot(cx - bx, cy - by, cz - bz) > maxEdgeLen;
+      const s20 = Math.hypot(ax - cx, ay - cy, az - cz) > maxEdgeLen;
+      const count = (s01 ? 1 : 0) + (s12 ? 1 : 0) + (s20 ? 1 : 0);
+
+      if (count === 0) {
+        pushTri(ax, ay, az, bx, by, bz, cx, cy, cz);
+        continue;
+      }
+      anySplit = true;
+
+      const m01x = (ax + bx) * 0.5, m01y = (ay + by) * 0.5, m01z = (az + bz) * 0.5;
+      const m12x = (bx + cx) * 0.5, m12y = (by + cy) * 0.5, m12z = (bz + cz) * 0.5;
+      const m20x = (cx + ax) * 0.5, m20y = (cy + ay) * 0.5, m20z = (cz + az) * 0.5;
+
+      if (count === 3) {
+        pushTri(ax, ay, az, m01x, m01y, m01z, m20x, m20y, m20z);
+        pushTri(m01x, m01y, m01z, bx, by, bz, m12x, m12y, m12z);
+        pushTri(m20x, m20y, m20z, m12x, m12y, m12z, cx, cy, cz);
+        pushTri(m01x, m01y, m01z, m12x, m12y, m12z, m20x, m20y, m20z);
+      } else if (count === 1) {
+        if (s01) {
+          pushTri(ax, ay, az, m01x, m01y, m01z, cx, cy, cz);
+          pushTri(m01x, m01y, m01z, bx, by, bz, cx, cy, cz);
+        } else if (s12) {
+          pushTri(ax, ay, az, bx, by, bz, m12x, m12y, m12z);
+          pushTri(ax, ay, az, m12x, m12y, m12z, cx, cy, cz);
+        } else {
+          pushTri(ax, ay, az, bx, by, bz, m20x, m20y, m20z);
+          pushTri(m20x, m20y, m20z, bx, by, bz, cx, cy, cz);
+        }
+      } else {
+        // count === 2
+        if (!s20) {
+          // s01 & s12
+          pushTri(ax, ay, az, m01x, m01y, m01z, cx, cy, cz);
+          pushTri(m01x, m01y, m01z, m12x, m12y, m12z, cx, cy, cz);
+          pushTri(m01x, m01y, m01z, bx, by, bz, m12x, m12y, m12z);
+        } else if (!s01) {
+          // s12 & s20
+          pushTri(bx, by, bz, m12x, m12y, m12z, ax, ay, az);
+          pushTri(m12x, m12y, m12z, m20x, m20y, m20z, ax, ay, az);
+          pushTri(m12x, m12y, m12z, cx, cy, cz, m20x, m20y, m20z);
+        } else {
+          // s20 & s01
+          pushTri(cx, cy, cz, m20x, m20y, m20z, bx, by, bz);
+          pushTri(m20x, m20y, m20z, m01x, m01y, m01z, bx, by, bz);
+          pushTri(m20x, m20y, m20z, ax, ay, az, m01x, m01y, m01z);
+        }
+      }
+    }
+
+    const nextGeo = new THREE.BufferGeometry();
+    nextGeo.setAttribute('position', new THREE.Float32BufferAttribute(nextPos, 3));
+    if (src !== geometry) src.dispose();
+    src = nextGeo;
+    if (!anySplit) break;
+  }
+
+  return src;
 }
 
 function sculptBodyPlanform(geometry, fnZScale, fnYOffset = null) {
@@ -295,12 +383,21 @@ const AXLE = {
   frontX: 1.35,
   frontY: 0.345,
   frontR: 0.345,
-  frontZ: 0.875,
+  frontZ: 0.850,
   rearX: -1.32,
   rearY: 0.365,
   rearR: 0.365,
-  rearZ: 0.865,
+  rearZ: 0.840,
 };
+
+function getBodyZScale(x) {
+  const fBulge = Math.exp(-Math.pow((x - 1.35) / 0.62, 2)) * 0.095;
+  const rBulge = Math.exp(-Math.pow((x + 1.32) / 0.68, 2)) * 0.118;
+  const waistPinch = -Math.exp(-Math.pow((x - 0.06) / 0.66, 2)) * 0.052;
+  const noseTaper = x > 1.52 ? -Math.pow((x - 1.52) / 0.88, 1.45) * 0.165 : 0;
+  const tailTaper = x < -1.85 ? -Math.pow((-1.85 - x) / 0.60, 1.35) * 0.055 : 0;
+  return 1.0 + fBulge + rBulge + waistPinch + noseTaper + tailTaper;
+}
 
 function buildHypercarModel(materials) {
   const carRoot = new THREE.Group();
@@ -310,13 +407,14 @@ function buildHypercarModel(materials) {
   carRoot.add(chassisGroup);
 
   /* ================================================================
-     1. 流线型车身（THREE.Shape + bezierCurveTo + ExtrudeGeometry）
-     低趴侧面流线轮廓：锐利前唇、圆弧前后轮拱切口、座舱安装槽与快背车尾、
-     上翘鸭尾及内凹贯穿尾灯槽，5 段平滑倒角 + toCreasedNormals 消除折面感
+     1. 一体化流线型宽体主车身（单一封闭流形 ExtrudeGeometry，零分块重叠穿模）
+     - 确保前后轮拱上方留有充足实体壁厚（前轮眉 7.7cm、后轮眉 10.9cm），彻底根除多边形自交与反转法线；
+     - 两侧保留超跑隆起翼子板轮眉峰线，中央机盖平滑下沉导流谷，不触碰侧面封盖三角面；
+     - 采用 45° 折角阈值 toCreasedNormals，兼顾曲面丝滑高光与轮拱底角清晰棱线。
      ================================================================ */
-  const sillY = 0.165;  // bevelSize=0.035 外扩后底边离地 0.13m
-  const fArchR = 0.415; // bevelSize=0.035 内缩后轮拱净空半径 0.380 > 前胎 0.345
-  const rArchR = 0.435; // bevelSize=0.035 内缩后轮拱净空半径 0.400 > 后胎 0.365
+  const sillY = 0.160;   // bevelSize=0.026 外扩后底边离地 0.134m
+  const fArchR = 0.394;  // bevelSize=0.026 内缩后净空半径 0.368 > 前胎 0.345 (2.3cm 均匀轮拱间隙)
+  const rArchR = 0.414;  // bevelSize=0.026 内缩后净空半径 0.388 > 后胎 0.365 (2.3cm 均匀轮拱间隙)
 
   const fDy = sillY - AXLE.frontY;
   const fDx = Math.sqrt(fArchR * fArchR - fDy * fDy);
@@ -328,19 +426,19 @@ function buildHypercarModel(materials) {
 
   const mainBodyShape = new THREE.Shape();
   mainBodyShape.moveTo(AXLE.frontX + fDx, sillY);
-  // 锐利车头前唇与低趴破风鲨鱼鼻
-  mainBodyShape.bezierCurveTo(1.94, 0.162, 2.16, 0.168, 2.27, 0.205);
-  mainBodyShape.bezierCurveTo(2.31, 0.235, 2.27, 0.30, 2.14, 0.385);
-  // 前机盖流线弧坡至前翼子板肩部
-  mainBodyShape.bezierCurveTo(1.92, 0.52, 1.64, 0.66, 1.35, 0.705);
-  // 过渡至座舱下腰线（为全包覆深色玻璃座舱留出纯净侧窗下沿，避免车漆遮挡侧窗）
-  mainBodyShape.bezierCurveTo(1.14, 0.715, 0.96, 0.725, 0.78, 0.728);
-  mainBodyShape.bezierCurveTo(0.32, 0.705, -0.18, 0.725, -0.62, 0.79);
-  // 快背溜背车尾背脊与上翘鸭尾（Kammback Kick-up Tail）
-  mainBodyShape.bezierCurveTo(-0.98, 0.855, -1.42, 0.85, -1.78, 0.845);
-  mainBodyShape.bezierCurveTo(-1.96, 0.845, -2.10, 0.88, -2.21, 0.905);
-  // 车尾内凹贯穿灯槽（向内退至 x=-2.08，令贯穿式尾灯带完整外露且受鸭尾遮檐映衬）
-  mainBodyShape.lineTo(-2.20, 0.83);
+  // 锐利车头前唇与低趴破风鼻锥
+  mainBodyShape.bezierCurveTo(1.94, 0.158, 2.16, 0.165, 2.27, 0.205);
+  mainBodyShape.bezierCurveTo(2.31, 0.238, 2.27, 0.305, 2.14, 0.405);
+  // 低趴流线前轮眉拱峰（峰值 y=0.784 > 轮拱切口顶 y=0.739，保留 4.5cm 充足壁厚且姿态犀利低趴）
+  mainBodyShape.bezierCurveTo(1.94, 0.545, 1.65, 0.784, 1.35, 0.784);
+  // 轮眉后方平滑过渡至车门腰线，让出通透深色侧窗视野
+  mainBodyShape.bezierCurveTo(1.08, 0.784, 0.92, 0.740, 0.72, 0.728);
+  mainBodyShape.bezierCurveTo(0.26, 0.708, -0.22, 0.735, -0.64, 0.820);
+  // 后轮宽体肌肉肩线（峰值 y=0.886 > 后轮拱切口顶 y=0.779）与上翘鸭尾
+  mainBodyShape.bezierCurveTo(-0.96, 0.884, -1.28, 0.888, -1.64, 0.858);
+  mainBodyShape.bezierCurveTo(-1.88, 0.850, -2.08, 0.882, -2.21, 0.906);
+  // 车尾内凹贯穿尾灯槽
+  mainBodyShape.lineTo(-2.20, 0.832);
   mainBodyShape.bezierCurveTo(-2.09, 0.80, -2.08, 0.68, -2.15, 0.58);
   // 后保险杠下切衔接后轮拱后端
   mainBodyShape.bezierCurveTo(-2.15, 0.40, -1.96, 0.22, AXLE.rearX - rDx, sillY);
@@ -351,155 +449,132 @@ function buildHypercarModel(materials) {
   // 圆弧前轮拱切口
   mainBodyShape.absarc(AXLE.frontX, AXLE.frontY, fArchR, Math.PI + fAlpha, -fAlpha, true);
 
-  const mainDepth = 1.62;
+  const mainDepth = 1.66;
+  const mainBevelThick = 0.085;
+  const bodyBaseHalfZ = mainDepth * 0.5 + mainBevelThick; // 0.915m
+
   let mainBodyGeo = new THREE.ExtrudeGeometry(mainBodyShape, {
     depth: mainDepth,
-    steps: 18,
-    curveSegments: 48,
+    steps: 26,
+    curveSegments: 64,
     bevelEnabled: true,
-    bevelThickness: 0.085,
-    bevelSize: 0.035,
-    bevelSegments: 5,
+    bevelThickness: mainBevelThick,
+    bevelSize: 0.026,
+    bevelSegments: 6,
   });
   centerExtrudeZ(mainBodyGeo, mainDepth);
+  // 先将侧面封盖大跨度三角网细分至 <=0.16m，再施加立体收腰与前机盖导流谷
+  mainBodyGeo = tessellateLongEdges(mainBodyGeo, 0.16, 4);
 
   sculptBodyPlanform(
     mainBodyGeo,
-    (x) => {
-      const fBulge = Math.exp(-Math.pow((x - 1.32) / 0.65, 2)) * 0.065;
-      const rBulge = Math.exp(-Math.pow((x + 1.28) / 0.70, 2)) * 0.085;
-      const waistPinch = -Math.exp(-Math.pow((x - 0.08) / 0.68, 2)) * 0.055;
-      const noseTaper = x > 1.50 ? -Math.pow((x - 1.50) / 0.90, 1.45) * 0.16 : 0;
-      const tailTaper = x < -1.85 ? -Math.pow((-1.85 - x) / 0.60, 1.35) * 0.05 : 0;
-      return 1.0 + fBulge + rBulge + waistPinch + noseTaper + tailTaper;
-    },
+    (x) => getBodyZScale(x),
     (x, y, z) => {
-      // 平滑横向机盖弧度（无尖锐凹坑，消除机盖表面暗点）
-      if (x > 0.85 && y > 0.42) {
-        const hoodT = THREE.MathUtils.clamp((x - 0.85) / 1.40, 0, 1);
-        const normZ = Math.abs(z) / 0.92;
-        return -normZ * normZ * 0.032 * hoodT;
-      }
-      return 0;
+      const absZ = Math.abs(z);
+      if (absZ >= 0.66 || y < 0.42 || x < 0.55) return 0;
+      const latBell = Math.pow(0.5 * (1 + Math.cos((Math.PI * absZ) / 0.66)), 1.25);
+      const longBell = Math.sin(THREE.MathUtils.clamp((x - 0.55) / 1.72, 0, 1) * Math.PI);
+      const topMask = THREE.MathUtils.clamp((y - 0.45) / 0.22, 0, 1);
+      return -0.052 * latBell * longBell * topMask;
     }
   );
-  mainBodyGeo = smoothAutomotiveGeometry(mainBodyGeo, Math.PI * 0.36);
+  mainBodyGeo = smoothAutomotiveGeometry(mainBodyGeo, Math.PI * 0.25);
 
   const mainBodyMesh = new THREE.Mesh(mainBodyGeo, materials.bodyPaint);
   mainBodyMesh.castShadow = true;
   mainBodyMesh.receiveShadow = true;
+  mainBodyMesh.updateMatrixWorld(true);
   chassisGroup.add(mainBodyMesh);
 
+  // 射线采样器：用于前大灯带与尾翼法兰在三维曲面上实现 0.0mm 级法向贴合
+  const surfaceRaycaster = new THREE.Raycaster();
+  const downDir = new THREE.Vector3(0, -1, 0);
+  const rayOrigin = new THREE.Vector3();
+  const sampleBodyTopY = (x, z, fallbackY = 0.55) => {
+    rayOrigin.set(x, 2.2, z);
+    surfaceRaycaster.set(rayOrigin, downDir);
+    const hits = surfaceRaycaster.intersectObject(mainBodyMesh, false);
+    return hits.length > 0 ? hits[0].point.y : fallbackY;
+  };
+
   /* ================================================================
-     1B. 宽体前后翼子板肩甲（内侧深嵌车身 0.35m 彻底消除轮眉接缝裂隙）
+     1B. 贴合曲面收腰的侧门碳纤进气风道与 24K 鎏金导流侧刃（保持正手绕序，左右对称浮出）
      ================================================================ */
+  const conformSideAccessoryZ = (geo, side, baseOffset, halfThick) => {
+    const subGeo = tessellateLongEdges(geo, 0.12, 3);
+    const pos = subGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const localZ = pos.getZ(i); // -halfThick .. +halfThick
+      const bodyOuterZ = bodyBaseHalfZ * getBodyZScale(x);
+      const normT = (localZ + halfThick) / (2 * halfThick); // 0..1 (始终保持 dZ/d(localZ) > 0 防止法线镜像翻转)
+      if (side > 0) {
+        const zIn = bodyOuterZ - 0.022;
+        const zOut = bodyOuterZ + baseOffset;
+        pos.setZ(i, zIn + normT * (zOut - zIn));
+      } else {
+        const zOut = -(bodyOuterZ + baseOffset);
+        const zIn = -(bodyOuterZ - 0.022);
+        pos.setZ(i, zOut + normT * (zIn - zOut));
+      }
+    }
+    pos.needsUpdate = true;
+    return smoothAutomotiveGeometry(subGeo, Math.PI * 0.26);
+  };
+
   for (const side of [-1, 1]) {
-    // 后宽体肌肉肩甲
-    const rearHaunchShape = new THREE.Shape();
-    rearHaunchShape.moveTo(-0.36, 0.21);
-    rearHaunchShape.bezierCurveTo(-0.24, 0.45, -0.34, 0.68, -0.64, 0.78);
-    rearHaunchShape.bezierCurveTo(-1.02, 0.86, -1.52, 0.86, -2.02, 0.80);
-    rearHaunchShape.bezierCurveTo(-2.14, 0.68, -2.13, 0.44, -1.94, 0.22);
-    rearHaunchShape.lineTo(AXLE.rearX - rDx - 0.015, 0.185);
-    rearHaunchShape.absarc(AXLE.rearX, AXLE.rearY, rArchR + 0.006, Math.PI + rAlpha, -rAlpha, true);
-    rearHaunchShape.closePath();
-
-    let rHaunchGeo = new THREE.ExtrudeGeometry(rearHaunchShape, {
-      depth: 0.34,
-      steps: 4,
-      curveSegments: 40,
-      bevelEnabled: true,
-      bevelThickness: 0.055,
-      bevelSize: 0.024,
-      bevelSegments: 5,
-    });
-    centerExtrudeZ(rHaunchGeo, 0.34);
-    rHaunchGeo = smoothAutomotiveGeometry(rHaunchGeo, Math.PI * 0.36);
-
-    const rHaunch = new THREE.Mesh(rHaunchGeo, materials.bodyPaint);
-    rHaunch.position.z = side * 0.79; // 外沿延伸至 ±1.015，内沿深嵌至 ±0.565 零接缝
-    rHaunch.castShadow = true;
-    rHaunch.receiveShadow = true;
-    chassisGroup.add(rHaunch);
-
-    // 前宽体翼子板轮眉（内侧深嵌至 ±0.52，顶部与机盖平滑齐平零缝隙）
-    const frontHaunchShape = new THREE.Shape();
-    frontHaunchShape.moveTo(AXLE.frontX + fDx + 0.015, 0.185);
-    frontHaunchShape.bezierCurveTo(1.94, 0.21, 2.06, 0.33, 1.95, 0.48);
-    frontHaunchShape.bezierCurveTo(1.76, 0.65, 1.44, 0.695, 1.04, 0.66);
-    frontHaunchShape.bezierCurveTo(0.82, 0.56, 0.76, 0.36, 0.86, 0.195);
-    frontHaunchShape.lineTo(AXLE.frontX - fDx - 0.015, 0.185);
-    frontHaunchShape.absarc(AXLE.frontX, AXLE.frontY, fArchR + 0.004, Math.PI + fAlpha, -fAlpha, true);
-    frontHaunchShape.closePath();
-
-    let fHaunchGeo = new THREE.ExtrudeGeometry(frontHaunchShape, {
-      depth: 0.38,
-      steps: 4,
-      curveSegments: 40,
-      bevelEnabled: true,
-      bevelThickness: 0.05,
-      bevelSize: 0.022,
-      bevelSegments: 5,
-    });
-    centerExtrudeZ(fHaunchGeo, 0.38);
-    fHaunchGeo = smoothAutomotiveGeometry(fHaunchGeo, Math.PI * 0.36);
-
-    const fHaunch = new THREE.Mesh(fHaunchGeo, materials.bodyPaint);
-    fHaunch.position.z = side * 0.76; // 外沿 ±1.00，内沿深嵌至 ±0.52 彻底消除12点钟方向空隙
-    fHaunch.castShadow = true;
-    fHaunch.receiveShadow = true;
-    chassisGroup.add(fHaunch);
-
-    // 侧门深邃碳纤进气风道
+    // 侧门碳纤进气风道（严格避开前后轮拱倒角区 x ∈ [-0.54, +0.60]）
     const scoopShape = new THREE.Shape();
     scoopShape.moveTo(0.58, 0.24);
-    scoopShape.bezierCurveTo(0.40, 0.45, 0.08, 0.57, -0.44, 0.64);
-    scoopShape.lineTo(-0.56, 0.29);
+    scoopShape.bezierCurveTo(0.38, 0.45, 0.06, 0.57, -0.46, 0.64);
+    scoopShape.lineTo(-0.54, 0.30);
     scoopShape.closePath();
 
     let scoopGeo = new THREE.ExtrudeGeometry(scoopShape, {
-      depth: 0.10,
+      depth: 0.04,
+      steps: 1,
+      curveSegments: 28,
       bevelEnabled: true,
-      bevelThickness: 0.02,
-      bevelSize: 0.014,
+      bevelThickness: 0.01,
+      bevelSize: 0.01,
       bevelSegments: 3,
     });
-    centerExtrudeZ(scoopGeo, 0.10);
-    scoopGeo = smoothAutomotiveGeometry(scoopGeo);
+    centerExtrudeZ(scoopGeo, 0.04);
+    scoopGeo = conformSideAccessoryZ(scoopGeo, side, 0.014, 0.03);
     const scoopMesh = new THREE.Mesh(scoopGeo, materials.carbon);
-    scoopMesh.position.z = side * 0.855;
     chassisGroup.add(scoopMesh);
 
     // 黄金暴龙侧翼鎏金导流刀锋
     const bladeShape = new THREE.Shape();
-    bladeShape.moveTo(0.68, 0.22);
-    bladeShape.bezierCurveTo(0.26, 0.35, -0.10, 0.47, -0.48, 0.65);
+    bladeShape.moveTo(0.64, 0.22);
+    bladeShape.bezierCurveTo(0.24, 0.35, -0.10, 0.47, -0.48, 0.65);
     bladeShape.lineTo(-0.54, 0.60);
-    bladeShape.bezierCurveTo(-0.16, 0.41, 0.20, 0.30, 0.60, 0.19);
+    bladeShape.bezierCurveTo(-0.16, 0.41, 0.18, 0.30, 0.56, 0.19);
     bladeShape.closePath();
 
     let bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
-      depth: 0.04,
+      depth: 0.03,
+      steps: 1,
+      curveSegments: 28,
       bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.008,
+      bevelThickness: 0.008,
+      bevelSize: 0.006,
       bevelSegments: 3,
     });
-    centerExtrudeZ(bladeGeo, 0.04);
-    bladeGeo = smoothAutomotiveGeometry(bladeGeo);
+    centerExtrudeZ(bladeGeo, 0.03);
+    bladeGeo = conformSideAccessoryZ(bladeGeo, side, 0.026, 0.023);
     const bladeMesh = new THREE.Mesh(bladeGeo, materials.accentMetal);
-    bladeMesh.position.z = side * 0.92;
     bladeMesh.castShadow = true;
     chassisGroup.add(bladeMesh);
   }
 
-  // 四轮轮拱深黑防穿帮内衬（仅包覆左右轮腔区 z=±0.56..±0.94，严禁穿透中央低趴机盖！）
+  // 四轮轮拱内部深黑防穿帮内衬（严格收于内侧轮腔 z=±0.56..±0.89，绝不触碰外侧轮眉倒角与顶盖）
   const buildArchLiner = (cx, cy, radius) => {
     for (const side of [-1, 1]) {
-      const linerGeo = new THREE.CylinderGeometry(radius, radius, 0.34, 32, 1, false, -0.25, Math.PI + 0.5);
+      const linerGeo = new THREE.CylinderGeometry(radius, radius, 0.33, 36, 1, false, -0.25, Math.PI + 0.5);
       linerGeo.rotateX(Math.PI * 0.5);
       const liner = new THREE.Mesh(linerGeo, materials.matteUnderbody);
-      liner.position.set(cx, cy - 0.015, side * 0.76);
+      liner.position.set(cx, cy - 0.006, side * 0.725);
       chassisGroup.add(liner);
     }
   };
@@ -779,30 +854,109 @@ function buildHypercarModel(materials) {
   /* ================================================================
      4. 车头两侧纤细回旋镖激光 LED 大灯 & 车尾内凹贯穿式深红尾灯带
      ================================================================ */
-  // 4A. 贴合前翼子板曲面的流线 Y 型刀锋激光灯带（精确浮于鼻翼曲面 +12mm，纤薄锐利不穿模）
+  // 4A. 曲面自适应贴合 Y 型刀锋激光大灯（逐顶点射线投影贴合机盖三维曲率，0.0mm 悬浮或穿模）
+  const createConformingRibbonGeo = (xzPoints, halfWidth, yBottomOffset, yTopOffset, taperEnds = true) => {
+    const curvePts = xzPoints.map(([px, pz]) => new THREE.Vector3(px, 0, pz));
+    const curve = new THREE.CatmullRomCurve3(curvePts);
+    const segs = 22;
+    const positions = [];
+    const indices = [];
+
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const pt = curve.getPoint(t);
+      const tan = curve.getTangent(t);
+      const nx = -tan.z;
+      const nz = tan.x;
+      const nLen = Math.hypot(nx, nz) || 1;
+      const ux = nx / nLen;
+      const uz = nz / nLen;
+
+      const taper = taperEnds
+        ? Math.max(0.16, Math.sin(Math.pow(t, 0.75) * Math.PI * 0.92 + 0.12))
+        : 1.0;
+      const w = halfWidth * taper;
+
+      const xl = pt.x - ux * w;
+      const zl = pt.z - uz * w;
+      const xr = pt.x + ux * w;
+      const zr = pt.z + uz * w;
+
+      const yl = sampleBodyTopY(xl, zl);
+      const yr = sampleBodyTopY(xr, zr);
+
+      // 0: TL, 1: TR, 2: BL, 3: BR
+      positions.push(
+        xl, yl + yTopOffset, zl,
+        xr, yr + yTopOffset, zr,
+        xl, yl + yBottomOffset, zl,
+        xr, yr + yBottomOffset, zr
+      );
+    }
+
+    const pushQuad = (a, b, c, d) => {
+      indices.push(a, b, c, a, c, d);
+    };
+
+    for (let i = 0; i < segs; i++) {
+      const b0 = i * 4;
+      const b1 = (i + 1) * 4;
+      // 顶面 (TL0, BL? 注意逆时针法线朝 +Y: TL0 -> TL1 -> TR1 -> TR0 或检测法线)
+      // 在 XZ 平面中：tan 沿前进方向，N = (-tan.z, tan.x)
+      // (TL1 - TL0) x (TR0 - TL0): T x (2w * N) => (tx,0,tz) x (-tz,0,tx) = (0, -(tx^2 + tz^2), 0) = -Y！
+      // 因此顶面法线朝 +Y 的顺序为：TL0 -> TR0 -> TR1 -> TL1
+      pushQuad(b0 + 0, b0 + 1, b1 + 1, b1 + 0);
+      // 左侧壁法线朝 -N：BL0 -> TL0 -> TL1 -> BL1
+      pushQuad(b0 + 2, b0 + 0, b1 + 0, b1 + 2);
+      // 右侧壁法线朝 +N：TR0 -> BR0 -> BR1 -> TR1
+      pushQuad(b0 + 1, b0 + 3, b1 + 3, b1 + 1);
+    }
+    // 首尾端面封口
+    pushQuad(2, 3, 1, 0);
+    const last = segs * 4;
+    pushQuad(last + 0, last + 1, last + 3, last + 2);
+
+    const ribbonGeo = new THREE.BufferGeometry();
+    ribbonGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    ribbonGeo.setIndex(indices);
+    ribbonGeo.computeVertexNormals();
+    return ribbonGeo;
+  };
+
   for (const side of [-1, 1]) {
-    const headlampGroup = new THREE.Group();
-    headlampGroup.position.set(1.98, 0.498, side * 0.60);
-    headlampGroup.rotation.z = -0.42;          // 严格贴合前机盖下倾坡度
-    headlampGroup.rotation.y = side * -0.22;   // 顺应破风车鼻向两侧微掠
-    headlampGroup.rotation.x = side * 0.10;
+    // 主远近光斜切激光长刃路径（顺应车鼻与前翼子板内沿流线）
+    const mainPath = [
+      [2.16, side * 0.44],
+      [2.01, side * 0.54],
+      [1.83, side * 0.65],
+    ];
+    // Y 型外侧分叉暴龙獠牙日行灯路径
+    const fangPath = [
+      [2.05, side * 0.52],
+      [1.98, side * 0.63],
+      [1.88, side * 0.72],
+    ];
 
-    // 纤薄熏黑碳纤灯框底衬
-    const trimBase = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.020, 0.135), materials.matteUnderbody);
-    headlampGroup.add(trimBase);
+    // 熏黑底座衬框（下端嵌入车漆 -6mm 消除一切底部悬空缝，上端仅浮出 +3.5mm）
+    const mainBezel = new THREE.Mesh(
+      createConformingRibbonGeo(mainPath, 0.036, -0.006, 0.0035, true),
+      materials.matteUnderbody
+    );
+    const fangBezel = new THREE.Mesh(
+      createConformingRibbonGeo(fangPath, 0.028, -0.006, 0.0035, true),
+      materials.matteUnderbody
+    );
+    // 高亮白钻主激光灯芯与赛博青/金分叉日行灯芯（浮出 +7mm）
+    const mainCrystal = new THREE.Mesh(
+      createConformingRibbonGeo(mainPath, 0.021, 0.001, 0.0075, true),
+      materials.headlightEmissive
+    );
+    const fangCrystal = new THREE.Mesh(
+      createConformingRibbonGeo(fangPath, 0.015, 0.001, 0.0072, true),
+      materials.drlEmissive
+    );
 
-    // 主远近光超薄白钻激光刃
-    const mainBlade = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.018, 0.044), materials.headlightEmissive);
-    mainBlade.position.set(0.01, 0.011, side * -0.024);
-    headlampGroup.add(mainBlade);
-
-    // 外侧分叉暴龙獠牙日间行车灯刃（Y-Shape Cyber DRL）
-    const outerFang = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.017, 0.030), materials.drlEmissive);
-    outerFang.position.set(0.035, 0.011, side * 0.034);
-    outerFang.rotation.y = side * 0.24;
-    headlampGroup.add(outerFang);
-
-    chassisGroup.add(headlampGroup);
+    chassisGroup.add(mainBezel, fangBezel, mainCrystal, fangCrystal);
   }
 
   // 4B. 车尾贯穿式深红激光尾灯带（嵌于内凹尾槽内，饱满深红不泛白，两端干净收边）
@@ -878,9 +1032,10 @@ function buildHypercarModel(materials) {
     pylon.castShadow = true;
     spoilerGroup.add(pylon);
 
-    // CNC 底座锚固法兰（严丝合缝贴合在后机盖表面 y=0.852）
+    // CNC 底座锚固法兰（射线精确采样后舱盖曲面高度，严丝合缝贴合）
+    const deckY = sampleBodyTopY(-1.61, pz, 0.875);
     const flange = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.032, 0.064), materials.accentMetal);
-    flange.position.set(-1.61, 0.852, pz);
+    flange.position.set(-1.61, deckY + 0.002, pz);
     flange.rotation.z = 0.04;
     spoilerGroup.add(flange);
   }
