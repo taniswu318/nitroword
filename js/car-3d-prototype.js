@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { toCreasedNormals, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildNioEp9Model } from './car-3d-nio-ep9.js?v=5';
+import { buildNioEp9Model } from './car-3d-nio-ep9.js?v=7';
 
 /* ------------------------------------------------------------------ */
 /* 展厅 3D 车型元数据                                                  */
@@ -323,10 +323,44 @@ function smoothAutomotiveGeometry(geometry, creaseAngle = Math.PI * 0.25) {
  * @param {boolean} stripUV 无贴图纯色材质传 true，确保接缝处 100% 焊接
  */
 function weldAndSmoothGeometry(geometry, creaseAngle = Math.PI * 0.25, stripUV = false) {
-  if (geometry.attributes.normal) geometry.deleteAttribute('normal');
-  if (stripUV && geometry.attributes.uv) geometry.deleteAttribute('uv');
-  const welded = mergeVertices(geometry, 1e-4);
-  if (welded !== geometry) geometry.dispose();
+  let src = geometry;
+  // 过滤掉 ExtrudeGeometry 产生的极细退化零面积三角面，防止渲染成 1px 亮白拉丝或污染法线
+  if (!src.index && src.attributes.position) {
+    const pos = src.attributes.position;
+    const uv = !stripUV ? src.attributes.uv : null;
+    const keptPos = [];
+    const keptUv = uv ? [] : null;
+    for (let i = 0; i < pos.count; i += 3) {
+      const ax = pos.getX(i), ay = pos.getY(i), az = pos.getZ(i);
+      const bx = pos.getX(i + 1), by = pos.getY(i + 1), bz = pos.getZ(i + 1);
+      const cx = pos.getX(i + 2), cy = pos.getY(i + 2), cz = pos.getZ(i + 2);
+      const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+      const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+      const nx = e1y * e2z - e1z * e2y;
+      const ny = e1z * e2x - e1x * e2z;
+      const nz = e1x * e2y - e1y * e2x;
+      if (Math.hypot(nx, ny, nz) < 1e-8) continue;
+      keptPos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      if (keptUv) {
+        keptUv.push(
+          uv.getX(i), uv.getY(i),
+          uv.getX(i + 1), uv.getY(i + 1),
+          uv.getX(i + 2), uv.getY(i + 2)
+        );
+      }
+    }
+    if (keptPos.length !== pos.count * 3 && keptPos.length > 0) {
+      const clean = new THREE.BufferGeometry();
+      clean.setAttribute('position', new THREE.Float32BufferAttribute(keptPos, 3));
+      if (keptUv) clean.setAttribute('uv', new THREE.Float32BufferAttribute(keptUv, 2));
+      src.dispose();
+      src = clean;
+    }
+  }
+  if (src.attributes.normal) src.deleteAttribute('normal');
+  if (stripUV && src.attributes.uv) src.deleteAttribute('uv');
+  const welded = mergeVertices(src, 1e-4);
+  if (welded !== src) src.dispose();
   welded.computeVertexNormals();
   return creaseAngle != null ? toCreasedNormals(welded, creaseAngle) : welded;
 }
@@ -1516,6 +1550,7 @@ function buildStudioStage(scene, materials, textures) {
   keyLight.shadow.camera.top = d;
   keyLight.shadow.camera.bottom = -d;
   keyLight.shadow.bias = -0.0004;
+  keyLight.shadow.normalBias = 0.025;
   keyLight.shadow.radius = 3.2;
   scene.add(keyLight);
 

@@ -186,10 +186,10 @@ export function buildNioEp9Model(materials, helpers) {
   mainBodyShape.bezierCurveTo(-2.22, 0.292, -2.04, 0.180, EP9_AXLE.rearX - rDx, sillY);
   // 圆弧后轮拱切口
   mainBodyShape.absarc(EP9_AXLE.rearX, EP9_AXLE.rearY, rArchR, Math.PI + rAlpha, -rAlpha, true);
-  // 侧裙底沿均匀细分 26 段（消除单长边导致的 Earcut 狭长斜向扇形三角面拉丝！）
+  // 侧裙底沿均匀细分 28 段（与上方车门轮廓间距均衡，消除狭长斜向扇形三角面）
   const sillStartX = EP9_AXLE.rearX + rDx;
   const sillEndX = EP9_AXLE.frontX - fDx;
-  const sillSegs = 26;
+  const sillSegs = 28;
   for (let s = 1; s <= sillSegs; s++) {
     mainBodyShape.lineTo(sillStartX + ((sillEndX - sillStartX) * s) / sillSegs, sillY);
   }
@@ -202,33 +202,24 @@ export function buildNioEp9Model(materials, helpers) {
 
   let mainBodyGeo = new THREE.ExtrudeGeometry(mainBodyShape, {
     depth: mainDepth,
-    steps: 24,
-    curveSegments: 48,
+    steps: 20,
+    curveSegments: 36,
     bevelEnabled: true,
     bevelThickness: mainBevelThick,
     bevelSize: 0.018,
-    bevelSegments: 12,
+    bevelSegments: 10,
   });
   centerExtrudeZ(mainBodyGeo, mainDepth);
-  mainBodyGeo = tessellateLongEdges(mainBodyGeo, 0.085, 3);
+  mainBodyGeo = tessellateLongEdges(mainBodyGeo, 0.075, 4);
 
-  // 施加宽体平顶超高斯收腰、物理凹陷侧风道、锋利机盖凹槽落差与压平前鼻
+  // 施加宽体平顶超高斯收腰与锋利机盖凹槽（保持蓝色侧面 C∞ 平滑，不再在非结构三角网上硬切 46° Y 悬崖）
   const posAttr = mainBodyGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i);
     const y = posAttr.getY(i);
     const z = posAttr.getZ(i);
-    const absZ0 = Math.abs(z);
 
-    let nextZ = z * getEp9ZScale(x);
-    const outerRef = bodyBaseHalfZ * getEp9ZScale(x);
-
-    // 侧门物理凹陷风道（仅向内收缩最外侧表皮，绝不翻转内部法线）
-    const indent = getSideDuctIndent(x, y);
-    if (indent > 0 && absZ0 > bodyBaseHalfZ - 0.18) {
-      const surfaceBlend = smoothstep(bodyBaseHalfZ - 0.18, bodyBaseHalfZ, absZ0);
-      nextZ -= Math.sign(nextZ) * indent * surfaceBlend;
-    }
+    const nextZ = z * getEp9ZScale(x);
 
     let nextY = y;
     const absZ = Math.abs(nextZ);
@@ -268,34 +259,34 @@ export function buildNioEp9Model(materials, helpers) {
   }
   posAttr.needsUpdate = true;
 
-  // 焊接重复顶点（stripUV=true 确保接缝处 100% 焊接）并重算平滑顶点法线
-  mainBodyGeo = weldAndSmoothGeometry(mainBodyGeo, Math.PI * 0.24, true);
+  // 纯焊接面积加权平滑法线（creaseAngle = null，彻底消除 toCreasedNormals 孤立折叠窄面产生的 1px 亮白拉丝）
+  mainBodyGeo = weldAndSmoothGeometry(mainBodyGeo, null, true);
 
-  // Class-A 解析曲面法线修正：对车门/翼子板外侧平顶面使用精确偏导法线，彻底消除任意三角剖分导致的斜向拉丝
+  // Class-A 位置门控解析曲面法线：按顶点到理论侧盖面的距离判定（无条件捕获所有侧盖顶点，含法线翻折窄面！）
   {
     const p = mainBodyGeo.attributes.position;
     const n = mainBodyGeo.attributes.normal;
     const eps = 0.015;
-    const halfWidthAt = (px, py) => bodyBaseHalfZ * getEp9ZScale(px) - getSideDuctIndent(px, py);
+    const halfWidthAt = (px) => bodyBaseHalfZ * getEp9ZScale(px);
     for (let i = 0; i < p.count; i++) {
-      const nx = n.getX(i);
-      const ny = n.getY(i);
-      const nz = n.getZ(i);
-      const py = p.getY(i);
-      if (Math.abs(nz) > 0.85 && Math.abs(nx) < 0.35 && Math.abs(ny) < 0.35 && py < 0.78) {
-        const px = p.getX(i);
-        const signZ = Math.sign(nz);
-        const dWdx = (halfWidthAt(px + eps, py) - halfWidthAt(px - eps, py)) / (2 * eps);
-        const dWdy = (halfWidthAt(px, py + eps) - halfWidthAt(px, py - eps)) / (2 * eps);
+      const px = p.getX(i);
+      const pz = p.getZ(i);
+      const expectedZ = halfWidthAt(px);
+      const distFromCap = expectedZ - Math.abs(pz);
+      if (distFromCap < 0.008) {
+        const signZ = pz >= 0 ? 1 : -1;
+        const dWdx = (halfWidthAt(px + eps) - halfWidthAt(px - eps)) / (2 * eps);
         let ax = -dWdx;
-        let ay = -dWdy;
         let az = signZ;
-        const aLen = Math.hypot(ax, ay, az) || 1;
-        ax /= aLen; ay /= aLen; az /= aLen;
-        // 在接近倒角边界处平滑融合解析法线与焊接法线，零接缝
-        const blend = smoothstep(0.85, 0.96, Math.abs(nz)) * (1.0 - smoothstep(0.68, 0.78, py));
+        const aLen = Math.hypot(ax, az) || 1;
+        ax /= aLen; az /= aLen;
+        // 平面侧盖 100% 强制解析法线，0.002..0.008m 区间内平滑融合至倒角法线
+        const blend = 1.0 - smoothstep(0.002, 0.008, Math.max(0, distFromCap));
+        const nx = n.getX(i);
+        const ny = n.getY(i);
+        const nz = n.getZ(i);
         let bx = nx + (ax - nx) * blend;
-        let by = ny + (ay - ny) * blend;
+        let by = ny * (1.0 - blend);
         let bz = nz + (az - nz) * blend;
         const bLen = Math.hypot(bx, by, bz) || 1;
         n.setXYZ(i, bx / bLen, by / bLen, bz / bLen);
@@ -306,7 +297,7 @@ export function buildNioEp9Model(materials, helpers) {
 
   const mainBodyMesh = new THREE.Mesh(mainBodyGeo, materials.bodyPaint);
   mainBodyMesh.castShadow = true;
-  mainBodyMesh.receiveShadow = true;
+  mainBodyMesh.receiveShadow = false; // 避免清漆侧面在掠射光下出现自阴影条纹
   mainBodyMesh.updateMatrixWorld(true);
   chassisGroup.add(mainBodyMesh);
 
@@ -413,6 +404,8 @@ export function buildNioEp9Model(materials, helpers) {
     bevelSegments: 8,
   });
   centerExtrudeZ(canopyGeo, canopyDepth);
+  // 曲面变形前先均匀细分侧窗三角面，消除后尖端拉伸折痕
+  canopyGeo = tessellateLongEdges(canopyGeo, 0.09, 3);
 
   sculptBodyPlanform(canopyGeo, (x, y) => {
     const roofT = THREE.MathUtils.clamp((y - 0.60) / 0.48, 0, 1);
@@ -421,7 +414,7 @@ export function buildNioEp9Model(materials, helpers) {
     const frontTaper = x > 0.38 ? 1.0 - Math.pow((x - 0.38) / 0.96, 1.28) * 0.22 : 1.0;
     return tumblehome * rearTaper * frontTaper;
   });
-  canopyGeo = weldAndSmoothGeometry(canopyGeo, Math.PI * 0.44, true);
+  canopyGeo = weldAndSmoothGeometry(canopyGeo, null, true);
 
   const canopyMesh = new THREE.Mesh(canopyGeo, ep9GlassMat);
   canopyMesh.castShadow = true;
@@ -471,7 +464,7 @@ export function buildNioEp9Model(materials, helpers) {
     const front = x > -0.02 ? 1.0 - Math.pow((x + 0.02) / 0.22, 1.5) * 0.20 : 1.0;
     return rear * front;
   });
-  roofCapGeo = weldAndSmoothGeometry(roofCapGeo, Math.PI * 0.42, true);
+  roofCapGeo = weldAndSmoothGeometry(roofCapGeo, null, true);
   const roofCapMesh = new THREE.Mesh(roofCapGeo, materials.bodyPaint);
   roofCapMesh.castShadow = true;
   chassisGroup.add(roofCapMesh);
@@ -496,56 +489,171 @@ export function buildNioEp9Model(materials, helpers) {
   chassisGroup.add(antennaTip);
 
   /* ================================================================
-     3. 真实内凹立体侧裙风道 + 后肩三角立体进气口 + 前铲端板与下护翼
+     3. 结构化参数化四边网格（Zero-Earcut）立体侧风道 + 后肩三角进气口 + 前铲端板
      ================================================================ */
-  for (const side of [-1, 1]) {
-    // 3A. 侧风道内部哑光碳纤背壁（精准浮出凹槽表皮 8mm，展现深邃真实进气槽）
-    const ductLinerShape = new THREE.Shape();
-    ductLinerShape.moveTo(0.82, 0.39);
-    ductLinerShape.bezierCurveTo(0.26, 0.41, -0.34, 0.43, -0.80, 0.45);
-    ductLinerShape.lineTo(-0.84, 0.145);
-    ductLinerShape.lineTo(-0.54, 0.145);
-    ductLinerShape.bezierCurveTo(-0.46, 0.26, -0.28, 0.30, 0.80, 0.28);
-    ductLinerShape.closePath();
+  const buildConformedRibbonPanel = ({
+    xStart,
+    xEnd,
+    segsX = 36,
+    segsY = 6,
+    yBotFn,
+    yTopFn,
+    side,
+    zInOffset = -0.018,
+    zOutOffset = 0.012,
+    taperEnds = false,
+  }) => {
+    const x0 = Math.min(xStart, xEnd);
+    const x1 = Math.max(xStart, xEnd);
+    const eps = 0.015;
+    const wAt = (px) => bodyBaseHalfZ * getEp9ZScale(px);
+    const outNormX = (px) => {
+      const dWdx = (wAt(px + eps) - wAt(px - eps)) / (2 * eps);
+      const len = Math.hypot(-dWdx, side) || 1;
+      return [-dWdx / len, side / len];
+    };
 
-    let ductLinerGeo = new THREE.ExtrudeGeometry(ductLinerShape, {
-      depth: 0.04,
-      steps: 1,
-      curveSegments: 28,
-      bevelEnabled: true,
-      bevelThickness: 0.006,
-      bevelSize: 0.005,
-      bevelSegments: 2,
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const indices = [];
+    const addV = (x, y, z, nx, ny, nz, u, v) => {
+      const idx = positions.length / 3;
+      positions.push(x, y, z);
+      normals.push(nx, ny, nz);
+      uvs.push(u, v);
+      return idx;
+    };
+    const pushQuad = (a, b, c, d, flip = false) => {
+      if (flip) indices.push(a, c, b, a, d, c);
+      else indices.push(a, b, c, a, c, d);
+    };
+    const zOutAt = (x, t) => {
+      const endScale = taperEnds ? (0.35 + 0.65 * Math.sin(t * Math.PI)) : 1.0;
+      return side * (wAt(x) + zOutOffset * endScale);
+    };
+    const zInAt = (x) => side * (wAt(x) + zInOffset);
+
+    // 1. 外侧结构化四边网格面（解析法线，零斜向 Earcut 三角面、零斑驳）
+    const grid = [];
+    for (let ix = 0; ix <= segsX; ix++) {
+      const tx = ix / segsX;
+      const x = x0 + (x1 - x0) * tx;
+      const yb = yBotFn(tx, x);
+      const yt = Math.max(yb + 0.004, yTopFn(tx, x));
+      const zo = zOutAt(x, tx);
+      const [onx, onz] = outNormX(x);
+      const col = [];
+      for (let iy = 0; iy <= segsY; iy++) {
+        const ty = iy / segsY;
+        const y = yb + (yt - yb) * ty;
+        col.push(addV(x, y, zo, onx, 0, onz, x * 1.4, y * 1.4));
+      }
+      grid.push(col);
+    }
+    const flipOuter = side < 0;
+    for (let ix = 0; ix < segsX; ix++) {
+      for (let iy = 0; iy < segsY; iy++) {
+        pushQuad(grid[ix][iy], grid[ix + 1][iy], grid[ix + 1][iy + 1], grid[ix][iy + 1], flipOuter);
+      }
+    }
+
+    // 2. 顶部与底部封边面（法线朝 ±Y）
+    let topInPrev = null, topOutPrev = null, botInPrev = null, botOutPrev = null;
+    for (let ix = 0; ix <= segsX; ix++) {
+      const tx = ix / segsX;
+      const x = x0 + (x1 - x0) * tx;
+      const yb = yBotFn(tx, x);
+      const yt = Math.max(yb + 0.004, yTopFn(tx, x));
+      const zi = zInAt(x);
+      const zo = zOutAt(x, tx);
+      const ti = addV(x, yt, zi, 0, 1, 0, x * 1.4, 0);
+      const to = addV(x, yt, zo, 0, 1, 0, x * 1.4, 0.2);
+      const bi = addV(x, yb, zi, 0, -1, 0, x * 1.4, 0);
+      const bo = addV(x, yb, zo, 0, -1, 0, x * 1.4, 0.2);
+      if (ix > 0) {
+        pushQuad(topOutPrev, to, ti, topInPrev, side < 0);
+        pushQuad(botInPrev, bi, bo, botOutPrev, side < 0);
+      }
+      topInPrev = ti; topOutPrev = to; botInPrev = bi; botOutPrev = bo;
+    }
+
+    // 3. 前后端面封口（法线朝 ±X）
+    const addEndCap = (tx, x, nx) => {
+      const yb = yBotFn(tx, x);
+      const yt = Math.max(yb + 0.004, yTopFn(tx, x));
+      const zi = zInAt(x);
+      const zo = zOutAt(x, tx);
+      const a = addV(x, yb, zi, nx, 0, 0, 0, 0);
+      const b = addV(x, yb, zo, nx, 0, 0, 0.2, 0);
+      const c = addV(x, yt, zo, nx, 0, 0, 0.2, 0.2);
+      const d = addV(x, yt, zi, nx, 0, 0, 0, 0.2);
+      pushQuad(a, b, c, d, (nx > 0) === (side > 0));
+    };
+    addEndCap(0, x0, -1);
+    addEndCap(1, x1, 1);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    return geo;
+  };
+
+  for (const side of [-1, 1]) {
+    // 3A. 侧风道哑光碳纤下凹层（参数化结构四边网格，零斜向折痕）
+    const ductLinerGeo = buildConformedRibbonPanel({
+      xStart: -0.84,
+      xEnd: 0.80,
+      segsX: 40,
+      segsY: 6,
+      yBotFn: (t, x) => {
+        // 前段保持在 y≈0.28，后段顺滑弧线跌落至 y≈0.145（形成后轮前方宽体碳纤进气兜）
+        const rearDrop = smoothstep(-0.34, -0.58, x);
+        const frontRise = smoothstep(-0.34, 0.80, x) * 0.02;
+        return 0.275 + frontRise - rearDrop * 0.132;
+      },
+      yTopFn: (t, x) => 0.422 - ((x + 0.84) / 1.64) * 0.036,
+      side,
+      zInOffset: -0.020,
+      zOutOffset: 0.008,
     });
-    centerExtrudeZ(ductLinerGeo, 0.04);
-    ductLinerGeo = conformSideAccessoryZ(ductLinerGeo, side, 0.010, 0.026, true);
     chassisGroup.add(new THREE.Mesh(ductLinerGeo, matteCarbonMat));
 
-    // 3B. 凹槽内立体悬空斜向碳纤导流翼片（制造鲜明的前后层次阴影）
-    const vaneShape = new THREE.Shape();
-    vaneShape.moveTo(0.82, 0.382);
-    vaneShape.lineTo(-0.62, 0.422);
-    vaneShape.lineTo(-0.62, 0.390);
-    vaneShape.lineTo(0.82, 0.352);
-    vaneShape.closePath();
-    let vaneGeo = new THREE.ExtrudeGeometry(vaneShape, {
-      depth: 0.052,
-      bevelEnabled: true,
-      bevelThickness: 0.004,
-      bevelSize: 0.004,
-      bevelSegments: 2,
+    // 3A2. 车身同色立体上沿挑檐折翼（结构四边网格，零斑驳）
+    const overhangGeo = buildConformedRibbonPanel({
+      xStart: -0.82,
+      xEnd: 0.84,
+      segsX: 40,
+      segsY: 3,
+      yBotFn: (t, x) => 0.456 - ((x + 0.82) / 1.66) * 0.050,
+      yTopFn: (t, x) => 0.486 - ((x + 0.82) / 1.66) * 0.050,
+      side,
+      zInOffset: -0.016,
+      zOutOffset: 0.026,
+      taperEnds: true,
     });
-    centerExtrudeZ(vaneGeo, 0.052);
-    vaneGeo = conformSideAccessoryZ(vaneGeo, side, 0.032, 0.030, true);
+    const overhangMesh = new THREE.Mesh(overhangGeo, materials.bodyPaint);
+    overhangMesh.castShadow = true;
+    chassisGroup.add(overhangMesh);
+
+    // 3B. 风道内立体悬空斜向亮黑导流翼片（结构四边网格）
+    const vaneGeo = buildConformedRibbonPanel({
+      xStart: -0.62,
+      xEnd: 0.82,
+      segsX: 32,
+      segsY: 2,
+      yBotFn: (t, x) => 0.390 - ((x + 0.62) / 1.44) * 0.042,
+      yTopFn: (t, x) => 0.418 - ((x + 0.62) / 1.44) * 0.042,
+      side,
+      zInOffset: -0.010,
+      zOutOffset: 0.030,
+      taperEnds: true,
+    });
     const vaneMesh = new THREE.Mesh(vaneGeo, glossBlackMat);
     vaneMesh.castShadow = true;
     chassisGroup.add(vaneMesh);
-
-    // 3C. 后轮前方深黑刹车散热进气口内隔板（紧贴凹槽内部不穿模）
-    const pocketBaffle = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.21, 0.052), darkMetalMat);
-    pocketBaffle.position.set(-0.73, 0.275, side * (bodyBaseHalfZ * getEp9ZScale(-0.73) - 0.052));
-    pocketBaffle.rotation.z = -0.18;
-    chassisGroup.add(pocketBaffle);
 
     // 3D. 车门后肩部立体三角进气口（深黑内腔 + 内部碳纤分流翼片）
     const triOuterShape = new THREE.Shape();
@@ -590,43 +698,34 @@ export function buildNioEp9Model(materials, helpers) {
     fVent.rotation.y = side * -0.14;
     chassisGroup.add(fVent);
 
-    // 3F. 哑光碳纤维全段立体侧裙（前后斜切收口，平滑融入翼子板无生硬直角端面）
-    const skirtShape = new THREE.Shape();
-    skirtShape.moveTo(0.89, 0.148);
-    skirtShape.lineTo(0.95, 0.090);
-    skirtShape.lineTo(-0.92, 0.090);
-    skirtShape.lineTo(-0.86, 0.148);
-    skirtShape.closePath();
-    let skirtGeo = new THREE.ExtrudeGeometry(skirtShape, {
-      depth: 0.072,
-      steps: 1,
-      bevelEnabled: true,
-      bevelThickness: 0.008,
-      bevelSize: 0.006,
-      bevelSegments: 3,
+    // 3F. 哑光碳纤维全段立体侧裙（结构化四边网格，前后平滑斜切收口，零折痕）
+    const skirtGeo = buildConformedRibbonPanel({
+      xStart: -0.92,
+      xEnd: 0.94,
+      segsX: 36,
+      segsY: 2,
+      yBotFn: () => 0.090,
+      yTopFn: (t) => 0.148 - (t < 0.04 ? (0.04 - t) * 1.1 : t > 0.96 ? (t - 0.96) * 1.1 : 0),
+      side,
+      zInOffset: -0.022,
+      zOutOffset: 0.018,
     });
-    centerExtrudeZ(skirtGeo, 0.072);
-    skirtGeo = conformSideAccessoryZ(skirtGeo, side, 0.018, 0.044, false);
     const skirt = new THREE.Mesh(skirtGeo, matteCarbonMat);
     skirt.castShadow = true;
     chassisGroup.add(skirt);
 
-    const lipShape = new THREE.Shape();
-    lipShape.moveTo(0.86, 0.104);
-    lipShape.lineTo(0.94, 0.082);
-    lipShape.lineTo(-0.91, 0.082);
-    lipShape.lineTo(-0.84, 0.104);
-    lipShape.closePath();
-    let lipGeo = new THREE.ExtrudeGeometry(lipShape, {
-      depth: 0.086,
-      steps: 1,
-      bevelEnabled: true,
-      bevelThickness: 0.005,
-      bevelSize: 0.004,
-      bevelSegments: 2,
+    const lipGeo = buildConformedRibbonPanel({
+      xStart: -0.90,
+      xEnd: 0.93,
+      segsX: 36,
+      segsY: 1,
+      yBotFn: () => 0.082,
+      yTopFn: () => 0.104,
+      side,
+      zInOffset: -0.018,
+      zOutOffset: 0.038,
+      taperEnds: true,
     });
-    centerExtrudeZ(lipGeo, 0.086);
-    lipGeo = conformSideAccessoryZ(lipGeo, side, 0.038, 0.048, false);
     chassisGroup.add(new THREE.Mesh(lipGeo, matteCarbonMat));
 
     // 3G. 车头两侧车身同色下包围护翼（Cheek Wings，夹住前下进气通道形成参考图凶悍开口）
