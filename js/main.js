@@ -389,6 +389,7 @@ function init() {
   });
   dom.garageBack.addEventListener('click', () => {
     if (S.garageView !== 'hub') {
+      dom.garageSubGrid.scrollTop = 0;
       S.garageView = 'hub';
       S.previewConfig = { ...store.equipped };
       renderGarage();
@@ -1626,8 +1627,8 @@ function renderGarageHub() {
     btn.addEventListener('click', () => {
       S.garageView = btn.dataset.garageCat;
       S.previewConfig = { ...store.equipped };
-      dom.garageSubGrid.scrollTop = 0;
       renderGarage();
+      dom.garageSubGrid.scrollTop = 0;
     });
   });
 }
