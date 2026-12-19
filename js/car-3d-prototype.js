@@ -16,12 +16,50 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildNioEp9Model } from './car-3d-nio-ep9.js?v=2';
 
 /* ------------------------------------------------------------------ */
-/* 3 套典藏级金属烤漆配色方案                                          */
+/* 展厅 3D 车型元数据                                                  */
+/* ------------------------------------------------------------------ */
+
+export const SHOWROOM_MODELS = {
+  'nio-ep9': {
+    id: 'nio-ep9',
+    code: 'NIO EP9 // 3D',
+    rarityLabel: '传奇藏品',
+    name: '蔚来 EP9',
+    hint: '拖拽 360° 环视 LMP 低趴宽体 · 滚轮缩放检视双Y花瓣轮毂与悬浮大尾翼',
+    defaultPaint: 'nio-blue',
+  },
+  'golden-rex': {
+    id: 'golden-rex',
+    code: 'GOLDEN REX // 3D',
+    rarityLabel: '殿堂藏品',
+    name: '赛博暴龙 GT-X',
+    hint: '拖拽 360° 环视清漆曲面 · 滚轮缩放检视卡钳与碳纤尾翼',
+    defaultPaint: 'cyber-purple',
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* 4 套典藏级金属烤漆配色方案                                          */
 /* ------------------------------------------------------------------ */
 
 export const PAINT_PRESETS = {
+  'nio-blue': {
+    id: 'nio-blue',
+    name: '蔚来宝石蓝 · NIO Blue',
+    bodyColor: 0x2e529e,
+    sheenColor: 0x8fb8ff,
+    accentColor: 0x262c38,
+    caliperColor: 0x94a3b8,
+    rimColor: 0xe6ecf5,
+    drlColor: 0xe8f6ff,
+    neonColor: 0x4d79d6,
+    flameOuter: [46, 82, 158],
+    flameMid: [77, 121, 214],
+    flameCore: [232, 246, 255],
+  },
   'cyber-purple': {
     id: 'cyber-purple',
     name: '午夜赛博紫 · 鎏金',
@@ -1665,8 +1703,11 @@ function createMaterialSuite(preset, textures) {
 export class HypercarGarage3D {
   constructor(container, options = {}) {
     this.container = container;
+    const requestedModel = SHOWROOM_MODELS[options.model] ? options.model : 'nio-ep9';
+    const defaultPaint = SHOWROOM_MODELS[requestedModel].defaultPaint;
     this.state = {
-      paint: options.paint || 'cyber-purple',
+      model: requestedModel,
+      paint: options.paint || defaultPaint,
       spoilerVisible: options.spoilerVisible !== false,
       flameVisible: options.flameVisible !== false,
       wheelSpinning: Boolean(options.wheelSpinning),
@@ -1674,6 +1715,7 @@ export class HypercarGarage3D {
     };
 
     this._disposed = false;
+    this._models = {};
     this._clock = new THREE.Clock();
     this._elapsed = 0;
     this._wheelOmega = 0;
@@ -1734,8 +1776,20 @@ export class HypercarGarage3D {
     this.controls.update();
   }
 
+  _buildModelInstance(modelId) {
+    if (modelId === 'nio-ep9') {
+      return buildNioEp9Model(this.materials, {
+        centerExtrudeZ,
+        smoothAutomotiveGeometry,
+        tessellateLongEdges,
+        sculptBodyPlanform,
+      });
+    }
+    return buildHypercarModel(this.materials);
+  }
+
   _initAssets() {
-    const preset = PAINT_PRESETS[this.state.paint] || PAINT_PRESETS['cyber-purple'];
+    const preset = PAINT_PRESETS[this.state.paint] || PAINT_PRESETS['nio-blue'];
 
     this.textures = {
       carbon: createCarbonFiberTexture(),
@@ -1748,7 +1802,8 @@ export class HypercarGarage3D {
 
     this.materials = createMaterialSuite(preset, this.textures);
     this.stage = buildStudioStage(this.scene, this.materials, this.textures);
-    this.car = buildHypercarModel(this.materials);
+    this.car = this._buildModelInstance(this.state.model);
+    this._models[this.state.model] = this.car;
     this.scene.add(this.car.carRoot);
 
     this.car.flameLight.color.setRGB(
@@ -1756,6 +1811,28 @@ export class HypercarGarage3D {
       preset.flameOuter[1] / 255,
       preset.flameOuter[2] / 255
     );
+  }
+
+  setModel(modelId) {
+    const targetId = SHOWROOM_MODELS[modelId] ? modelId : 'nio-ep9';
+    if (!this._models[targetId]) {
+      const built = this._buildModelInstance(targetId);
+      this._models[targetId] = built;
+      this.scene.add(built.carRoot);
+    }
+    for (const [id, entry] of Object.entries(this._models)) {
+      entry.carRoot.visible = (id === targetId);
+    }
+    this.state.model = targetId;
+    this.car = this._models[targetId];
+    const preset = PAINT_PRESETS[this.state.paint];
+    if (preset) {
+      this.car.flameLight.color.setRGB(
+        preset.flameOuter[0] / 255,
+        preset.flameOuter[1] / 255,
+        preset.flameOuter[2] / 255
+      );
+    }
   }
 
   _bindEvents() {
@@ -1853,7 +1930,9 @@ export class HypercarGarage3D {
       front34: { pos: [4.65, 1.88, 4.85], target: [-0.05, 0.50, 0] },
       side:    { pos: [-0.12, 1.28, 8.15], target: [-0.12, 0.52, 0] },
       rear34:  { pos: [-5.75, 2.15, 5.10], target: [-0.30, 0.55, 0] },
-      closeup: { pos: [2.25, 0.86, 2.55], target: [1.18, 0.38, 0.52] },
+      closeup: this.state.model === 'nio-ep9'
+        ? { pos: [2.26, 0.80, 2.52], target: [1.26, 0.36, 0.62] }
+        : { pos: [2.25, 0.86, 2.55], target: [1.18, 0.38, 0.52] },
     };
     const v = views[presetName];
     if (!v) return;

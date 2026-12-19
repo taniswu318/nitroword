@@ -248,6 +248,11 @@
       flex-shrink: 0;
     }
 
+    .swatch-nio-blue {
+      background: radial-gradient(circle at 32% 30%, #9ec0ff, #2e529e 62%, #111f42);
+      border: 1.5px solid #e2e8f0;
+    }
+
     .swatch-purple {
       background: radial-gradient(circle at 32% 30%, #d8b4fe, #4c1d95 65%, #1e073d);
       border: 1.5px solid #ffd54a;
@@ -341,8 +346,8 @@
       <a class="back-link" href="./index.html" title="返回 2D 极速词力主控台">← 返回主控台</a>
       <span class="rarity-tag">殿堂原型</span>
     </div>
-    <h1 class="car-title">赛博暴龙 GT-X</h1>
-    <p class="car-sub">拖拽 360° 检视曲面清漆与机械结构 · 滚轮缩放微距细节</p>
+    <h1 class="car-title" id="demo-car-title">蔚来 EP9</h1>
+    <p class="car-sub" id="demo-car-sub">拖拽 360° 检视 LMP 低趴宽体 · 滚轮缩放微距细节</p>
   </header>
 
   <nav class="camera-pills" aria-label="检视视角切换">
@@ -353,9 +358,20 @@
   </nav>
 
   <section class="control-dock" aria-label="车漆与套件控制台">
+    <div class="dock-group" role="group" aria-label="车型切换">
+      <span class="dock-label">车型</span>
+      <button type="button" class="paint-btn active" data-model="nio-ep9">蔚来 EP9</button>
+      <button type="button" class="paint-btn" data-model="golden-rex">赛博暴龙 GT-X</button>
+    </div>
+
+    <div class="dock-divider" aria-hidden="true"></div>
+
     <div class="dock-group" role="group" aria-label="金属车漆配色">
       <span class="dock-label">烤漆</span>
-      <button type="button" class="paint-btn active" data-paint="cyber-purple">
+      <button type="button" class="paint-btn active" data-paint="nio-blue">
+        <span class="swatch swatch-nio-blue" aria-hidden="true"></span>蔚来宝石蓝
+      </button>
+      <button type="button" class="paint-btn" data-paint="cyber-purple">
         <span class="swatch swatch-purple" aria-hidden="true"></span>午夜赛博紫
       </button>
       <button type="button" class="paint-btn" data-paint="golden-rex">
@@ -385,11 +401,19 @@
   </section>
 
   <script type="module">
-    import { HypercarGarage3D } from './js/car-3d-prototype.js?v=7';
+    import { HypercarGarage3D, SHOWROOM_MODELS } from './js/car-3d-prototype.js?v=9';
+
+    const params = new URLSearchParams(window.location.search);
+    const initialModel = SHOWROOM_MODELS[params.get('model')] ? params.get('model') : 'nio-ep9';
+    const initialPaint = SHOWROOM_MODELS[initialModel].defaultPaint;
 
     const viewport = document.getElementById('viewport-3d');
+    const titleEl = document.getElementById('demo-car-title');
+    const subEl = document.getElementById('demo-car-sub');
+
     const garage = new HypercarGarage3D(viewport, {
-      paint: 'cyber-purple',
+      model: initialModel,
+      paint: initialPaint,
       spoilerVisible: true,
       flameVisible: true,
       wheelSpinning: false,
@@ -399,8 +423,31 @@
     // 挂载至全局以便调试与自动化多角度验收
     window.garage3D = garage;
 
-    // 1. 切换 3 款金属烤漆配色
+    const modelBtns = document.querySelectorAll('[data-model]');
     const paintBtns = document.querySelectorAll('[data-paint]');
+
+    function syncDemoUI(modelId, paintId) {
+      const m = SHOWROOM_MODELS[modelId];
+      if (m) {
+        titleEl.textContent = m.name;
+        subEl.textContent = m.hint;
+      }
+      modelBtns.forEach((b) => b.classList.toggle('active', b.dataset.model === modelId));
+      paintBtns.forEach((b) => b.classList.toggle('active', b.dataset.paint === paintId));
+    }
+    syncDemoUI(initialModel, initialPaint);
+
+    modelBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextModel = btn.dataset.model;
+        const nextPaint = SHOWROOM_MODELS[nextModel].defaultPaint;
+        garage.setModel(nextModel);
+        garage.setPaint(nextPaint);
+        syncDemoUI(nextModel, nextPaint);
+      });
+    });
+
+    // 1. 切换金属烤漆配色
     paintBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         paintBtns.forEach((b) => b.classList.remove('active'));

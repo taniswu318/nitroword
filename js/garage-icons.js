@@ -326,6 +326,24 @@ function wheelMiniSvg(part) {
       inner = `<circle cx="18" cy="18" r="10.5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>
         <circle cx="18" cy="18" r="7.2" stroke="#ff2bd6" stroke-width="1.6" stroke-dasharray="5 3"/>`;
       break;
+    case 'nio-petal':
+      rimColor = '#e2e8f0';
+      hubColor = '#1e222b';
+      inner = `<g stroke="#1e222b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M18 14 L18 11 L13.5 6.8 M18 11 L22.5 6.8"/>
+          <path d="M18 14 L18 11 L13.5 6.8 M18 11 L22.5 6.8" transform="rotate(72 18 18)"/>
+          <path d="M18 14 L18 11 L13.5 6.8 M18 11 L22.5 6.8" transform="rotate(144 18 18)"/>
+          <path d="M18 14 L18 11 L13.5 6.8 M18 11 L22.5 6.8" transform="rotate(216 18 18)"/>
+          <path d="M18 14 L18 11 L13.5 6.8 M18 11 L22.5 6.8" transform="rotate(288 18 18)"/>
+        </g>
+        <g stroke="#f1f5f9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M18 14 L18 11 L13.5 6.8 M18 11 L22.5 6.8"/>
+          <path d="M18 14 L18 11 L13.5 6.8 M18 11 L22.5 6.8" transform="rotate(72 18 18)"/>
+          <path d="M18 14 L18 11 L13.5 6.8 M18 11 L22.5 6.8" transform="rotate(144 18 18)"/>
+          <path d="M18 14 L18 11 L13.5 6.8 M18 11 L22.5 6.8" transform="rotate(216 18 18)"/>
+          <path d="M18 14 L18 11 L13.5 6.8 M18 11 L22.5 6.8" transform="rotate(288 18 18)"/>
+        </g>`;
+      break;
     case 'plasma-reactor':
       rimColor = '#a855f7';
       hubColor = '#38bdf8';

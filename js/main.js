@@ -91,6 +91,7 @@ const dom = {
   garagePreviewFlag: $('#garage-preview-flag'),
   garageCarName: $('#garage-car-name'),
   garageCarDesc: $('#garage-car-desc'),
+  btnGarageView3d: $('#btn-garage-view-3d'),
   garageHub: $('#garage-hub'),
   garageHubGrid: $('#garage-hub-grid'),
   garageSub: $('#garage-sub'),
@@ -101,6 +102,10 @@ const dom = {
   garageShowroom3d: $('#garage-showroom-3d'),
   garage3dViewport: $('#garage-3d-viewport'),
   garage3dLoading: $('#garage-3d-loading'),
+  s3dModelCode: $('#s3d-model-code'),
+  s3dModelRarity: $('#s3d-model-rarity'),
+  s3dModelName: $('#s3d-model-name'),
+  s3dModelHint: $('#s3d-model-hint'),
   garageCar: $('#garage-car'),
   garageEnergy: $('#garage-energy'),
   garageMilestone: $('#garage-milestone'),
@@ -179,7 +184,8 @@ const S = {
   recentEndlessIds: [],
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
-  garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame
+  garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame | showroom3d
+  showroom3dModel: 'nio-ep9', // nio-ep9 | golden-rex
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
 
@@ -403,6 +409,14 @@ function init() {
       showScreen('title');
     }
   });
+  if (dom.btnGarageView3d) {
+    dom.btnGarageView3d.addEventListener('click', () => {
+      const activeCfg = S.previewConfig || store.equipped;
+      S.showroom3dModel = activeCfg.car === 'nio-ep9' ? 'nio-ep9' : 'golden-rex';
+      S.garageView = 'showroom3d';
+      renderGarage();
+    });
+  }
   $('#btn-speak').addEventListener('click', () => { if (S.question) audio.speak(S.question.word.en); });
   dom.btnDontKnow.addEventListener('click', () => onDontKnowClick());
   dom.pitBtn.addEventListener('click', () => exitAndFinishEndless());
@@ -1457,10 +1471,46 @@ const GARAGE_CATEGORIES = [
 let garage3dInstance = null;
 let garage3dLoadingPromise = null;
 let garage3dControlsBound = false;
+let garage3dModelsMeta = null;
+
+function syncShowroom3DUI(modelId, paintId) {
+  if (!dom.garageShowroom3d) return;
+  const meta = garage3dModelsMeta && garage3dModelsMeta[modelId];
+  if (meta) {
+    if (dom.s3dModelCode) dom.s3dModelCode.textContent = meta.code;
+    if (dom.s3dModelRarity) dom.s3dModelRarity.textContent = meta.rarityLabel;
+    if (dom.s3dModelName) dom.s3dModelName.textContent = meta.name;
+    if (dom.s3dModelHint) dom.s3dModelHint.textContent = meta.hint;
+  }
+  dom.garageShowroom3d.querySelectorAll('[data-s3d-model]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.s3dModel === modelId);
+  });
+  if (paintId) {
+    dom.garageShowroom3d.querySelectorAll('[data-s3d-paint]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.s3dPaint === paintId);
+    });
+  }
+}
 
 function bindShowroom3DControls() {
   if (garage3dControlsBound || !dom.garageShowroom3d) return;
   garage3dControlsBound = true;
+
+  const modelBtns = dom.garageShowroom3d.querySelectorAll('[data-s3d-model]');
+  modelBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetModel = btn.dataset.s3dModel;
+      S.showroom3dModel = targetModel;
+      const defaultPaint = (garage3dModelsMeta && garage3dModelsMeta[targetModel]?.defaultPaint)
+        || (targetModel === 'nio-ep9' ? 'nio-blue' : 'cyber-purple');
+      if (garage3dInstance) {
+        garage3dInstance.setModel(targetModel);
+        garage3dInstance.setPaint(defaultPaint);
+      }
+      syncShowroom3DUI(targetModel, defaultPaint);
+      audio.combo(3);
+    });
+  });
 
   const paintBtns = dom.garageShowroom3d.querySelectorAll('[data-s3d-paint]');
   paintBtns.forEach((btn) => {
@@ -1514,8 +1564,16 @@ async function enterShowroom3D() {
 
   bindShowroom3DControls();
 
+  const targetModel = S.showroom3dModel || 'nio-ep9';
+  const defaultPaint = targetModel === 'nio-ep9' ? 'nio-blue' : 'cyber-purple';
+
   if (garage3dInstance) {
     dom.garage3dLoading.classList.add('hidden');
+    if (garage3dInstance.state.model !== targetModel) {
+      garage3dInstance.setModel(targetModel);
+      garage3dInstance.setPaint(defaultPaint);
+    }
+    syncShowroom3DUI(garage3dInstance.state.model, garage3dInstance.state.paint);
     garage3dInstance.resume();
     requestAnimationFrame(() => garage3dInstance && garage3dInstance.resize());
     return;
@@ -1524,16 +1582,20 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=7')
-    .then(({ HypercarGarage3D }) => {
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=9')
+    .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
+      garage3dModelsMeta = SHOWROOM_MODELS;
+      const paint = SHOWROOM_MODELS[targetModel]?.defaultPaint || defaultPaint;
       garage3dInstance = new HypercarGarage3D(dom.garage3dViewport, {
-        paint: 'cyber-purple',
+        model: targetModel,
+        paint,
         spoilerVisible: true,
         flameVisible: true,
         wheelSpinning: false,
         autoRotate: true,
       });
       window.garage3D = garage3dInstance;
+      syncShowroom3DUI(targetModel, paint);
       dom.garage3dLoading.classList.add('hidden');
       if (S.screen !== 'garage' || S.garageView !== 'showroom3d') {
         garage3dInstance.pause();
@@ -1681,6 +1743,9 @@ function renderGarageStageInfo() {
   dom.garageCarDesc.textContent = carMeta.desc;
   dom.garageCarRarity.innerHTML = rarityBadge(carMeta.rarity);
   dom.garagePreviewFlag.classList.toggle('hidden', !isPreviewingUnowned());
+  if (dom.btnGarageView3d) {
+    dom.btnGarageView3d.classList.toggle('hidden', !carMeta.has3D);
+  }
 }
 
 function renderGarageHub() {
@@ -1707,7 +1772,7 @@ function renderGarageHub() {
           <div class="hub-title-cn">${cat.name}</div>
         </div>
         <div class="hub-card-foot">
-          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#ffd54a,#9333ea)"></span>赛博暴龙 GT-X</span>
+          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#ffd54a)"></span>蔚来 EP9 · 赛博暴龙 GT-X</span>
           <span class="hub-enter">进入鉴赏 →</span>
         </div>
       </button>`;

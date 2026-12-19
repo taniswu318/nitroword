@@ -13,13 +13,13 @@
 
 import { Spring, Ease, clamp, lerp, damp, rand } from './core.js';
 import { CARS } from './store.js';
-import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js?v=2';
+import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js?v=3';
 import {
   EXTRA_PAINT_COLORS,
   EXTRA_FLAME_COLORS,
   renderExtraSpoiler,
   renderExtraWheelSpokes,
-} from './car-extra-parts.js';
+} from './car-extra-parts.js?v=2';
 
 let UID = 0;
 
@@ -901,10 +901,16 @@ export class Car {
     // 刹车卡钳安装角：前轮靠后侧（155°）、后轮靠前侧（25°），模拟中置重心布局，且严格在 .wheel-spin 之外保持静止！
     const caliperAngle = isFront ? 152 : 28;
     const cr = Number(rotorR);
+    const caliperCol = (this.config.car === 'nio-ep9' && this.config.paint === 'nio-blue')
+      ? '#64748b'
+      : paint.caliper;
 
-    // 10 款多层立体轮辐结构
-    let spokes = renderExtraWheelSpokes(this.config.wheels, rimR, paint, u) || '';
-    if (!spokes) switch (this.config.wheels) {
+    // 11 款多层立体轮辐结构（NIO EP9 原厂默认为标志性双 Y 花瓣轮）
+    const effectiveWheels = (this.config.car === 'nio-ep9' && this.config.wheels === 'five-spoke')
+      ? 'nio-petal'
+      : this.config.wheels;
+    let spokes = renderExtraWheelSpokes(effectiveWheels, rimR, paint, u) || '';
+    if (!spokes) switch (effectiveWheels) {
       case 'bbs-gold': {
         for (let i = 0; i < 10; i++) {
           const a = i * 36;
@@ -987,7 +993,7 @@ export class Car {
             <path d="M ${(-cr - 1.5).toFixed(1)} -7.5
                      C ${(-cr - 2.5).toFixed(1)} -2, ${(-cr - 2.5).toFixed(1)} 2, ${(-cr - 1.5).toFixed(1)} 7.5
                      L ${(-cr + 6).toFixed(1)} 5.5 L ${(-cr + 6).toFixed(1)} -5.5 Z"
-                  fill="${paint.caliper}" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round"/>
+                  fill="${caliperCol}" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round"/>
             <line x1="${(-cr + 1.5).toFixed(1)}" y1="-4" x2="${(-cr + 1.5).toFixed(1)}" y2="4" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/>
           </g>
         </g>
@@ -1054,6 +1060,32 @@ export class Car {
           <line x1="${mx - 22}" y1="${my - 14}" x2="${mx + 46}" y2="${my - 25}" stroke="#ffffff" stroke-width="1.5"/>
         `;
       default:
+        if (this.config.car === 'nio-ep9') {
+          // NIO EP9 标志性悬浮式多连杆可调大尾翼（纤细金属斜向支架 + 同色平滑弧形翼片微上翘）
+          return `
+            <!-- 多根纤细斜向支撑连杆（远近两组，金属银暗立体感） -->
+            <g stroke-linecap="round">
+              <line x1="${mx + 12}" y1="${my + 7}" x2="${mx + 3}" y2="${my - 17}" stroke="#1e222b" stroke-width="3.2"/>
+              <line x1="${mx + 26}" y1="${my + 6}" x2="${mx + 18}" y2="${my - 16}" stroke="#1e222b" stroke-width="3"/>
+              <line x1="${mx + 12}" y1="${my + 7}" x2="${mx + 3}" y2="${my - 17}" stroke="url(#${u}-chrome)" stroke-width="1.8"/>
+              <line x1="${mx + 26}" y1="${my + 6}" x2="${mx + 18}" y2="${my - 16}" stroke="url(#${u}-chrome)" stroke-width="1.6"/>
+              <line x1="${mx + 19}" y1="${my + 6}" x2="${mx + 10}" y2="${my - 15}" stroke="#64748b" stroke-width="1.3"/>
+            </g>
+            <!-- 底座碳纤锚固座 -->
+            <rect x="${mx + 8}" y="${my + 4}" width="22" height="4" rx="1.5" fill="#1e222b" stroke="#475569" stroke-width="0.7"/>
+            <!-- 悬浮弧形同色烤漆主翼片（平滑微上翘，无方正端板） -->
+            <path d="M ${mx - 24} ${my - 23}
+                     C ${mx - 5} ${my - 27}, ${mx + 22} ${my - 24}, ${mx + 39} ${my - 16}
+                     L ${mx + 36} ${my - 10}
+                     C ${mx + 19} ${my - 17}, ${mx - 4} ${my - 19}, ${mx - 21} ${my - 15} Z"
+                  fill="url(#${u}-paint)" stroke="rgba(224,238,255,0.6)" stroke-width="1.15" stroke-linejoin="round"/>
+            <!-- 翼片底部暗碳纤切边与顶部高光刃线 -->
+            <path d="M ${mx - 21} ${my - 15} C ${mx - 4} ${my - 19}, ${mx + 19} ${my - 17}, ${mx + 36} ${my - 10}"
+                  fill="none" stroke="#1e222b" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M ${mx - 22} ${my - 22.5} C ${mx - 5} ${my - 26}, ${mx + 21} ${my - 23}, ${mx + 37} ${my - 16}"
+                  fill="none" stroke="rgba(255,255,255,0.58)" stroke-width="0.95" stroke-linecap="round"/>
+          `;
+        }
         return `
           <path d="M ${mx + 4} ${my + 6} L ${mx + 1} ${my - 7} M ${mx + 24} ${my + 6} L ${mx + 21} ${my - 7}"
                 stroke="#1e293b" stroke-width="3.8" stroke-linecap="round"/>

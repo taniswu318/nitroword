@@ -4,6 +4,14 @@
    ========================================================================== */
 
 export const EXTRA_PAINT_COLORS = {
+  'nio-blue': {
+    stops: ['#9ec0ff', '#4d79d6', '#2e529e', '#182a56', '#0c1630'],
+    spec: 'rgba(216,234,255,0.58)',
+    accent: '#38bdf8',
+    trim: '#e2e8f0',
+    caliper: '#64748b',
+    glow: '#4d79d6',
+  },
   'crimson-rossa': {
     stops: ['#ffd6d6', '#ff3b3b', '#c90c16', '#68040c', '#290104'],
     spec: 'rgba(255,228,228,0.54)',
@@ -299,6 +307,43 @@ export function renderExtraWheelSpokes(id, rimR, paint, u) {
         <circle r="${rimR}" fill="none" stroke="url(#${u}-chrome)" stroke-width="2.3"/>
         <circle r="6.2" fill="#090d16" stroke="${paint.caliper}" stroke-width="1.6"/>
         <polygon points="0,-3.2 2.8,-1.6 2.8,1.6 0,3.2 -2.8,1.6 -2.8,-1.6" fill="${paint.caliper}"/>
+      `;
+    }
+
+    case 'nio-petal': {
+      // 蔚来 EP9 标志性五组双 Y 字形银黑双色亮面花瓣轮毂（大面积镂空以显露内部静止刹车盘与卡钳）
+      let petals = '';
+      const yStem = (-rimR * 0.42).toFixed(1);
+      const yTop = (-rimR + 1.4).toFixed(1);
+      const wingX = (rimR * 0.44).toFixed(1);
+      const wingMidX = (rimR * 0.24).toFixed(1);
+      const wingInY = (-rimR * 0.72).toFixed(1);
+      const archInner = (rimR - 2.6).toFixed(1);
+      for (let i = 0; i < 5; i++) {
+        petals += `
+          <g transform="rotate(${i * 72})">
+            <!-- 暗枪灰阴影基底 Y 辐条（双色立体层次） -->
+            <path d="M -2.5 -4.6 L -2.9 ${yStem} L -${wingX} ${yTop} L -${wingMidX} ${yTop} L -1.1 ${wingInY}
+                     L 1.1 ${wingInY} L ${wingMidX} ${yTop} L ${wingX} ${yTop} L 2.9 ${yStem} L 2.5 -4.6 Z"
+                  fill="#1b202c" stroke="#0b0f18" stroke-width="0.6" stroke-linejoin="round"/>
+            <!-- 亮面切削银 Y 型花瓣主面 -->
+            <path d="M -1.5 -5.4 L -1.9 ${yStem} L -${(rimR * 0.38).toFixed(1)} ${(-rimR + 1.8).toFixed(1)}
+                     L -${(rimR * 0.27).toFixed(1)} ${(-rimR + 1.9).toFixed(1)} L -0.9 ${(-rimR * 0.66).toFixed(1)}
+                     L 0.9 ${(-rimR * 0.66).toFixed(1)} L ${(rimR * 0.27).toFixed(1)} ${(-rimR + 1.9).toFixed(1)}
+                     L ${(rimR * 0.38).toFixed(1)} ${(-rimR + 1.8).toFixed(1)} L 1.9 ${yStem} L 1.5 -5.4 Z"
+                  fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.45" stroke-linejoin="round"/>
+            <!-- 瓣间外圈暗色扇贝凹槽 -->
+            <path d="M -3.2 ${(-rimR + 1.2).toFixed(1)} A ${archInner} ${archInner} 0 0 1 3.2 ${(-rimR + 1.2).toFixed(1)}"
+                  fill="none" stroke="#1e222b" stroke-width="2.2" transform="rotate(36)"/>
+          </g>`;
+      }
+      return `
+        ${petals}
+        <circle r="${(rimR - 1.2).toFixed(1)}" fill="none" stroke="#1e222b" stroke-width="1.6"/>
+        <circle r="${rimR}" fill="none" stroke="#e2e8f0" stroke-width="2.4"/>
+        <circle r="${(rimR + 0.6).toFixed(1)}" fill="none" stroke="#94a3b8" stroke-width="0.6" opacity="0.8"/>
+        <circle r="5.8" fill="#111520" stroke="#cbd5e1" stroke-width="1.5"/>
+        <circle r="2.1" fill="#e2e8f0"/>
       `;
     }
 

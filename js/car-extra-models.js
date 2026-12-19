@@ -786,4 +786,142 @@ export const EXTRA_CAR_BLUEPRINTS = {
       `;
     },
   },
+
+  /* 13. 蔚来 EP9 (nio-ep9) —— 纽北纯电 LMP 勒芒原型超跑 */
+  'nio-ep9': {
+    rearWheel: { x: 114, y: 143, r: 30 },
+    frontWheel: { x: 336, y: 143, r: 30 },
+    exhaust: { x: 52, y: 132 },
+    engine: { x: 180, y: 98 },
+    spoilerMount: { x: 72, y: 96 },
+    underGlow: { x1: 78, x2: 378, y: 151 },
+    drawBody(u, p) {
+      return `
+        <defs>
+          <!-- 全黑高反水滴气泡式玻璃座舱渐变 -->
+          <linearGradient id="${u}-ep9-canopy" x1="0.18" y1="0" x2="0.42" y2="1">
+            <stop offset="0%" stop-color="#2c374c"/>
+            <stop offset="28%" stop-color="#111622"/>
+            <stop offset="72%" stop-color="#070a12"/>
+            <stop offset="100%" stop-color="#020307"/>
+          </linearGradient>
+          <!-- 哑光深灰碳纤气动套件渐变 -->
+          <linearGradient id="${u}-ep9-matte" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2d323e"/>
+            <stop offset="100%" stop-color="#171a22"/>
+          </linearGradient>
+          <!-- 车体下半段明暗雕塑阴影渐变 -->
+          <linearGradient id="${u}-ep9-lower-shade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(12,22,48,0)"/>
+            <stop offset="100%" stop-color="rgba(10,18,40,0.48)"/>
+          </linearGradient>
+        </defs>
+
+        <!-- 极低碳纤维前铲 (Front Splitter)、全段侧裙与后下扩散器 -->
+        <path d="M 48 134 L 78 148 L 308 149 L 372 149 L 418 147 L 419 142 L 382 140 L 368 134 L 54 130 Z"
+              fill="url(#${u}-ep9-matte)" stroke="#2f3644" stroke-width="1" stroke-linejoin="round"/>
+        <!-- 碳纤斜纹覆盖层 -->
+        <path d="M 48 134 L 78 148 L 308 149 L 372 149 L 418 147 L 419 142 L 382 140 L 368 134 L 54 130 Z"
+              fill="url(#${u}-carbon)" opacity="0.55"/>
+        <!-- 前铲外侧上翘小端板 / 侧扰流风刀 -->
+        <path d="M 372 148 L 382 148 L 384 138 L 376 141 Z" fill="#1e222b" stroke="#475569" stroke-width="0.8"/>
+        <line x1="382" y1="145.5" x2="417" y2="145.5" stroke="rgba(226,232,240,0.32)" stroke-width="0.9"/>
+        <!-- 后扩散器导流立鳍 -->
+        <path d="M 52 135 L 78 146 L 82 146 L 59 133 Z M 64 135 L 82 144" stroke="#0d1017" stroke-width="1.3"/>
+        <line x1="150" y1="146.5" x2="300" y2="146.5" stroke="rgba(226,232,240,0.2)" stroke-width="1"/>
+
+        <!-- 车顶细小测速天线 (Pitot / Telemetry Antenna) -->
+        <path d="M 180 63 L 183 58 L 190 58 L 193 63 Z" fill="#1e222b" stroke="#475569" stroke-width="0.6"/>
+        <line x1="185.5" y1="58" x2="185.5" y2="41" stroke="#64748b" stroke-width="1.1" stroke-linecap="round"/>
+        <circle cx="185.5" cy="40.5" r="1.1" fill="#e2e8f0"/>
+
+        <!-- 主 LMP 极度低趴宽体金属漆车身（高隆前后圆弧轮拱 + 优雅收腰 + 低垂前鼻） -->
+        <path d="M 54 131
+                 L 56 108
+                 C 58 95, 76 86, 108 86
+                 C 132 86, 146 92, 166 93
+                 L 284 94
+                 C 302 88, 318 83, 338 83
+                 C 368 83, 396 96, 412 118
+                 L 414 135
+                 L 408 143
+                 L 372 144
+                 A 34 34 0 0 0 302 144
+                 L 148 144
+                 A 34 34 0 0 0 78 144
+                 L 56 140 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.44)" stroke-width="1.25" stroke-linejoin="round"/>
+
+        <!-- 下车体曲面背光阴影层 -->
+        <path d="M 58 118 L 410 120 L 408 142 L 372 144 A 34 34 0 0 0 302 144 L 148 144 A 34 34 0 0 0 78 144 L 56 139 Z"
+              fill="url(#${u}-ep9-lower-shade)"/>
+
+        <!-- 清漆曲面受光径向高光反射 -->
+        <path d="M 58 106 C 68 89, 98 85, 134 89 L 288 94 C 314 82, 356 80, 398 104 L 408 120 L 58 120 Z"
+              fill="url(#${u}-spec)" opacity="0.88"/>
+
+        <!-- 前翼子板顶部泄压导流孔（参考图黑色内凹通风口） -->
+        <path d="M 296 91 C 306 86, 318 85, 329 88 L 323 93 L 298 94 Z"
+              fill="#0d111a" stroke="rgba(255,255,255,0.2)" stroke-width="0.7"/>
+
+        <!-- 全黑“水滴形/气泡式”封闭玻璃座舱（All-Black Bubble Canopy） -->
+        <path d="M 136 92
+                 C 150 76, 174 62, 206 60
+                 C 242 58, 274 71, 304 92
+                 C 278 96, 232 99, 186 98
+                 C 162 98, 146 96, 136 92 Z"
+              fill="url(#${u}-ep9-canopy)" stroke="#232b3b" stroke-width="1.2" stroke-linejoin="round"/>
+        <!-- 玻璃座舱斜切白色高光反射带与边缘反光 -->
+        ${glassSheen('198,63 224,63 196,95 172,95', '234,66 250,70 226,95 212,95')}
+        <path d="M 152 87 C 172 68, 204 61, 244 63 C 268 65, 286 76, 298 89"
+              fill="none" stroke="rgba(226,238,255,0.42)" stroke-width="1.15" stroke-linecap="round"/>
+        <!-- 车身同色车顶中脊覆盖盖板（保留大面积水滴全黑侧窗与风挡） -->
+        <path d="M 140 88 C 166 66, 202 58, 242 61 L 258 64 C 242 67, 212 66, 188 73 C 170 78, 156 84, 140 88 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.38)" stroke-width="0.8"/>
+
+        <!-- 车门后肩部标志性黑色三角进气口 -->
+        <polygon points="131,93 158,90 144,104" fill="#0b0f17" stroke="rgba(255,255,255,0.28)" stroke-width="0.8" stroke-linejoin="round"/>
+        <path d="M 134 94 L 154 92 L 145 97 Z" fill="#2d3442" opacity="0.7"/>
+
+        <!-- 前轮后方大面积黑色凹陷导流风道 + 碳纤维侧裙进气兜 -->
+        <path d="M 147 110 L 182 112 L 288 117 L 284 123 L 176 118 L 158 144 L 146 144 Z"
+              fill="#0c1018" stroke="rgba(255,255,255,0.16)" stroke-width="0.65" stroke-linejoin="round"/>
+        <!-- 哑光碳纤维全段侧裙上沿过渡带 -->
+        <path d="M 149 135 L 301 135 L 303 149 L 147 149 Z"
+              fill="url(#${u}-ep9-matte)" stroke="#2c3342" stroke-width="0.7"/>
+        <path d="M 152 135 L 182 113 L 160 112 L 146 135 Z"
+              fill="#191e28" opacity="0.92"/>
+        <!-- 导流槽上方冷亮金属漆折线反光 -->
+        <path d="M 142 108 C 194 110, 248 112, 294 115" fill="none" stroke="rgba(220,236,255,0.52)" stroke-width="1.25" stroke-linecap="round"/>
+
+        <!-- 车门优雅弧形肩线高光 & 门缝线 -->
+        <path d="M 60 109 C 78 90, 118 85, 146 93 C 198 103, 256 102, 304 91 C 328 83, 366 85, 398 110"
+              fill="none" stroke="rgba(230,242,255,0.5)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M 192 98 C 186 110, 184 122, 188 135 M 286 95 C 292 108, 292 122, 286 135"
+              fill="none" stroke="rgba(6,10,20,0.68)" stroke-width="1.1"/>
+        <!-- 细微轮拱高光描边 -->
+        <path d="M 79 142 A 35.5 35.5 0 0 1 149 142 M 301 142 A 35.5 35.5 0 0 1 371 142"
+              fill="none" stroke="rgba(218,234,255,0.34)" stroke-width="1.3"/>
+        <!-- 前盖下方隐蔽进气口暗槽 -->
+        <path d="M 380 129 L 411 128 L 412 138 L 382 139 Z" fill="#0d1119" stroke="#2d323e" stroke-width="0.7"/>
+
+        <!-- 锐利上扬细长 LED 日间行车灯带 & 纤细尾灯（Gaussian Blur 发光） -->
+        ${headlightBeam(404, 114)}
+        <g filter="url(#${u}-led-glow)">
+          <!-- 前灯熏黑内凹底槽 -->
+          <path d="M 374 114 L 403 112 L 409 107 L 407 115 L 378 117 Z" fill="#0a0f18"/>
+          <!-- 标志性锋利上扬白色 LED DRL 灯刃 -->
+          <path d="M 376 115 L 403 113.5 L 409 108"
+                fill="none" stroke="#bae6fd" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M 377 115 L 403 113.5 L 408.5 108.5"
+                fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- 后方纤细 LED 尾灯刃 -->
+          <path d="M 54 103 L 76 101 L 74 106 L 54 108 Z" fill="#ff1744"/>
+          <line x1="55.5" y1="105" x2="73" y2="103.5" stroke="#ffd6de" stroke-width="1.2" stroke-linecap="round"/>
+        </g>
+        <!-- 前鼻小号银色 NIO 徽标点缀 -->
+        <path d="M 393 103 C 395 101.2, 397.5 101.2, 399 103" fill="none" stroke="#e2e8f0" stroke-width="0.9" opacity="0.85"/>
+      `;
+    },
+  },
 };

@@ -13,7 +13,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=21">
+  <link rel="stylesheet" href="./style.css?v=23">
 </head>
 <body>
 <div id="app">
@@ -123,7 +123,7 @@
         <button type="button" class="ghost-btn danger-btn" id="btn-reset-data">🗑 清除统计数据</button>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.19-21:59:50</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.19-22:43:12</div>
   </section>
 
   <!-- ==================== 赛道主画面 ==================== -->
@@ -261,6 +261,7 @@
           </div>
           <div class="plate-cn" id="garage-car-name">双擎烈焰</div>
           <div class="plate-desc" id="garage-car-desc"></div>
+          <button type="button" class="garage-3d-jump-btn hidden" id="btn-garage-view-3d">💎 3D 展厅预览 →</button>
         </div>
         <div class="garage-preview" id="garage-car" aria-hidden="true"></div>
       </div>
@@ -290,11 +291,11 @@
 
         <div class="showroom-3d-plate">
           <div class="s3d-plate-top">
-            <span class="s3d-model-code">GOLDEN REX // 3D DIE-CAST</span>
-            <span class="rarity-pill rarity-legendary">殿堂藏品</span>
+            <span class="s3d-model-code" id="s3d-model-code">NIO EP9 // 3D</span>
+            <span class="rarity-pill rarity-legendary" id="s3d-model-rarity">传奇藏品</span>
           </div>
-          <div class="s3d-model-name">赛博暴龙 GT-X</div>
-          <div class="s3d-model-hint">拖拽 360° 环视清漆曲面 · 滚轮缩放检视卡钳与碳纤尾翼</div>
+          <div class="s3d-model-name" id="s3d-model-name">蔚来 EP9</div>
+          <div class="s3d-model-hint" id="s3d-model-hint">拖拽 360° 环视 LMP 低趴宽体 · 滚轮缩放检视双Y花瓣轮毂与悬浮大尾翼</div>
         </div>
 
         <div class="showroom-3d-cams" role="group" aria-label="检视视角切换">
@@ -305,9 +306,18 @@
         </div>
 
         <div class="showroom-3d-dock" role="region" aria-label="3D 展车烤漆与动态开关">
+          <div class="s3d-dock-group" role="group" aria-label="3D 车型切换">
+            <span class="s3d-dock-label">车型</span>
+            <button type="button" class="s3d-model-btn active" data-s3d-model="nio-ep9">蔚来 EP9</button>
+            <button type="button" class="s3d-model-btn" data-s3d-model="golden-rex">赛博暴龙 GT-X</button>
+          </div>
+          <div class="s3d-dock-sep" aria-hidden="true"></div>
           <div class="s3d-dock-group" role="group" aria-label="金属车漆配色">
             <span class="s3d-dock-label">烤漆</span>
-            <button type="button" class="s3d-paint-btn active" data-s3d-paint="cyber-purple">
+            <button type="button" class="s3d-paint-btn active" data-s3d-paint="nio-blue">
+              <span class="s3d-swatch s3d-swatch-nio-blue" aria-hidden="true"></span>蔚来宝石蓝
+            </button>
+            <button type="button" class="s3d-paint-btn" data-s3d-paint="cyber-purple">
               <span class="s3d-swatch s3d-swatch-purple" aria-hidden="true"></span>午夜赛博紫
             </button>
             <button type="button" class="s3d-paint-btn" data-s3d-paint="golden-rex">
@@ -378,6 +388,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=28"></script>
+<script type="module" src="./js/main.js?v=30"></script>
 </body>
 </html>
