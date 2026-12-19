@@ -1575,6 +1575,7 @@ function renderGarageHub() {
     btn.addEventListener('click', () => {
       S.garageView = btn.dataset.garageCat;
       S.previewConfig = { ...store.equipped };
+      dom.garageSubGrid.scrollTop = 0;
       renderGarage();
     });
   });

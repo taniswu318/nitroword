@@ -1350,6 +1350,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
     radial-gradient(ellipse 68% 46% at 50% 28%, rgba(0, 229, 255, 0.14), transparent 68%),
     radial-gradient(ellipse 52% 40% at 80% 10%, rgba(255, 0, 85, 0.16), transparent 65%),
     linear-gradient(180deg, #0d0b20 0%, #070612 100%);
+  overflow: hidden;
 }
 .garage-bg-glow {
   position: fixed;
@@ -1367,12 +1368,16 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   position: relative;
   z-index: 2;
   max-width: 1320px;
+  height: 100%;
   margin: 0 auto;
-  padding: 16px clamp(18px, 4vw, 48px) 32px;
+  padding: 16px clamp(18px, 4vw, 48px) 0;
+  display: flex;
+  flex-direction: column;
   overflow: visible;
 }
 
 .garage-head {
+  flex: 0 0 auto;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1436,10 +1441,12 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 .wallet-chip.energy { border-left-color: var(--cyan); color: var(--cyan); }
 .wallet-chip.stage { border-left-color: var(--volt); color: var(--volt); }
 
-/* 中央展台（干净大气、零裁剪，紧凑适配首屏） */
+/* 中央展台（干净大气、零裁剪，固定在视口上方不随列表滚出） */
 .garage-stage {
   position: relative;
-  margin: 14px 0 18px;
+  z-index: 3;
+  flex: 0 0 auto;
+  margin: 14px 0 16px;
   padding: 16px 26px 8px;
   background:
     radial-gradient(ellipse 65% 68% at 60% 66%, rgba(0, 229, 255, 0.16), rgba(255, 0, 85, 0.06) 52%, transparent 74%),
@@ -1491,7 +1498,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 
 .garage-preview {
   position: relative;
-  height: clamp(185px, 25vh, 238px);
+  height: clamp(175px, 24vh, 232px);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1597,7 +1604,19 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 .rarity-epic { color: #d8b4fe; background: rgba(192, 132, 252, 0.2); }
 .rarity-legendary { color: #ffd43b; background: rgba(255, 212, 59, 0.2); }
 
-/* 车库主页：大尺寸分类入口网格 */
+/* 车库主页：大尺寸分类入口网格（独立滚动，上方展台始终固定可见） */
+.garage-hub {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 4px 8px 28px 4px;
+  margin: 0 -8px 0 -4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 229, 255, 0.35) transparent;
+}
 .garage-hub-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -1769,14 +1788,21 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   color: var(--volt);
 }
 
-/* 车库子界面（单分类清爽大图卡） */
+/* 车库子界面（单分类清爽大图卡，仅卡片区独立滚动，上方预览车固定可见） */
+.garage-sub {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .garage-sub-bar {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 .garage-sub-hint {
   font: 700 15px/1.4 var(--body);
@@ -1788,9 +1814,37 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 }
 
 .garage-sub-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  align-content: start;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
+  padding: 4px 8px 28px 4px;
+  margin: 0 -8px 0 -4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 229, 255, 0.35) transparent;
+}
+.garage-hub::-webkit-scrollbar,
+.garage-sub-grid::-webkit-scrollbar {
+  width: 6px;
+}
+.garage-hub::-webkit-scrollbar-track,
+.garage-sub-grid::-webkit-scrollbar-track {
+  background: transparent;
+}
+.garage-hub::-webkit-scrollbar-thumb,
+.garage-sub-grid::-webkit-scrollbar-thumb {
+  background: rgba(0, 229, 255, 0.32);
+  border-radius: 999px;
+}
+.garage-hub::-webkit-scrollbar-thumb:hover,
+.garage-sub-grid::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 229, 255, 0.55);
 }
 
 .garage-item-card {
@@ -2075,9 +2129,9 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .title-footer { justify-content: center; }
   .mode-row { grid-template-columns: 1fr; }
   .garage-car-plate { position: relative; left: auto; top: auto; max-width: 100%; }
-  .garage-preview { justify-content: center; padding-right: 0; }
+  .garage-preview { height: clamp(145px, 21vh, 205px); justify-content: center; padding-right: 0; }
   .garage-preview::before { left: 50%; right: auto; transform: translateX(-50%); width: min(500px, 84%); }
-  .garage-preview .car-svg { width: min(640px, 94%); }
+  .garage-preview .car-svg { width: min(640px, 94%); max-height: 195px; }
   .garage-hub-grid { grid-template-columns: repeat(2, 1fr); }
   .hub-card, .hub-card.is-cars, .hub-card.is-paint { grid-column: span 1; }
   .hub-card.is-cars { grid-column: span 2; }
@@ -2103,8 +2157,14 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .word-card { padding: 14px 48px 14px; min-width: 0; width: 100%; }
   .option-card { min-height: 66px; padding: 12px 14px; font-size: 18px; }
   .option-card .opt-emoji { font-size: 24px; }
-  .garage-head { flex-direction: column; align-items: flex-start; }
+  .garage-wrap { padding-top: 12px; }
+  .garage-head { flex-direction: column; align-items: flex-start; gap: 10px; }
   .garage-wallet { width: 100%; }
+  .garage-stage { margin: 10px 0 12px; padding: 12px 16px 6px; }
+  .garage-preview { height: clamp(118px, 19vh, 165px); }
+  .garage-preview .car-svg { max-height: 155px; }
+  .plate-cn { font-size: 22px; }
+  .plate-desc { font-size: 13px; }
   .garage-hub-grid { grid-template-columns: 1fr; }
   .hub-card.is-cars { grid-column: span 1; }
   .garage-sub-grid { grid-template-columns: 1fr; }
