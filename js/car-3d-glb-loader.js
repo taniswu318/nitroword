@@ -373,7 +373,6 @@ function buildGlbFlames(materials, finalBox, prefix, flameCfg) {
 
   const flameLight = new THREE.PointLight(flameCfg.lightColor ?? 0xf59e0b, 1.15, 2.4, 2.0);
   flameLight.position.copy(flameCfg.lightPos(finalBox));
-  flamesGroup.add(flameLight);
 
   return { flamesGroup, flamePlumes, flameLight };
 }
@@ -605,6 +604,7 @@ export async function loadShowroomGlbModel(materials, config) {
     config.flames
   );
   chassisGroup.add(flamesGroup);
+  chassisGroup.add(flameLight);
 
   return {
     carRoot,

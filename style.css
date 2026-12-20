@@ -1312,13 +1312,45 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 }
 
 .big-countdown {
-  position: absolute; z-index: 8; left: 50%; top: 20%;
-  transform: translateX(-50%);
-  font: 900 clamp(64px, 12vw, 130px)/1 var(--display);
+  margin: 0 auto;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 112px;
+  padding: 8px 20px;
+  background: rgba(255, 0, 85, 0.16);
+  border: 1px solid rgba(255, 0, 85, 0.58);
+  border-top: 3px solid var(--unite);
+  clip-path: var(--cut-sm);
+  backdrop-filter: blur(8px);
+  font: 900 clamp(30px, 4vw, 46px)/1 var(--display);
   font-style: italic;
-  color: var(--unite);
-  text-shadow: 0 0 46px rgba(255, 0, 85, 0.65);
+  color: #ff2a6d;
+  text-shadow: 0 0 24px rgba(255, 0, 85, 0.72);
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+.big-countdown::before {
+  content: "加时倒计时";
+  font: 800 11px/1.1 var(--body);
+  font-style: normal;
+  letter-spacing: 1.2px;
+  color: #ffd1e0;
+  margin-bottom: 3px;
+}
+.big-countdown.is-urgent {
+  background: rgba(255, 0, 85, 0.3);
+  border-color: var(--volt);
+  border-top-color: var(--volt);
+  color: var(--volt);
+  text-shadow: 0 0 28px rgba(216, 255, 0, 0.75);
+  animation: countdownPulse 0.5s ease-in-out infinite alternate;
+}
+@keyframes countdownPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
 }
 
 /* ============================================================
@@ -2727,6 +2759,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .result-stats { grid-template-columns: repeat(2, 1fr); }
   .hud-row { flex-wrap: wrap; }
   .combo-cell { flex: 1; min-width: 150px; }
+  .big-countdown { min-width: 84px; padding: 5px 12px; font-size: 26px; }
   .meter-cell { flex: 1 1 100%; text-align: left; }
   .race-exit-btn { padding: 10px 16px; font-size: 14px; }
   #car-layer { width: 104vw; bottom: 10px; }
@@ -2764,6 +2797,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .cell-value { font-size: 26px; }
   .gear-cell { min-width: 86px; }
   .gear-cell .cell-value { font-size: 36px; }
+  .big-countdown { min-width: 88px; padding: 5px 14px; font-size: 28px; }
   .race-exit-btn { padding: 10px 16px; font-size: 14px; }
   .question-zone { top: 50%; gap: 8px; }
   .word-card { padding: 12px 44px 10px; }

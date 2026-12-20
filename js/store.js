@@ -193,7 +193,7 @@ export const CARS = [
     unlockStage: 42,
     cost: 1350,
     palette: ['#2563eb', '#0f172a'],
-    desc: '终极 W16 赛道神兽 · 标志性镀铬大 C 字侧环 · X 形烈焰尾灯',
+    desc: '终极 W16 赛道神兽 · 标志性镀铬大 C 字侧环 · 双刃烈焰红尾灯',
   },
   {
     id: 'f1-apex',

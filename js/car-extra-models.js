@@ -730,7 +730,9 @@ export const EXTRA_CAR_BLUEPRINTS = {
           <circle cx="378" cy="110.5" r="1.6" fill="#38bdf8"/>
           <circle cx="385" cy="110.5" r="1.6" fill="#38bdf8"/>
           <circle cx="392" cy="110.5" r="1.6" fill="#38bdf8"/>
-          <path d="M 54 100 L 66 116 M 66 100 L 54 116" stroke="#ff2a4a" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M 53 100 L 62 102 L 60 112 L 52 111 Z" fill="#180810"/>
+          <path d="M 53.5 102.5 L 60.5 104 M 53 108.5 L 59.5 109.5" stroke="#ff2a4a" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="54" y1="102.5" x2="59.5" y2="103.8" stroke="#fecaca" stroke-width="1" stroke-linecap="round"/>
         </g>
       `;
     },

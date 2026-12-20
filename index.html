@@ -13,7 +13,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=27">
+  <link rel="stylesheet" href="./style.css?v=28">
 </head>
 <body>
 <div id="app">
@@ -123,7 +123,7 @@
         <button type="button" class="ghost-btn danger-btn" id="btn-reset-data">🗑 清除统计数据</button>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.20-18:50:55</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.20-19:31:03</div>
   </section>
 
   <!-- ==================== 赛道主画面 ==================== -->
@@ -147,6 +147,7 @@
             </div>
             <div class="combo-track"><div id="combo-fill"></div></div>
           </div>
+          <div class="big-countdown hidden" id="big-countdown"></div>
           <div class="hud-cell meter-cell">
             <span class="cell-key" id="meter-label">多巴胺马力</span>
             <strong class="cell-value meter-value" id="hud-meter">100 HP</strong>
@@ -185,7 +186,6 @@
 
       <div class="airdrop-banner hidden" id="airdrop-banner"></div>
       <div class="reach-overlay hidden" id="reach-overlay"><span>REACH</span><small>听牌时刻 · 答对触发高能氮气充能</small></div>
-      <div class="big-countdown hidden" id="big-countdown"></div>
     </div>
   </section>
 
@@ -398,6 +398,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=41"></script>
+<script type="module" src="./js/main.js?v=42"></script>
 </body>
 </html>

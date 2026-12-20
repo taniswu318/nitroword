@@ -13,7 +13,7 @@
 
 import { Spring, Ease, clamp, lerp, damp, rand } from './core.js';
 import { CARS } from './store.js';
-import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js?v=6';
+import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js?v=7';
 import {
   EXTRA_PAINT_COLORS,
   EXTRA_FLAME_COLORS,

@@ -15,11 +15,11 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=15';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=16';
 import { audio } from './audio.js?v=3';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
-import { Car } from './car.js?v=22';
+import { Car } from './car.js?v=23';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
 
 const POS_DISPLAY = { 'phr.': '短语', idiom: '习语', slang: '俚语' };
@@ -708,6 +708,7 @@ function prepareRun({ resetScore = true } = {}) {
   endReach(false, true);
   dom.airdrop.classList.add('hidden');
   dom.countdown.classList.add('hidden');
+  dom.countdown.classList.remove('is-urgent');
   cat.reset();
   raceCar.resetTrackMotion();
   audio.setReach(false);
@@ -779,6 +780,8 @@ function startOverdrive() {
   dom.pitBtn.classList.add('hidden');
   dom.raceExitBtn.classList.add('hidden');
   dom.modeTag.textContent = '🔥 氮气狂暴加时赛 · 30 秒';
+  dom.countdown.textContent = `${Math.ceil(OVERDRIVE_MS / 1000)}s`;
+  dom.countdown.classList.remove('is-urgent');
   dom.countdown.classList.remove('hidden');
   renderLapDots();
   showScreen('race');
@@ -1283,6 +1286,7 @@ function updateOverdrive(dt) {
   }
   const secs = Math.ceil(S.overdriveLeft / 1000);
   dom.countdown.textContent = `${secs}s`;
+  dom.countdown.classList.toggle('is-urgent', secs <= 5);
   if (secs <= 5 && secs !== S.lastCountdown) {
     S.lastCountdown = secs;
     audio.countdownTick(true);
@@ -1374,6 +1378,7 @@ function exitChampionship() {
   audio.stopSpeech();
   dom.airdrop.classList.add('hidden');
   dom.countdown.classList.add('hidden');
+  dom.countdown.classList.remove('is-urgent');
   dom.btnDontKnow.classList.add('hidden');
   dom.raceExitBtn.classList.add('hidden');
   raceCar.resetTrackMotion();
@@ -1427,6 +1432,7 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
   audio.setReach(false);
   audio.stopSpeech();
   dom.countdown.classList.add('hidden');
+  dom.countdown.classList.remove('is-urgent');
   dom.airdrop.classList.add('hidden');
 
   S.elapsed = performance.now() - S.startTime;
@@ -1675,7 +1681,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=20')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=21')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

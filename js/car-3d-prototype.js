@@ -23,7 +23,7 @@ import {
   loadLegoFxxkGlbModel,
   loadLegoSennaGtrGlbModel,
   loadTeslaCybertruckGlbModel,
-} from './car-3d-glb-loader.js?v=4';
+} from './car-3d-glb-loader.js?v=5';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -1591,9 +1591,9 @@ function buildHypercarModel(materials) {
 
   const flameLight = new THREE.PointLight(0xa855f7, 1.35, 2.4, 2.0);
   flameLight.position.set(-2.55, 0.40, 0);
-  flamesGroup.add(flameLight);
 
   chassisGroup.add(flamesGroup);
+  chassisGroup.add(flameLight);
 
   return {
     carRoot,
@@ -2332,12 +2332,13 @@ export class HypercarGarage3D {
     this._spoilerBlend += (targetSpoiler - this._spoilerBlend) * Math.min(1, dt * 14.0);
     this.car.spoilerGroup.visible = this._spoilerBlend > 0.02;
 
-    // 3. 动态双层半透明等离子尾焰脉动
+    // 3. 动态双层半透明等离子尾焰脉动（flameLight 常驻 chassisGroup，仅调 intensity 归零，避免触发 WebGL 着色器重编译卡顿）
     const targetFlame = this.state.flameVisible ? 1 : 0;
     this._flameBlend += (targetFlame - this._flameBlend) * Math.min(1, dt * 12.0);
-    this.car.flamesGroup.visible = this._flameBlend > 0.01;
+    const flameActive = this._flameBlend > 0.01;
+    this.car.flamesGroup.visible = flameActive;
 
-    if (this.car.flamesGroup.visible) {
+    if (flameActive) {
       const boostMul = 1.0 + speedRatio * 0.55;
       for (const plume of this.car.flamePlumes) {
         const wave1 = Math.sin(t * 28.0 + plume.phase);
@@ -2364,6 +2365,8 @@ export class HypercarGarage3D {
       this.materials.flameOuter.opacity = (0.56 + Math.sin(t * 34.0) * 0.10) * this._flameBlend;
       this.materials.flameInner.opacity = (0.68 + Math.cos(t * 41.0) * 0.10) * this._flameBlend;
       this.car.flameLight.intensity = (1.2 + speedRatio * 1.2 + Math.sin(t * 31.0) * 0.3) * this._flameBlend;
+    } else if (this.car.flameLight) {
+      this.car.flameLight.intensity = 0;
     }
 
     this.controls.update();
