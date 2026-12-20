@@ -848,3 +848,124 @@ export function loadLegoFxxkGlbModel(materials, options = {}) {
     },
   });
 }
+
+/**
+ * 加载乐高机械组 42123 迈凯伦塞纳 GTR 成品 GLB 模型（assets/models/lego_technic_mclaren_senna_gtr_42123.glb）
+ */
+export function loadLegoSennaGtrGlbModel(materials, options = {}) {
+  return loadShowroomGlbModel(materials, {
+    url: options.url || './assets/models/lego_technic_mclaren_senna_gtr_42123.glb',
+    logTag: '[LEGO Senna GTR GLB]',
+    rootName: 'LegoSennaGtrHypercar',
+    prefix: 'LegoSennaGtr',
+    targetLength: DEFAULT_TARGET_LENGTH,
+    // 原始模型车头朝 +Z，绕 Y 轴旋 +90° 对齐展厅车头朝向 +X
+    rotationY: Math.PI * 0.5,
+    wheelNodeGroups: [
+      { id: 'FL', nodeNames: ['wheelFL', 'wheelFL_tire'] },
+      { id: 'FR', nodeNames: ['wheelFR', 'wheelFR_tire'] },
+      { id: 'RL', nodeNames: ['wheelBL', 'wheelBL_tire'] },
+      { id: 'RR', nodeNames: ['wheelBR', 'wheelBR_tire'] },
+    ],
+    noCastShadowMaterials: new Set([
+      'licenseplate',
+      'emissive_ID_rear',
+      'glass_lens',
+    ]),
+    envMapRules: {
+      carpaint: 1.05,
+      details: 1.0,
+      details_normal: 1.0,
+      tires: 0.62,
+      glass_lens: 1.1,
+      licenseplate: 0.85,
+    },
+    defaultEnvMapIntensity: 0.9,
+    flames: {
+      outerRadius: 0.036,
+      outerLength: 0.60,
+      innerRadius: 0.016,
+      innerLength: 0.36,
+      shockRadius: 0.020,
+      lightColor: 0x0ea5e9,
+      nozzleOffsets: (box) => {
+        const x = box.min.x + 0.30;
+        return [
+          new THREE.Vector3(x, 0.28, -0.34),
+          new THREE.Vector3(x, 0.28, 0.34),
+        ];
+      },
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.10, 0.30, 0),
+    },
+  });
+}
+
+/**
+ * 加载特斯拉 Cybertruck 成品 GLB 模型（assets/models/tesla_cybertruck.glb）
+ */
+export function loadTeslaCybertruckGlbModel(materials, options = {}) {
+  return loadShowroomGlbModel(materials, {
+    url: options.url || './assets/models/tesla_cybertruck.glb',
+    logTag: '[Tesla Cybertruck GLB]',
+    rootName: 'TeslaCybertruckHypercar',
+    prefix: 'Cybertruck',
+    targetLength: DEFAULT_TARGET_LENGTH,
+    // 原始模型车头朝 -Z，绕 Y 轴旋 -90° 对齐展厅车头朝向 +X
+    rotationY: -Math.PI * 0.5,
+    wheelNodeGroups: [
+      { id: 'FL', nodeNames: ['Wheel_LF_190'] },
+      { id: 'FR', nodeNames: ['Wheel_RF_192'] },
+      { id: 'RL', nodeNames: ['Wheel_LR_194'] },
+      { id: 'RR', nodeNames: ['Wheel_RR_196'] },
+    ],
+    noCastShadowMaterials: new Set([
+      'Glass_Interior',
+      'GlassSkybox',
+      'Glass_Rough',
+      'Glass_Interior_Tinted',
+      'GlassTintedFadeSkybox',
+      'Glass_Lights',
+      'decals',
+      'Cybertruck_Logo',
+      'Glass_Tinted_Skybox_Fade',
+      'Glass_Rough_Fade',
+      'Glass_Interior_Tinted_Fade',
+      'Glass_Interior_Fade',
+      'Glass_Skybox_Fade',
+      'Glass_Tinted_Rough',
+      'Cybertruck_lamps_emissive',
+    ]),
+    envMapRules: {
+      Stainless_Steel: 1.08,
+      Stainless_Steel_Exterior: 1.05,
+      Stainless_Steel_16: 1.0,
+      Stainless_Steel_Rough: 0.9,
+      Chrome: 1.15,
+      GlassSkybox: 1.25,
+      GlassTintedFadeSkybox: 1.2,
+      Glass_Interior: 1.15,
+      Black_Glass: 1.15,
+      Premium_Wheel: 1.05,
+      Premium_Tire: 0.62,
+      Rubber_Exterior: 0.65,
+      Rubber_Exterior_Fade: 0.65,
+    },
+    defaultEnvMapIntensity: 0.92,
+    flames: {
+      outerRadius: 0.038,
+      outerLength: 0.62,
+      innerRadius: 0.017,
+      innerLength: 0.36,
+      shockRadius: 0.020,
+      lightColor: 0x38bdf8,
+      nozzleOffsets: (box) => {
+        const x = box.min.x + 0.08;
+        return [
+          new THREE.Vector3(x, 0.34, -0.46),
+          new THREE.Vector3(x, 0.34, 0.46),
+        ];
+      },
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.30, 0.36, 0),
+    },
+  });
+}

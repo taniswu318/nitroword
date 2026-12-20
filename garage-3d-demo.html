@@ -73,6 +73,7 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
+      max-width: calc(100vw - 440px);
     }
 
     .brand-line {
@@ -126,6 +127,166 @@
       color: var(--muted);
       font-size: 13px;
       font-weight: 500;
+    }
+
+    /* 左侧可折叠 3D 车型列表 */
+    .model-list-panel {
+      position: fixed;
+      top: 138px;
+      left: 20px;
+      z-index: 10;
+      width: 202px;
+      background: var(--dock-bg);
+      border: 1px solid var(--dock-border);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      clip-path: var(--cut-dock);
+      overflow: hidden;
+    }
+
+    .model-list-panel.is-collapsed {
+      width: auto;
+      min-width: 128px;
+    }
+
+    .model-list-head {
+      appearance: none;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 13px;
+      background: rgba(255, 255, 255, 0.035);
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.16s ease;
+    }
+
+    .model-list-panel.is-collapsed .model-list-head {
+      border-bottom-color: transparent;
+    }
+
+    .model-list-head:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .model-list-count {
+      margin-left: auto;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(0, 229, 255, 0.14);
+      border: 1px solid rgba(0, 229, 255, 0.34);
+      color: var(--arc-cyan);
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .model-list-caret {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1;
+      transition: transform 0.18s ease;
+    }
+
+    .model-list-panel.is-collapsed .model-list-caret {
+      transform: rotate(-90deg);
+    }
+
+    .model-list-items {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 250px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 229, 255, 0.32) transparent;
+    }
+
+    .model-list-panel.is-collapsed .model-list-items {
+      display: none;
+    }
+
+    .model-list-items::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .model-list-items::-webkit-scrollbar-thumb {
+      background: rgba(0, 229, 255, 0.3);
+      border-radius: 999px;
+    }
+
+    .model-item {
+      appearance: none;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 11px;
+      background: transparent;
+      border: none;
+      border-left: 3px solid transparent;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .model-item:last-child {
+      border-bottom: none;
+    }
+
+    .model-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ink);
+    }
+
+    .model-item.active {
+      background: linear-gradient(90deg, rgba(0, 229, 255, 0.18), rgba(77, 121, 214, 0.08));
+      border-left-color: var(--arc-cyan);
+      color: var(--ink);
+    }
+
+    .model-item-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--dot-color, var(--arc-cyan));
+      box-shadow: 0 0 8px var(--dot-color, rgba(0, 229, 255, 0.55));
+    }
+
+    .model-item-body {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .model-item-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .model-item-rarity {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: rgba(154, 165, 196, 0.8);
+    }
+
+    .model-item.active .model-item-rarity {
+      color: rgba(255, 213, 74, 0.92);
     }
 
     /* 顶部右侧快捷检视机位 */
@@ -440,7 +601,9 @@
     }
 
     @media (max-width: 820px) {
-      .hud-header { top: 14px; left: 14px; }
+      .hud-header { top: 14px; left: 14px; max-width: calc(100vw - 260px); }
+      .model-list-panel { top: 108px; left: 14px; width: min(216px, calc(100vw - 28px)); }
+      .model-list-items { max-height: 240px; }
       .camera-pills { top: 14px; right: 14px; padding: 4px 6px; }
       .lighting-bar { top: 58px; right: 14px; padding: 5px 8px; gap: 6px; }
       .lighting-range { width: 86px; }
@@ -469,6 +632,15 @@
     <p class="car-sub" id="demo-car-sub">拖拽 360° 检视 LMP 低趴宽体 · 滚轮缩放微距细节</p>
   </header>
 
+  <aside class="model-list-panel" id="model-list-panel" aria-label="3D 展厅车型列表">
+    <button type="button" class="model-list-head" id="model-list-toggle" aria-expanded="true" aria-controls="model-list-items">
+      <span>车型列表</span>
+      <span class="model-list-count" id="model-list-count">7</span>
+      <span class="model-list-caret" aria-hidden="true">▾</span>
+    </button>
+    <div class="model-list-items" id="model-list-items" role="listbox" aria-label="选择 3D 车型"></div>
+  </aside>
+
   <nav class="camera-pills" aria-label="检视视角切换">
     <button type="button" class="cam-btn active" data-cam="front34">前侧 45°</button>
     <button type="button" class="cam-btn" data-cam="side">正侧流线</button>
@@ -484,17 +656,6 @@
   </div>
 
   <section class="control-dock" aria-label="车漆与套件控制台">
-    <div class="dock-group" role="group" aria-label="车型切换">
-      <span class="dock-label">车型</span>
-      <button type="button" class="paint-btn active" data-model="nio-ep9">蔚来 EP9</button>
-      <button type="button" class="paint-btn" data-model="pagani-zonda-r">帕加尼 Zonda R</button>
-      <button type="button" class="paint-btn" data-model="koenigsegg-jesko-attack">柯尼塞格 Jesko Attack</button>
-      <button type="button" class="paint-btn" data-model="lego-ferrari-fxxk">乐高法拉利 FXX K</button>
-      <button type="button" class="paint-btn" data-model="golden-rex">赛博暴龙 GT-X</button>
-    </div>
-
-    <div class="dock-divider" aria-hidden="true"></div>
-
     <div class="dock-group" role="group" aria-label="金属车漆配色" data-paint-group>
       <span class="dock-label">烤漆</span>
       <button type="button" class="paint-btn active" data-paint="nio-blue">
@@ -530,7 +691,7 @@
   </section>
 
   <script type="module">
-    import { HypercarGarage3D, SHOWROOM_MODELS } from './js/car-3d-prototype.js?v=19';
+    import { HypercarGarage3D, SHOWROOM_MODELS } from './js/car-3d-prototype.js?v=20';
 
     const params = new URLSearchParams(window.location.search);
     const initialModel = SHOWROOM_MODELS[params.get('model')] ? params.get('model') : 'nio-ep9';
@@ -581,8 +742,40 @@
     // 挂载至全局以便调试与自动化多角度验收
     window.garage3D = garage;
 
-    const modelBtns = document.querySelectorAll('[data-model]');
+    const modelListPanel = document.getElementById('model-list-panel');
+    const modelListToggle = document.getElementById('model-list-toggle');
+    const modelListCount = document.getElementById('model-list-count');
+    const modelListItems = document.getElementById('model-list-items');
     const paintBtns = document.querySelectorAll('[data-paint]');
+
+    const modelEntries = Object.values(SHOWROOM_MODELS);
+    if (modelListCount) modelListCount.textContent = String(modelEntries.length);
+    if (modelListItems) {
+      modelListItems.innerHTML = modelEntries.map((m) => `
+        <button type="button" class="model-item" role="option" aria-selected="false" data-model="${m.id}" style="--dot-color:${m.accentHex || '#00e5ff'}">
+          <span class="model-item-dot" aria-hidden="true"></span>
+          <span class="model-item-body">
+            <span class="model-item-name">${m.name}</span>
+            <span class="model-item-rarity">${m.rarityLabel || ''}</span>
+          </span>
+        </button>
+      `).join('');
+    }
+    const modelBtns = document.querySelectorAll('[data-model]');
+
+    function setModelListCollapsed(collapsed) {
+      if (!modelListPanel || !modelListToggle) return;
+      modelListPanel.classList.toggle('is-collapsed', collapsed);
+      modelListToggle.setAttribute('aria-expanded', String(!collapsed));
+    }
+    if (window.innerWidth <= 820) {
+      setModelListCollapsed(true);
+    }
+    if (modelListToggle) {
+      modelListToggle.addEventListener('click', () => {
+        setModelListCollapsed(!modelListPanel.classList.contains('is-collapsed'));
+      });
+    }
 
     function syncDemoUI(modelId, paintId) {
       const m = SHOWROOM_MODELS[modelId];
@@ -596,7 +789,15 @@
       const spoilerLockReason = m?.spoilerLockReason || '原厂固定式尾翼';
       if (paintGroupEl) paintGroupEl.classList.toggle('is-locked-group', !supportsPaint);
 
-      modelBtns.forEach((b) => b.classList.toggle('active', b.dataset.model === modelId));
+      const isCollapsed = modelListPanel?.classList.contains('is-collapsed');
+      modelBtns.forEach((b) => {
+        const active = b.dataset.model === modelId;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+        if (active && !isCollapsed) {
+          b.scrollIntoView({ block: 'nearest' });
+        }
+      });
       paintBtns.forEach((b) => {
         b.disabled = !supportsPaint;
         b.title = supportsPaint ? '' : paintLockReason;
@@ -609,8 +810,10 @@
     }
     syncDemoUI(initialModel, initialPaint);
 
-    modelBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
+    if (modelListItems) {
+      modelListItems.addEventListener('click', (e) => {
+        const btn = e.target instanceof Element ? e.target.closest('[data-model]') : null;
+        if (!btn) return;
         const nextModel = btn.dataset.model;
         const meta = SHOWROOM_MODELS[nextModel];
         const nextPaint = meta.defaultPaint;
@@ -619,8 +822,11 @@
           garage.setPaint(nextPaint);
         }
         syncDemoUI(nextModel, nextPaint);
+        if (window.innerWidth <= 820) {
+          setModelListCollapsed(true);
+        }
       });
-    });
+    }
 
     // 1. 切换金属烤漆配色
     paintBtns.forEach((btn) => {

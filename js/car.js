@@ -13,7 +13,7 @@
 
 import { Spring, Ease, clamp, lerp, damp, rand } from './core.js';
 import { CARS } from './store.js';
-import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js?v=5';
+import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js?v=6';
 import {
   EXTRA_PAINT_COLORS,
   EXTRA_FLAME_COLORS,
@@ -905,16 +905,20 @@ export class Car {
       ? '#64748b'
       : this.config.car === 'koenigsegg-jesko-attack'
         ? '#4ade80'
-        : (this.config.car === 'pagani-zonda-r' || this.config.car === 'lego-ferrari-fxxk')
-          ? '#dc2626'
-          : paint.caliper;
+        : this.config.car === 'lego-mclaren-senna-gtr'
+          ? '#facc15'
+          : this.config.car === 'tesla-cybertruck'
+            ? '#38bdf8'
+            : (this.config.car === 'pagani-zonda-r' || this.config.car === 'lego-ferrari-fxxk')
+              ? '#dc2626'
+              : paint.caliper;
 
     // 11 款多层立体轮辐结构（NIO EP9 默认双 Y 花瓣轮，Pagani Zonda R 默认十辐分叉锻造金轮，Jesko Attack 默认碳纤星形轮）
     const effectiveWheels = (this.config.car === 'nio-ep9' && this.config.wheels === 'five-spoke')
       ? 'nio-petal'
       : (this.config.car === 'pagani-zonda-r' && this.config.wheels === 'five-spoke')
         ? 'bbs-gold'
-        : (this.config.car === 'koenigsegg-jesko-attack' && this.config.wheels === 'five-spoke')
+        : ((this.config.car === 'koenigsegg-jesko-attack' || this.config.car === 'tesla-cybertruck') && this.config.wheels === 'five-spoke')
           ? 'carbon-star'
           : this.config.wheels;
     const tireStripeCol = this.config.car === 'pagani-zonda-r'
@@ -923,7 +927,11 @@ export class Car {
         ? '#4ade80'
         : this.config.car === 'lego-ferrari-fxxk'
           ? '#ef4444'
-          : paint.trim;
+          : this.config.car === 'lego-mclaren-senna-gtr'
+            ? '#facc15'
+            : this.config.car === 'tesla-cybertruck'
+              ? '#94a3b8'
+              : paint.trim;
     let spokes = renderExtraWheelSpokes(effectiveWheels, rimR, paint, u) || '';
     if (!spokes) switch (effectiveWheels) {
       case 'bbs-gold': {
@@ -1093,6 +1101,29 @@ export class Car {
               <path d="M ${mx - 31} ${my - 36} L ${mx + 2} ${my - 31} L ${mx - 4} ${my - 13} L ${mx - 26} ${my - 17} Z"
                     fill="#141820" stroke="#4ade80" stroke-width="1.2"/>
             </g>
+          `;
+        }
+        if (this.config.car === 'lego-mclaren-senna-gtr') {
+          // 乐高机械组 42123 迈凯伦塞纳 GTR 高耸蓝黄黑孔梁赛道大尾翼
+          return `
+            <g stroke-linejoin="round">
+              <path d="M ${mx + 4} ${my + 8} L ${mx - 8} ${my - 28} L ${mx + 6} ${my - 28} L ${mx + 16} ${my + 8} Z"
+                    fill="#0284c7" stroke="#18181b" stroke-width="1.15"/>
+              <circle cx="${mx + 3}" cy="${my - 6}" r="1.4" fill="#09090b"/>
+              <circle cx="${mx}" cy="${my - 17}" r="1.4" fill="#09090b"/>
+              <path d="M ${mx - 26} ${my - 30} L ${mx + 22} ${my - 26} L ${mx + 20} ${my - 17} L ${mx - 24} ${my - 20} Z"
+                    fill="#09090b" stroke="#0ea5e9" stroke-width="1.2"/>
+              <path d="M ${mx - 28} ${my - 34} L ${mx - 4} ${my - 31} L ${mx - 6} ${my - 11} L ${mx - 22} ${my - 15} Z"
+                    fill="#facc15" stroke="#18181b" stroke-width="1"/>
+              <line x1="${mx - 24}" y1="${my - 29}" x2="${mx + 20}" y2="${my - 25}" stroke="#f8fafc" stroke-width="0.9" opacity="0.82"/>
+            </g>
+          `;
+        }
+        if (this.config.car === 'tesla-cybertruck') {
+          // Cybertruck 原厂无 GT 尾翼，仅贴合货斗尾缘的极简赛博哑黑金属尾唇
+          return `
+            <path d="M ${mx - 10} ${my - 4} L ${mx + 4} ${my - 8} L ${mx + 5} ${my - 3} L ${mx - 10} ${my + 1} Z"
+                  fill="#0f172a" stroke="#64748b" stroke-width="0.85" stroke-linejoin="round"/>
           `;
         }
         if (this.config.car === 'lego-ferrari-fxxk') {

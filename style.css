@@ -2334,6 +2334,144 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
 }
 
+.showroom-3d-model-list {
+  position: absolute;
+  top: 108px;
+  left: 14px;
+  z-index: 5;
+  width: 188px;
+  background: rgba(14, 13, 30, 0.84);
+  border: 1px solid var(--line-bright);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  clip-path: var(--cut-sm);
+  overflow: hidden;
+}
+.showroom-3d-model-list.is-collapsed {
+  width: auto;
+  min-width: 124px;
+}
+.s3d-list-head {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--ink);
+  font: 700 12.5px/1 var(--body);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.showroom-3d-model-list.is-collapsed .s3d-list-head {
+  border-bottom-color: transparent;
+}
+.s3d-list-head:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.s3d-list-title {
+  letter-spacing: 0.4px;
+}
+.s3d-list-count {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 229, 255, 0.14);
+  border: 1px solid rgba(0, 229, 255, 0.34);
+  color: var(--cyan);
+  font: 700 11px/1.1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.s3d-list-caret {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  transition: transform 0.18s ease;
+}
+.showroom-3d-model-list.is-collapsed .s3d-list-caret {
+  transform: rotate(-90deg);
+}
+.s3d-list-items {
+  display: flex;
+  flex-direction: column;
+  max-height: min(268px, calc(100% - 208px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 229, 255, 0.32) transparent;
+}
+.showroom-3d-model-list.is-collapsed .s3d-list-items {
+  display: none;
+}
+.s3d-list-items::-webkit-scrollbar {
+  width: 5px;
+}
+.s3d-list-items::-webkit-scrollbar-thumb {
+  background: rgba(0, 229, 255, 0.3);
+  border-radius: 999px;
+}
+.s3d-list-item {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: transparent;
+  border: none;
+  border-left: 3px solid transparent;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.s3d-list-item:last-child {
+  border-bottom: none;
+}
+.s3d-list-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+.s3d-list-item.active {
+  background: linear-gradient(90deg, rgba(0, 229, 255, 0.18), rgba(77, 121, 214, 0.08));
+  border-left-color: var(--cyan);
+  color: #ffffff;
+  box-shadow: inset 0 0 18px rgba(0, 229, 255, 0.08);
+}
+.s3d-item-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--dot-color, var(--cyan));
+  box-shadow: 0 0 8px var(--dot-color, rgba(0, 229, 255, 0.55));
+}
+.s3d-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.s3d-item-name {
+  font: 700 12.5px/1.25 var(--body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.s3d-item-rarity {
+  font: 600 10.5px/1.1 var(--body);
+  color: rgba(154, 165, 196, 0.8);
+}
+.s3d-list-item.active .s3d-item-rarity {
+  color: rgba(255, 212, 59, 0.9);
+}
+
 .showroom-3d-cams {
   position: absolute;
   top: 16px;
@@ -2609,6 +2747,8 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .garage-sub-grid { grid-template-columns: 1fr; }
   .showroom-3d-plate { top: 12px; left: 14px; }
   .s3d-model-hint { display: none; }
+  .showroom-3d-model-list { top: 76px; left: 12px; width: min(210px, calc(100% - 24px)); }
+  .s3d-list-items { max-height: 220px; }
   .showroom-3d-cams { top: 12px; right: 12px; padding: 3px 5px; }
   .s3d-cam-btn { padding: 5px 8px; font-size: 11.5px; }
   .showroom-3d-lighting { top: 52px; right: 12px; padding: 5px 8px; gap: 6px; }

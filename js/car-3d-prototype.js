@@ -21,7 +21,9 @@ import {
   loadPaganiZondaRModel,
   loadJeskoAttackGlbModel,
   loadLegoFxxkGlbModel,
-} from './car-3d-glb-loader.js?v=3';
+  loadLegoSennaGtrGlbModel,
+  loadTeslaCybertruckGlbModel,
+} from './car-3d-glb-loader.js?v=4';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -42,6 +44,7 @@ export const SHOWROOM_MODELS = {
     code: 'NIO EP9 // 3D',
     rarityLabel: '传奇藏品',
     name: '蔚来 EP9',
+    accentHex: '#4d79d6',
     hint: '拖拽 360° 环视 LMP 低趴碳纤宽体 · 滚轮缩放检视花瓣轮毂与全息座舱细节',
     defaultPaint: 'nio-blue',
     defaultLighting: 1.0,
@@ -58,20 +61,12 @@ export const SHOWROOM_MODELS = {
       flameCore: [232, 246, 255],
     },
   },
-  'golden-rex': {
-    id: 'golden-rex',
-    code: 'GOLDEN REX // 3D',
-    rarityLabel: '殿堂藏品',
-    name: '赛博暴龙 GT-X',
-    hint: '拖拽 360° 环视清漆曲面 · 滚轮缩放检视卡钳与碳纤尾翼',
-    defaultPaint: 'cyber-purple',
-    defaultLighting: 1.0,
-  },
   'pagani-zonda-r': {
     id: 'pagani-zonda-r',
     code: 'PAGANI ZONDA R // 3D',
     rarityLabel: '传奇赛道版',
     name: '帕加尼 Zonda R',
+    accentHex: '#eab308',
     hint: '拖拽 360° 环视全裸碳纤单体壳 · 滚轮缩放检视金色锻造轮毂与四出中置排气',
     defaultPaint: 'golden-rex',
     defaultLighting: 1.0,
@@ -93,6 +88,7 @@ export const SHOWROOM_MODELS = {
     code: 'JESKO ATTACK // 3D',
     rarityLabel: '传奇赛道版',
     name: '柯尼塞格 Jesko Attack',
+    accentHex: '#22c55e',
     hint: '拖拽 360° 环视珍珠白清漆与碳纤套件 · 支持开关天鹅颈大尾翼与荧光绿卡钳检视',
     defaultPaint: 'titanium-cyan',
     defaultLighting: 0.74,
@@ -113,6 +109,7 @@ export const SHOWROOM_MODELS = {
     code: 'LEGO 42212 FXX K // 3D',
     rarityLabel: '联名典藏',
     name: '乐高法拉利 FXX K',
+    accentHex: '#ef4444',
     hint: '拖拽 360° 环视乐高机械组 42212 红黑积木结构 · 滚轮缩放检视分体尾翼与四轮旋转',
     defaultPaint: 'golden-rex',
     defaultLighting: 0.95,
@@ -128,6 +125,60 @@ export const SHOWROOM_MODELS = {
       flameMid: [249, 115, 22],
       flameCore: [255, 247, 237],
     },
+  },
+  'lego-mclaren-senna-gtr': {
+    id: 'lego-mclaren-senna-gtr',
+    code: 'LEGO 42123 SENNA GTR // 3D',
+    rarityLabel: '联名典藏',
+    name: '乐高迈凯伦塞纳 GTR',
+    accentHex: '#0ea5e9',
+    hint: '拖拽 360° 环视乐高机械组 42123 蓝黄竞速涂装与孔梁结构 · 滚轮缩放检视赛道宽体与四轮旋转',
+    defaultPaint: 'titanium-cyan',
+    defaultLighting: 0.95,
+    isGlb: true,
+    supportsPaint: false,
+    supportsSpoilerToggle: false,
+    paintLockReason: '乐高机械组原厂蓝黄竞速涂装不可覆盖',
+    spoilerLockReason: '原厂一体式乐高赛道尾翼',
+    atmosphere: {
+      neonColor: 0x0ea5e9,
+      sideFillColor: 0xbae6fd,
+      flameOuter: [2, 132, 199],
+      flameMid: [56, 189, 248],
+      flameCore: [240, 249, 255],
+    },
+  },
+  'tesla-cybertruck': {
+    id: 'tesla-cybertruck',
+    code: 'CYBERTRUCK // 3D',
+    rarityLabel: '未来机甲',
+    name: '特斯拉 Cybertruck',
+    accentHex: '#94a3b8',
+    hint: '拖拽 360° 环视冷轧不锈钢外骨骼几何折面 · 滚轮缩放检视贯穿式冰刃灯带与越野轮组',
+    defaultPaint: 'titanium-cyan',
+    defaultLighting: 0.92,
+    isGlb: true,
+    supportsPaint: false,
+    supportsSpoilerToggle: false,
+    paintLockReason: '原厂冷轧不锈钢外骨骼不可覆盖',
+    spoilerLockReason: '纯电赛博皮卡无 GT 尾翼',
+    atmosphere: {
+      neonColor: 0x38bdf8,
+      sideFillColor: 0xe2e8f0,
+      flameOuter: [14, 165, 233],
+      flameMid: [125, 211, 252],
+      flameCore: [248, 250, 252],
+    },
+  },
+  'golden-rex': {
+    id: 'golden-rex',
+    code: 'GOLDEN REX // 3D',
+    rarityLabel: '殿堂藏品',
+    name: '赛博暴龙 GT-X',
+    accentHex: '#b54cff',
+    hint: '拖拽 360° 环视清漆曲面 · 滚轮缩放检视卡钳与碳纤尾翼',
+    defaultPaint: 'cyber-purple',
+    defaultLighting: 1.0,
   },
 };
 
@@ -1942,6 +1993,8 @@ export class HypercarGarage3D {
     if (modelId === 'nio-ep9') return loadNioEp9GlbModel(this.materials);
     if (modelId === 'koenigsegg-jesko-attack') return loadJeskoAttackGlbModel(this.materials);
     if (modelId === 'lego-ferrari-fxxk') return loadLegoFxxkGlbModel(this.materials);
+    if (modelId === 'lego-mclaren-senna-gtr') return loadLegoSennaGtrGlbModel(this.materials);
+    if (modelId === 'tesla-cybertruck') return loadTeslaCybertruckGlbModel(this.materials);
     return loadPaganiZondaRModel(this.materials);
   }
 
@@ -2232,7 +2285,11 @@ export class HypercarGarage3D {
             ? { pos: [2.38, 0.74, 2.56], target: [1.38, 0.36, 0.74] }
             : this.state.model === 'lego-ferrari-fxxk'
               ? { pos: [2.30, 0.76, 2.48], target: [1.26, 0.36, 0.72] }
-              : { pos: [2.25, 0.86, 2.55], target: [1.18, 0.38, 0.52] },
+              : this.state.model === 'lego-mclaren-senna-gtr'
+                ? { pos: [2.26, 0.74, 2.48], target: [1.22, 0.34, 0.74] }
+                : this.state.model === 'tesla-cybertruck'
+                  ? { pos: [2.68, 0.80, 2.66], target: [1.56, 0.38, 0.74] }
+                  : { pos: [2.25, 0.86, 2.55], target: [1.18, 0.38, 0.52] },
     };
     const v = views[presetName];
     if (!v) return;

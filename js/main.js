@@ -15,11 +15,11 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=14';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=15';
 import { audio } from './audio.js?v=3';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
-import { Car } from './car.js?v=21';
+import { Car } from './car.js?v=22';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
 
 const POS_DISPLAY = { 'phr.': '短语', idiom: '习语', slang: '俚语' };
@@ -106,6 +106,10 @@ const dom = {
   s3dModelRarity: $('#s3d-model-rarity'),
   s3dModelName: $('#s3d-model-name'),
   s3dModelHint: $('#s3d-model-hint'),
+  s3dModelList: $('#s3d-model-list'),
+  s3dModelListToggle: $('#s3d-model-list-toggle'),
+  s3dModelListCount: $('#s3d-model-list-count'),
+  s3dModelListItems: $('#s3d-model-list-items'),
   s3dLightingRange: $('#s3d-lighting-range'),
   s3dLightingVal: $('#s3d-lighting-val'),
   s3dLightingReset: $('#s3d-lighting-reset'),
@@ -188,7 +192,7 @@ const S = {
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame | showroom3d
-  showroom3dModel: 'nio-ep9', // nio-ep9 | golden-rex | pagani-zonda-r | koenigsegg-jesko-attack | lego-ferrari-fxxk
+  showroom3dModel: 'nio-ep9', // nio-ep9 | pagani-zonda-r | koenigsegg-jesko-attack | lego-ferrari-fxxk | lego-mclaren-senna-gtr | tesla-cybertruck | golden-rex
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
 
@@ -420,6 +424,8 @@ function init() {
         'pagani-zonda-r': 'pagani-zonda-r',
         'koenigsegg-jesko-attack': 'koenigsegg-jesko-attack',
         'lego-ferrari-fxxk': 'lego-ferrari-fxxk',
+        'lego-mclaren-senna-gtr': 'lego-mclaren-senna-gtr',
+        'tesla-cybertruck': 'tesla-cybertruck',
       };
       S.showroom3dModel = carTo3D[activeCfg.car] || 'golden-rex';
       S.garageView = 'showroom3d';
@@ -1488,6 +1494,21 @@ function syncShowroom3DLightingUI(scale) {
   if (dom.s3dLightingVal) dom.s3dLightingVal.textContent = `${pct}%`;
 }
 
+function renderShowroom3DModelList(modelsMap) {
+  if (!dom.s3dModelListItems || !modelsMap) return;
+  const entries = Object.values(modelsMap);
+  if (dom.s3dModelListCount) dom.s3dModelListCount.textContent = String(entries.length);
+  dom.s3dModelListItems.innerHTML = entries.map((m) => `
+    <button type="button" class="s3d-list-item" role="option" aria-selected="false" data-s3d-model="${m.id}" style="--dot-color:${m.accentHex || '#00e5ff'}">
+      <span class="s3d-item-dot" aria-hidden="true"></span>
+      <span class="s3d-item-body">
+        <span class="s3d-item-name">${m.name}</span>
+        <span class="s3d-item-rarity">${m.rarityLabel || ''}</span>
+      </span>
+    </button>
+  `).join('');
+}
+
 function syncShowroom3DUI(modelId, paintId) {
   if (!dom.garageShowroom3d) return;
   const meta = garage3dModelsMeta && garage3dModelsMeta[modelId];
@@ -1497,8 +1518,14 @@ function syncShowroom3DUI(modelId, paintId) {
     if (dom.s3dModelName) dom.s3dModelName.textContent = meta.name;
     if (dom.s3dModelHint) dom.s3dModelHint.textContent = meta.hint;
   }
+  const isCollapsed = dom.s3dModelList?.classList.contains('is-collapsed');
   dom.garageShowroom3d.querySelectorAll('[data-s3d-model]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.s3dModel === modelId);
+    const active = b.dataset.s3dModel === modelId;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+    if (active && !isCollapsed) {
+      b.scrollIntoView({ block: 'nearest' });
+    }
   });
 
   const supportsPaint = meta?.supportsPaint !== false;
@@ -1525,25 +1552,41 @@ function bindShowroom3DControls() {
   if (garage3dControlsBound || !dom.garageShowroom3d) return;
   garage3dControlsBound = true;
 
-  const modelBtns = dom.garageShowroom3d.querySelectorAll('[data-s3d-model]');
-  modelBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const targetModel = btn.dataset.s3dModel;
-      const meta = garage3dModelsMeta && garage3dModelsMeta[targetModel];
-      const supportsPaint = meta?.supportsPaint !== false;
-      S.showroom3dModel = targetModel;
-      const defaultPaint = meta?.defaultPaint
-        || (targetModel === 'nio-ep9' ? 'nio-blue' : 'cyber-purple');
-      if (garage3dInstance) {
-        garage3dInstance.setModel(targetModel);
-        if (supportsPaint) {
-          garage3dInstance.setPaint(defaultPaint);
-        }
-      }
-      syncShowroom3DUI(targetModel, defaultPaint);
-      audio.combo(3);
+  if (dom.s3dModelList && dom.s3dModelListToggle) {
+    const setListCollapsed = (collapsed) => {
+      dom.s3dModelList.classList.toggle('is-collapsed', collapsed);
+      dom.s3dModelListToggle.setAttribute('aria-expanded', String(!collapsed));
+    };
+    if (window.innerWidth <= 680) {
+      setListCollapsed(true);
+    }
+    dom.s3dModelListToggle.addEventListener('click', () => {
+      setListCollapsed(!dom.s3dModelList.classList.contains('is-collapsed'));
     });
-  });
+    if (dom.s3dModelListItems) {
+      dom.s3dModelListItems.addEventListener('click', (e) => {
+        const btn = e.target instanceof Element ? e.target.closest('[data-s3d-model]') : null;
+        if (!btn) return;
+        const targetModel = btn.dataset.s3dModel;
+        const meta = garage3dModelsMeta && garage3dModelsMeta[targetModel];
+        const supportsPaint = meta?.supportsPaint !== false;
+        S.showroom3dModel = targetModel;
+        const defaultPaint = meta?.defaultPaint
+          || (targetModel === 'nio-ep9' ? 'nio-blue' : 'cyber-purple');
+        if (garage3dInstance) {
+          garage3dInstance.setModel(targetModel);
+          if (supportsPaint) {
+            garage3dInstance.setPaint(defaultPaint);
+          }
+        }
+        syncShowroom3DUI(targetModel, defaultPaint);
+        if (window.innerWidth <= 680) {
+          setListCollapsed(true);
+        }
+        audio.combo(3);
+      });
+    }
+  }
 
   const paintBtns = dom.garageShowroom3d.querySelectorAll('[data-s3d-paint]');
   paintBtns.forEach((btn) => {
@@ -1632,9 +1675,10 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=19')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=20')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
+      renderShowroom3DModelList(SHOWROOM_MODELS);
       const paint = SHOWROOM_MODELS[targetModel]?.defaultPaint || defaultPaint;
       garage3dInstance = new HypercarGarage3D(dom.garage3dViewport, {
         model: targetModel,
@@ -1840,7 +1884,7 @@ function renderGarageHub() {
           <div class="hub-title-cn">${cat.name}</div>
         </div>
         <div class="hub-card-foot">
-          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#4ade80,#dc2626)"></span>5 款 3D 传奇超跑 · EP9 / Zonda R / Jesko / FXX K</span>
+          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>7 款 3D 传奇展车 · EP9 / 塞纳 GTR / Cybertruck 等</span>
           <span class="hub-enter">进入鉴赏 →</span>
         </div>
       </button>`;

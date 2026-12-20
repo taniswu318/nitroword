@@ -1426,4 +1426,215 @@ export const EXTRA_CAR_BLUEPRINTS = {
       `;
     },
   },
+
+  /* 17. 乐高迈凯伦塞纳 GTR (lego-mclaren-senna-gtr) —— 乐高机械组 42123 蓝黄赛道版 */
+  'lego-mclaren-senna-gtr': {
+    rearWheel: { x: 112, y: 143, r: 30 },
+    frontWheel: { x: 334, y: 143, r: 30 },
+    exhaust: { x: 50, y: 128 },
+    engine: { x: 168, y: 94 },
+    spoilerMount: { x: 64, y: 92 },
+    underGlow: { x1: 76, x2: 376, y: 152 },
+    drawBody(u, p) {
+      const pinHoles = (pts, r = 1.6) => pts
+        .map(([cx, cy, fill]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill || '#0b0e14'}" stroke="rgba(255,255,255,0.22)" stroke-width="0.55"/>`)
+        .join('');
+      const sillHoles = pinHoles([
+        [158, 141], [172, 141], [186, 141], [200, 141], [214, 141],
+        [228, 141], [242, 141], [256, 141], [270, 141], [284, 141],
+      ]);
+      const bodyHoles = pinHoles([
+        [62, 118], [74, 118], [164, 110, '#facc15'], [178, 108], [192, 106],
+        [216, 124], [230, 122], [244, 120], [276, 112, '#0ea5e9'],
+        [314, 94], [328, 92], [374, 124], [388, 124], [402, 124],
+      ], 1.5);
+
+      return `
+        <defs>
+          <linearGradient id="${u}-senna-blue" x1="0.1" y1="0" x2="0.15" y2="1">
+            <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.94"/>
+            <stop offset="50%" stop-color="#0284c7" stop-opacity="0.92"/>
+            <stop offset="100%" stop-color="#0c4a6e" stop-opacity="0.96"/>
+          </linearGradient>
+          <linearGradient id="${u}-senna-yellow" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="55%" stop-color="#facc15"/>
+            <stop offset="100%" stop-color="#ca8a04"/>
+          </linearGradient>
+          <linearGradient id="${u}-senna-black" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#27272a"/>
+            <stop offset="100%" stop-color="#09090b"/>
+          </linearGradient>
+        </defs>
+
+        <!-- 黑色积木底盘梁、赛黄边前铲与后下扩散器 -->
+        <path d="M 46 132 L 74 149 L 374 149 L 422 146 L 420 135 L 378 132 L 52 130 Z"
+              fill="url(#${u}-senna-black)" stroke="#3f3f46" stroke-width="1.15" stroke-linejoin="round"/>
+        <path d="M 374 146.5 L 420 144.5 L 421 141 L 376 142.5 Z" fill="url(#${u}-senna-yellow)" stroke="#713f12" stroke-width="0.5"/>
+        <path d="M 146 134 L 298 134 L 300 149 L 144 149 Z" fill="#18181b" stroke="#52525b" stroke-width="0.95"/>
+        <line x1="152" y1="146.5" x2="294" y2="146.5" stroke="#facc15" stroke-width="1.8" opacity="0.92"/>
+        ${sillHoles}
+
+        <!-- 车顶潜望进气口与裸露 V8 散热百叶 -->
+        <path d="M 154 62 L 194 56 L 200 66 L 148 70 Z" fill="#09090b" stroke="#38bdf8" stroke-width="1.1"/>
+        <path d="M 96 86 L 176 80 L 182 95 L 92 98 Z" fill="#1f2937" stroke="#475569" stroke-width="1"/>
+        <g stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round">
+          <line x1="112" y1="88" x2="112" y2="95"/>
+          <line x1="126" y1="86" x2="126" y2="94"/>
+          <line x1="140" y1="85" x2="140" y2="94"/>
+          <line x1="154" y1="84" x2="154" y2="93"/>
+        </g>
+
+        <!-- 乐高机械组开放式防滚架座舱 -->
+        <path d="M 176 92 L 198 60 L 266 60 L 306 92 Z" fill="#0c1220" fill-opacity="0.58"/>
+        <path d="M 206 91 L 214 70 L 224 71 L 220 91 Z" fill="#0284c7" stroke="#18181b" stroke-width="1"/>
+        <line x1="276" y1="90" x2="270" y2="74" stroke="#52525b" stroke-width="2.6" stroke-linecap="round"/>
+        <rect x="264" y="71" width="10" height="4" rx="1" fill="#facc15"/>
+        <path d="M 172 92 L 196 58 L 268 58 L 310 92"
+              fill="none" stroke="url(#${u}-senna-black)" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M 172 92 L 196 58 L 268 58 L 310 92"
+              fill="none" stroke="#52525b" stroke-width="1" stroke-linejoin="round"/>
+        <line x1="232" y1="60" x2="240" y2="90" stroke="#18181b" stroke-width="4.2"/>
+        ${pinHoles([[202, 60], [218, 60], [234, 60], [250, 60], [264, 60], [282, 72], [296, 82]], 1.25)}
+
+        <!-- 主车身底层：透出用户选配涂装色相 -->
+        <path d="M 52 132 L 54 106 L 82 94 L 146 90 L 184 94 L 290 96 L 318 86 L 368 88 L 416 114 L 418 135 L 368 139
+                 A 35 35 0 0 0 296 139 L 150 139 A 35 35 0 0 0 78 139 L 52 135 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.48)" stroke-width="1.2" stroke-linejoin="round"/>
+
+        <!-- 乐高迈凯伦塞纳 GTR 标志性亮蓝积木主壳覆盖层 -->
+        <path d="M 52 132 L 54 106 L 82 94 L 146 90 L 184 94 L 290 96 L 318 86 L 368 88 L 416 114 L 418 135 L 368 139
+                 A 35 35 0 0 0 296 139 L 150 139 A 35 35 0 0 0 78 139 L 52 135 Z"
+              fill="url(#${u}-senna-blue)"/>
+        <path d="M 54 106 L 82 94 L 146 90 L 184 94 L 290 96 L 318 86 L 368 88 L 416 114 L 416 122 L 54 122 Z"
+              fill="url(#${u}-spec)" opacity="0.62"/>
+
+        <!-- 乐高机械组硬朗拼板接缝线与侧通风风道 -->
+        <path d="M 150 92 L 152 134 M 204 95 L 194 134 M 292 96 L 288 134 M 366 89 L 372 136"
+              fill="none" stroke="rgba(15,23,42,0.82)" stroke-width="1.6"/>
+        <path d="M 196 128 L 256 106 L 288 106 L 284 128 Z"
+              fill="#0f172a" stroke="#475569" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M 154 104 L 192 104 L 188 124 L 152 124 Z" fill="#111827" stroke="#3f3f46" stroke-width="0.9"/>
+        ${bodyHoles}
+
+        <!-- 塞纳 GTR 标志性亮黄竞速条纹拉花与贴纸 -->
+        <g class="car-livery">
+          <path d="M 58 104 L 148 98 L 146 105 L 56 111 Z" fill="url(#${u}-senna-yellow)"/>
+          <path d="M 206 101 L 290 101 L 288 107 L 204 107 Z" fill="url(#${u}-senna-yellow)"/>
+          <path d="M 320 96 L 392 108 L 386 114 L 318 102 Z" fill="url(#${u}-senna-yellow)"/>
+          <path d="M 198 128 L 258 112 L 266 115 L 202 131 Z" fill="#f8fafc" opacity="0.88"/>
+          <rect x="64" y="122" width="18" height="4.5" rx="0.8" fill="#f8fafc" opacity="0.9"/>
+        </g>
+
+        <!-- 轮眉黑色积木弧边 -->
+        <path d="M 78 140 A 36 36 0 0 1 150 140 M 296 140 A 36 36 0 0 1 368 140"
+              fill="none" stroke="#18181b" stroke-width="2.6"/>
+
+        <!-- 窄长折角 LED 头灯与红透尾灯 -->
+        ${headlightBeam(406, 114)}
+        <g filter="url(#${u}-led-glow)">
+          <path d="M 380 102 L 408 112 L 404 117 L 378 107 Z" fill="#09090b"/>
+          <path d="M 382 105 L 405 113.5" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/>
+          <rect x="48" y="102" width="10" height="6" rx="1" fill="#ef4444" stroke="#fecaca" stroke-width="0.9"/>
+        </g>
+        <rect x="45" y="123" width="10" height="7.5" rx="1.5" fill="url(#${u}-chrome)" stroke="#18181b" stroke-width="0.9"/>
+      `;
+    },
+  },
+
+  /* 18. 特斯拉 Cybertruck (tesla-cybertruck) —— 不锈钢外骨骼几何折面纯电皮卡 */
+  'tesla-cybertruck': {
+    rearWheel: { x: 112, y: 142, r: 31 },
+    frontWheel: { x: 344, y: 142, r: 31 },
+    exhaust: { x: 46, y: 124 },
+    engine: { x: 260, y: 92 },
+    spoilerMount: { x: 56, y: 98 },
+    underGlow: { x1: 72, x2: 392, y: 152 },
+    drawBody(u, p) {
+      return `
+        <defs>
+          <!-- 冷轧不锈钢上受光折面 -->
+          <linearGradient id="${u}-cyber-steel-top" x1="0" y1="0" x2="1" y2="0.4">
+            <stop offset="0%" stop-color="#f1f5f9" stop-opacity="0.94"/>
+            <stop offset="45%" stop-color="#cbd5e1" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.88"/>
+          </linearGradient>
+          <!-- 冷轧不锈钢侧面暗反光折面 -->
+          <linearGradient id="${u}-cyber-steel-side" x1="0.1" y1="0" x2="0.2" y2="1">
+            <stop offset="0%" stop-color="#cbd5e1" stop-opacity="0.92"/>
+            <stop offset="42%" stop-color="#94a3b8" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="#475569" stop-opacity="0.94"/>
+          </linearGradient>
+          <!-- 全黑斜切钢化玻璃 -->
+          <linearGradient id="${u}-cyber-glass" x1="0" y1="0" x2="0.3" y2="1">
+            <stop offset="0%" stop-color="#334155"/>
+            <stop offset="32%" stop-color="#0f172a"/>
+            <stop offset="100%" stop-color="#020617"/>
+          </linearGradient>
+        </defs>
+
+        <!-- 哑光黑重型前后保险杠与高离地间隙底盘 -->
+        <path d="M 42 126 L 68 144 L 386 144 L 422 132 L 420 120 L 44 120 Z"
+              fill="#111827" stroke="#334155" stroke-width="1.1" stroke-linejoin="round"/>
+
+        <!-- 主车身底层：透出用户选配涂装色相 -->
+        <path d="M 46 125 L 48 92 L 246 46 L 414 102 L 418 122 L 380 128 L 368 106 L 320 106 L 308 134
+                 L 148 134 L 136 106 L 88 106 L 76 128 L 46 125 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.45)" stroke-width="1.2" stroke-linejoin="round"/>
+
+        <!-- 标志性尖顶三角形楔形冷轧不锈钢侧壳 -->
+        <path d="M 46 125 L 48 92 L 246 46 L 414 102 L 418 122 L 380 128 L 368 106 L 320 106 L 308 134
+                 L 148 134 L 136 106 L 88 106 L 76 128 L 46 125 Z"
+              fill="url(#${u}-cyber-steel-side)"/>
+
+        <!-- 上半段锐利折面受光面（沿 A/B/C 柱斜切高光） -->
+        <polygon points="48,92 246,46 414,102 414,109 246,56 48,100"
+                 fill="url(#${u}-cyber-steel-top)"/>
+        <polygon points="48,92 246,46 246,56 48,100" fill="rgba(255,255,255,0.28)"/>
+
+        <!-- 货斗卷帘折线（Tonneau Cover） -->
+        <polygon points="48,92 152,70 156,74 52,96" fill="#1e293b" opacity="0.65"/>
+
+        <!-- 全黑几何梯形装甲侧窗与斜切风挡玻璃 -->
+        <path d="M 154 78 L 246 56 L 336 86 L 330 96 L 154 96 Z"
+              fill="url(#${u}-cyber-glass)" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- 玻璃锐利反光切片 -->
+        <polygon points="184,71 218,63 200,95 170,95" fill="rgba(226,232,240,0.2)"/>
+        <polygon points="256,60 286,70 268,95 246,95" fill="rgba(186,230,253,0.16)"/>
+        <!-- B 柱与 C 柱分缝 -->
+        <line x1="242" y1="57" x2="242" y2="96" stroke="#090d16" stroke-width="3.2"/>
+        <line x1="296" y1="73" x2="294" y2="96" stroke="#090d16" stroke-width="2.2"/>
+
+        <!-- 不锈钢外骨骼垂直门缝线 -->
+        <path d="M 156 96 L 158 134 M 242 96 L 242 134 M 318 96 L 320 106"
+              fill="none" stroke="rgba(15,23,42,0.58)" stroke-width="1.25"/>
+        <!-- 锋利腰线高光折棱 -->
+        <line x1="50" y1="100" x2="412" y2="108" stroke="rgba(255,255,255,0.68)" stroke-width="1.2"/>
+
+        <!-- 标志性梯形黑化粗壮轮眉（Trapezoidal Cladding Flares） -->
+        <path d="M 72 132 L 85 103 L 139 103 L 152 134 L 142 136 L 134 111 L 90 111 L 80 134 Z"
+              fill="#0f172a" stroke="#334155" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M 304 134 L 317 103 L 371 103 L 384 132 L 376 134 L 366 111 L 322 111 L 314 136 Z"
+              fill="#0f172a" stroke="#334155" stroke-width="1" stroke-linejoin="round"/>
+        <!-- 黑色装甲下侧裙 -->
+        <rect x="148" y="128" width="160" height="10" fill="#0f172a" stroke="#334155" stroke-width="0.9"/>
+
+        <!-- 车头三角形外后视镜 -->
+        <polygon points="318,90 332,84 334,94 318,94" fill="#0f172a" stroke="#64748b" stroke-width="0.8"/>
+
+        <!-- 贯穿式冰白前 LED 日行灯与车尾红光贯穿尾灯带 -->
+        ${headlightBeam(412, 106)}
+        <g filter="url(#${u}-led-glow)">
+          <path d="M 398 102 L 417 104 L 417 108 L 398 106 Z" fill="#f8fafc"/>
+          <line x1="398" y1="104.5" x2="416" y2="106.5" stroke="#38bdf8" stroke-width="1.6"/>
+          <rect x="44" y="93" width="12" height="5" rx="0.8" fill="#ef4444" stroke="#fecaca" stroke-width="0.7"/>
+        </g>
+
+        <!-- 车身微弱科技拉花线 -->
+        <g class="car-livery">
+          <line x1="156" y1="125" x2="306" y2="125" stroke="${p.accent}" stroke-width="1.4" opacity="0.62"/>
+        </g>
+      `;
+    },
+  },
 };

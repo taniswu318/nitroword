@@ -13,7 +13,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=25">
+  <link rel="stylesheet" href="./style.css?v=27">
 </head>
 <body>
 <div id="app">
@@ -123,7 +123,7 @@
         <button type="button" class="ghost-btn danger-btn" id="btn-reset-data">🗑 清除统计数据</button>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.20-18:09:01</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.20-18:50:55</div>
   </section>
 
   <!-- ==================== 赛道主画面 ==================== -->
@@ -298,6 +298,15 @@
           <div class="s3d-model-hint" id="s3d-model-hint">拖拽 360° 环视 LMP 低趴宽体 · 滚轮缩放检视双Y花瓣轮毂与悬浮大尾翼</div>
         </div>
 
+        <aside class="showroom-3d-model-list" id="s3d-model-list" aria-label="3D 展厅车型列表">
+          <button type="button" class="s3d-list-head" id="s3d-model-list-toggle" aria-expanded="true" aria-controls="s3d-model-list-items">
+            <span class="s3d-list-title">车型列表</span>
+            <span class="s3d-list-count" id="s3d-model-list-count">7</span>
+            <span class="s3d-list-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="s3d-list-items" id="s3d-model-list-items" role="listbox" aria-label="选择 3D 车型"></div>
+        </aside>
+
         <div class="showroom-3d-cams" role="group" aria-label="检视视角切换">
           <button type="button" class="s3d-cam-btn active" data-s3d-cam="front34">前侧 45°</button>
           <button type="button" class="s3d-cam-btn" data-s3d-cam="side">正侧流线</button>
@@ -313,15 +322,6 @@
         </div>
 
         <div class="showroom-3d-dock" role="region" aria-label="3D 展车烤漆与动态开关">
-          <div class="s3d-dock-group" role="group" aria-label="3D 车型切换">
-            <span class="s3d-dock-label">车型</span>
-            <button type="button" class="s3d-model-btn active" data-s3d-model="nio-ep9">蔚来 EP9</button>
-            <button type="button" class="s3d-model-btn" data-s3d-model="pagani-zonda-r">帕加尼 Zonda R</button>
-            <button type="button" class="s3d-model-btn" data-s3d-model="koenigsegg-jesko-attack">柯尼塞格 Jesko Attack</button>
-            <button type="button" class="s3d-model-btn" data-s3d-model="lego-ferrari-fxxk">乐高法拉利 FXX K</button>
-            <button type="button" class="s3d-model-btn" data-s3d-model="golden-rex">赛博暴龙 GT-X</button>
-          </div>
-          <div class="s3d-dock-sep" aria-hidden="true"></div>
           <div class="s3d-dock-group" role="group" aria-label="金属车漆配色" data-s3d-paint-group>
             <span class="s3d-dock-label">烤漆</span>
             <button type="button" class="s3d-paint-btn active" data-s3d-paint="nio-blue">
@@ -398,6 +398,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=40"></script>
+<script type="module" src="./js/main.js?v=41"></script>
 </body>
 </html>
