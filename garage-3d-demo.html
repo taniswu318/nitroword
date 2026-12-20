@@ -460,7 +460,7 @@
   </section>
 
   <script type="module">
-    import { HypercarGarage3D, SHOWROOM_MODELS } from './js/car-3d-prototype.js?v=15';
+    import { HypercarGarage3D, SHOWROOM_MODELS } from './js/car-3d-prototype.js?v=16';
 
     const params = new URLSearchParams(window.location.search);
     const initialModel = SHOWROOM_MODELS[params.get('model')] ? params.get('model') : 'nio-ep9';
@@ -512,17 +512,19 @@
       }
       const supportsPaint = m?.supportsPaint !== false;
       const supportsSpoiler = m?.supportsSpoilerToggle !== false;
+      const paintLockReason = m?.paintLockReason || '原厂涂装不可覆盖';
+      const spoilerLockReason = m?.spoilerLockReason || '原厂固定式尾翼';
       if (paintGroupEl) paintGroupEl.classList.toggle('is-locked-group', !supportsPaint);
 
       modelBtns.forEach((b) => b.classList.toggle('active', b.dataset.model === modelId));
       paintBtns.forEach((b) => {
         b.disabled = !supportsPaint;
-        b.title = supportsPaint ? '' : '原厂裸碳涂装不可覆盖';
+        b.title = supportsPaint ? '' : paintLockReason;
         b.classList.toggle('active', supportsPaint && b.dataset.paint === paintId);
       });
       if (spoilerBtn) {
         spoilerBtn.disabled = !supportsSpoiler;
-        spoilerBtn.title = supportsSpoiler ? '' : '原厂固定式碳纤尾翼';
+        spoilerBtn.title = supportsSpoiler ? '' : spoilerLockReason;
       }
     }
     syncDemoUI(initialModel, initialPaint);

@@ -1,0 +1,636 @@
+/**
+ * car-3d-glb-loader.js — 通用 GLB 展车懒加载、自动缩放贴地与四轮独立拆分模块
+ *
+ * 统一处理 flow：
+ *   1. 使用 GLTFLoader 加载成品 GLB，控制台打印完整节点树、原始 Box3 与归一化 Box3。
+ *   2. 自动归一化缩放至展厅统一车长（默认 4.72m），对齐车头朝向（+X），将 box.min.y 精确贴合 y = 0。
+ *   3. 优先按常见节点名匹配四个车轮节点；针对按材质合并的 Sketchfab GLB，按指定轮毂材质
+ *      （rimMaterialName）四象限几何中心精确拆分四组旋转轮组，旋转中心校正至 (0,0,0) 并保持卡钳静止。
+ *   4. 保留原厂贴图与材质，开启阴影并按材质规则微调 envMapIntensity 融合 RoomEnvironment。
+ *   5. 挂载兼容「氮气尾焰」「车轮飞驰」等通用开关的双层等离子尾焰组与 PointLight。
+ */
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const DEFAULT_TARGET_LENGTH = 4.72;
+
+function getMaterialName(material) {
+  if (!material) return '';
+  if (Array.isArray(material)) return material.map((m) => m?.name || '').join(',');
+  return material.name || '';
+}
+
+function formatVec3(v) {
+  return `(${v.x.toFixed(3)}, ${v.y.toFixed(3)}, ${v.z.toFixed(3)})`;
+}
+
+function logNodeTree(logTag, root) {
+  const lines = [];
+  const walk = (node, depth = 0) => {
+    const indent = '  '.repeat(depth);
+    let line = `${indent}- ${node.name || '(unnamed)'} [${node.type}]`;
+    if (node.isMesh) {
+      const matName = getMaterialName(node.material) || 'none';
+      const verts = node.geometry?.attributes?.position?.count ?? 0;
+      line += ` mat=${matName} verts=${verts}`;
+    }
+    lines.push(line);
+    for (const child of node.children) {
+      walk(child, depth + 1);
+    }
+  };
+  walk(root, 0);
+  console.log(`${logTag} Node Tree (${lines.length} nodes):\n${lines.join('\n')}`);
+}
+
+function logBox3(logTag, label, box) {
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  console.log(
+    `${logTag} ${label}: min=${formatVec3(box.min)} max=${formatVec3(box.max)} size=${formatVec3(size)} center=${formatVec3(center)}`
+  );
+  return { size, center };
+}
+
+function findNamedWheelNodes(root) {
+  const wheelCandidates = [];
+  const pattern = /(wheel|tire|tyre|rim)[_\-\s]*(fl|fr|rl|rr|front_left|front_right|rear_left|rear_right)/i;
+  root.traverse((obj) => {
+    if (obj.name && pattern.test(obj.name)) {
+      wheelCandidates.push(obj);
+    }
+  });
+  return wheelCandidates.length === 4 ? wheelCandidates : null;
+}
+
+function splitMeshTrianglesToWheels(mesh, carRootInvMatrix, wheelSpecs, mode) {
+  const srcGeo = mesh.geometry;
+  const posAttr = srcGeo.attributes.position;
+  const normAttr = srcGeo.attributes.normal;
+  const uvAttr = srcGeo.attributes.uv;
+  const indexAttr = srcGeo.index;
+
+  const meshToRoot = new THREE.Matrix4().multiplyMatrices(carRootInvMatrix, mesh.matrixWorld);
+  const normalMat = new THREE.Matrix3().getNormalMatrix(meshToRoot);
+
+  const hasNorm = Boolean(normAttr);
+  const hasUv = Boolean(uvAttr);
+
+  const buckets = {};
+  for (const w of wheelSpecs) {
+    buckets[w.id] = { positions: [], normals: [], uvs: [], triCount: 0 };
+  }
+  const keepBody = { positions: [], normals: [], uvs: [], triCount: 0 };
+
+  const v0 = new THREE.Vector3();
+  const v1 = new THREE.Vector3();
+  const v2 = new THREE.Vector3();
+  const n0 = new THREE.Vector3();
+  const n1 = new THREE.Vector3();
+  const n2 = new THREE.Vector3();
+  const centroid = new THREE.Vector3();
+
+  const triVertexCount = indexAttr ? indexAttr.count : posAttr.count;
+  const readIdx = (k) => (indexAttr ? indexAttr.getX(k) : k);
+
+  const pushVertex = (bucket, v, n, uvX, uvY, offset) => {
+    if (offset) {
+      bucket.positions.push(v.x - offset.x, v.y - offset.y, v.z - offset.z);
+    } else {
+      bucket.positions.push(v.x, v.y, v.z);
+    }
+    if (hasNorm) {
+      bucket.normals.push(n.x, n.y, n.z);
+    }
+    if (hasUv) {
+      bucket.uvs.push(uvX, uvY);
+    }
+  };
+
+  const classifyVertexToWheel = (v) => {
+    for (const w of wheelSpecs) {
+      if (v.z >= w.tireMinZ && v.z <= w.tireMaxZ) {
+        const dr = Math.hypot(v.x - w.cx, v.y - w.cy);
+        if (dr <= w.tireOuterR) return w;
+      }
+    }
+    return null;
+  };
+
+  const nearestWheelByQuadrant = (v) => {
+    const wantFront = v.x >= 0;
+    const wantRight = v.z >= 0;
+    for (const w of wheelSpecs) {
+      if ((w.cx >= 0) === wantFront && (w.cz >= 0) === wantRight) {
+        return w;
+      }
+    }
+    return wheelSpecs[0];
+  };
+
+  for (let i = 0; i + 2 < triVertexCount; i += 3) {
+    const i0 = readIdx(i);
+    const i1 = readIdx(i + 1);
+    const i2 = readIdx(i + 2);
+
+    v0.fromBufferAttribute(posAttr, i0).applyMatrix4(meshToRoot);
+    v1.fromBufferAttribute(posAttr, i1).applyMatrix4(meshToRoot);
+    v2.fromBufferAttribute(posAttr, i2).applyMatrix4(meshToRoot);
+
+    if (hasNorm) {
+      n0.fromBufferAttribute(normAttr, i0).applyMatrix3(normalMat).normalize();
+      n1.fromBufferAttribute(normAttr, i1).applyMatrix3(normalMat).normalize();
+      n2.fromBufferAttribute(normAttr, i2).applyMatrix3(normalMat).normalize();
+    }
+
+    const u0x = hasUv ? uvAttr.getX(i0) : 0;
+    const u0y = hasUv ? uvAttr.getY(i0) : 0;
+    const u1x = hasUv ? uvAttr.getX(i1) : 0;
+    const u1y = hasUv ? uvAttr.getY(i1) : 0;
+    const u2x = hasUv ? uvAttr.getX(i2) : 0;
+    const u2y = hasUv ? uvAttr.getY(i2) : 0;
+
+    let targetWheel = null;
+    if (mode === 'pure-wheel') {
+      centroid.copy(v0).add(v1).add(v2).multiplyScalar(1 / 3);
+      targetWheel = nearestWheelByQuadrant(centroid);
+    } else {
+      const w0 = classifyVertexToWheel(v0);
+      const w1 = classifyVertexToWheel(v1);
+      const w2 = classifyVertexToWheel(v2);
+      if (w0 && w0 === w1 && w1 === w2) {
+        targetWheel = w0;
+      }
+    }
+
+    if (targetWheel) {
+      const bucket = buckets[targetWheel.id];
+      const offset = targetWheel.center;
+      pushVertex(bucket, v0, n0, u0x, u0y, offset);
+      pushVertex(bucket, v1, n1, u1x, u1y, offset);
+      pushVertex(bucket, v2, n2, u2x, u2y, offset);
+      bucket.triCount++;
+    } else if (mode === 'tire-subset') {
+      pushVertex(keepBody, v0, n0, u0x, u0y, null);
+      pushVertex(keepBody, v1, n1, u1x, u1y, null);
+      pushVertex(keepBody, v2, n2, u2x, u2y, null);
+      keepBody.triCount++;
+    }
+  }
+
+  const buildGeo = (data) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(data.positions, 3));
+    if (hasNorm && data.normals.length) {
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(data.normals, 3));
+    } else {
+      geo.computeVertexNormals();
+    }
+    if (hasUv && data.uvs.length) {
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(data.uvs, 2));
+    }
+    return geo;
+  };
+
+  if (mode === 'pure-wheel') {
+    mesh.visible = false;
+  } else if (keepBody.triCount > 0) {
+    const rootToMeshLocal = meshToRoot.clone().invert();
+    const bodyGeo = buildGeo(keepBody);
+    bodyGeo.applyMatrix4(rootToMeshLocal);
+    mesh.geometry = bodyGeo;
+  }
+
+  const result = {};
+  for (const w of wheelSpecs) {
+    const b = buckets[w.id];
+    if (b.triCount > 0) {
+      result[w.id] = { geometry: buildGeo(b), triCount: b.triCount };
+    }
+  }
+  return result;
+}
+
+function computeWheelSpecsFromRims(rimMeshes, carRootInvMatrix, config) {
+  const outerMargin = config.tireMarginOuter ?? 0.065;
+  const innerMargin = config.tireMarginInner ?? 0.115;
+  const outerExtra = config.tireOuterExtra ?? 0.018;
+
+  const quads = {
+    FL: { id: 'FL', xMin: Infinity, xMax: -Infinity, yMin: Infinity, yMax: -Infinity, zMin: Infinity, zMax: -Infinity, count: 0 },
+    FR: { id: 'FR', xMin: Infinity, xMax: -Infinity, yMin: Infinity, yMax: -Infinity, zMin: Infinity, zMax: -Infinity, count: 0 },
+    RL: { id: 'RL', xMin: Infinity, xMax: -Infinity, yMin: Infinity, yMax: -Infinity, zMin: Infinity, zMax: -Infinity, count: 0 },
+    RR: { id: 'RR', xMin: Infinity, xMax: -Infinity, yMin: Infinity, yMax: -Infinity, zMin: Infinity, zMax: -Infinity, count: 0 },
+  };
+
+  const m = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+
+  for (const mesh of rimMeshes) {
+    m.multiplyMatrices(carRootInvMatrix, mesh.matrixWorld);
+    const pos = mesh.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m);
+      const id = `${v.x >= 0 ? 'F' : 'R'}${v.z >= 0 ? 'R' : 'L'}`;
+      const q = quads[id];
+      if (v.x < q.xMin) q.xMin = v.x;
+      if (v.x > q.xMax) q.xMax = v.x;
+      if (v.y < q.yMin) q.yMin = v.y;
+      if (v.y > q.yMax) q.yMax = v.y;
+      if (v.z < q.zMin) q.zMin = v.z;
+      if (v.z > q.zMax) q.zMax = v.z;
+      q.count++;
+    }
+  }
+
+  return Object.values(quads)
+    .filter((q) => q.count > 0)
+    .map((q) => {
+      const cx = (q.xMin + q.xMax) * 0.5;
+      const cy = (q.yMin + q.yMax) * 0.5;
+      const cz = (q.zMin + q.zMax) * 0.5;
+      const rRim = (q.xMax - q.xMin) * 0.5;
+      const isRight = cz >= 0;
+      const tireMinZ = isRight ? q.zMin - innerMargin : q.zMin - outerMargin;
+      const tireMaxZ = isRight ? q.zMax + outerMargin : q.zMax + innerMargin;
+      return {
+        id: q.id,
+        cx,
+        cy,
+        cz,
+        center: new THREE.Vector3(cx, cy, cz),
+        rRim,
+        tireOuterR: cy + outerExtra,
+        tireMinZ,
+        tireMaxZ,
+      };
+    });
+}
+
+function tuneMaterialForStudio(material, envMapRules, defaultIntensity) {
+  if (!material) return;
+  const list = Array.isArray(material) ? material : [material];
+  for (const mat of list) {
+    if (!mat || typeof mat !== 'object') continue;
+    const name = mat.name || '';
+    if ('envMapIntensity' in mat) {
+      mat.envMapIntensity = Object.prototype.hasOwnProperty.call(envMapRules, name)
+        ? envMapRules[name]
+        : defaultIntensity;
+      mat.needsUpdate = true;
+    }
+  }
+}
+
+function isMeshShadowCaster(mesh, noCastShadowMaterials) {
+  const mat = mesh.material;
+  if (!mat) return false;
+  const list = Array.isArray(mat) ? mat : [mat];
+  if (noCastShadowMaterials && list.some((m) => noCastShadowMaterials.has(m?.name || ''))) {
+    return false;
+  }
+  return list.some((m) => !m.transparent || m.opacity > 0.3);
+}
+
+function buildGlbFlames(materials, finalBox, prefix, flameCfg) {
+  const flamesGroup = new THREE.Group();
+  flamesGroup.name = `${prefix}_Flames`;
+  const flamePlumes = [];
+
+  const createPlumeGeometry = (baseR, length) => {
+    const geo = new THREE.CylinderGeometry(0.002, baseR, length, 16, 12, true);
+    geo.rotateZ(Math.PI * 0.5);
+    geo.translate(-length * 0.5, 0, 0);
+
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i);
+      const py = pos.getY(i);
+      const pz = pos.getZ(i);
+      const t = THREE.MathUtils.clamp(-px / length, 0, 1);
+      const envelope = Math.sin(Math.pow(t, 0.58) * Math.PI) * 1.12 + (1 - t) * 0.56;
+      const curR = Math.hypot(py, pz) || 1e-5;
+      const targetR = baseR * envelope * (1 - t * 0.72);
+      const scale = targetR / curR;
+      pos.setY(i, py * scale);
+      pos.setZ(i, pz * scale);
+      uv.setXY(i, t, uv.getY(i));
+    }
+    pos.needsUpdate = true;
+    uv.needsUpdate = true;
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  const outerPlumeGeo = createPlumeGeometry(flameCfg.outerRadius ?? 0.032, flameCfg.outerLength ?? 0.56);
+  const innerPlumeGeo = createPlumeGeometry(flameCfg.innerRadius ?? 0.015, flameCfg.innerLength ?? 0.34);
+  const shockRingGeo = new THREE.RingGeometry(0.005, flameCfg.shockRadius ?? 0.018, 20);
+  shockRingGeo.rotateY(-Math.PI * 0.5);
+
+  const nozzleOffsets = flameCfg.nozzleOffsets(finalBox);
+  nozzleOffsets.forEach((nozzlePos, idx) => {
+    const unit = new THREE.Group();
+    unit.position.copy(nozzlePos);
+
+    const outerMesh = new THREE.Mesh(outerPlumeGeo, materials.flameOuter);
+    outerMesh.frustumCulled = false;
+    outerMesh.renderOrder = 10;
+    unit.add(outerMesh);
+
+    const innerMesh = new THREE.Mesh(innerPlumeGeo, materials.flameInner);
+    innerMesh.frustumCulled = false;
+    innerMesh.renderOrder = 11;
+    unit.add(innerMesh);
+
+    const shock1 = new THREE.Mesh(shockRingGeo, materials.flameShock);
+    shock1.position.x = -0.08;
+    shock1.renderOrder = 12;
+    unit.add(shock1);
+
+    const shock2 = new THREE.Mesh(shockRingGeo, materials.flameShock);
+    shock2.position.x = -0.18;
+    shock2.scale.setScalar(0.65);
+    shock2.renderOrder = 12;
+    unit.add(shock2);
+
+    flamesGroup.add(unit);
+    flamePlumes.push({
+      unit,
+      outerMesh,
+      innerMesh,
+      shock1,
+      shock2,
+      phase: idx * 1.45,
+    });
+  });
+
+  const flameLight = new THREE.PointLight(flameCfg.lightColor ?? 0xf59e0b, 1.15, 2.4, 2.0);
+  flameLight.position.copy(flameCfg.lightPos(finalBox));
+  flamesGroup.add(flameLight);
+
+  return { flamesGroup, flamePlumes, flameLight };
+}
+
+/**
+ * 通用 GLB 展车加载器
+ */
+export async function loadShowroomGlbModel(materials, config) {
+  const logTag = config.logTag || '[GLB Model]';
+  const prefix = config.prefix || 'GlbCar';
+  const targetLength = config.targetLength ?? DEFAULT_TARGET_LENGTH;
+  const rotationY = config.rotationY ?? Math.PI * 0.5;
+  const pureWheelMaterials = config.pureWheelMaterials || new Set();
+  const tireSubsetMaterials = config.tireSubsetMaterials || new Set();
+  const envMapRules = config.envMapRules || {};
+  const defaultEnvMapIntensity = config.defaultEnvMapIntensity ?? 0.88;
+  const noCastShadowMaterials = config.noCastShadowMaterials || null;
+
+  const loader = new GLTFLoader();
+  const gltf = await loader.loadAsync(config.url);
+  gltf.scene.updateMatrixWorld(true);
+
+  // 1. 控制台打印完整节点树与原始包围盒
+  logNodeTree(logTag, gltf.scene);
+  const rawBox = new THREE.Box3().setFromObject(gltf.scene);
+  const { size: rawSize } = logBox3(logTag, 'Raw Box3', rawBox);
+
+  // 2. 自动归一化缩放、车头朝向（+X）与精确贴地（y = 0）
+  const carRoot = new THREE.Group();
+  carRoot.name = config.rootName || `${prefix}Hypercar`;
+
+  const chassisGroup = new THREE.Group();
+  chassisGroup.name = `${prefix}_Chassis`;
+  carRoot.add(chassisGroup);
+
+  const modelAnchor = new THREE.Group();
+  modelAnchor.name = `${prefix}_ModelAnchor`;
+  modelAnchor.add(gltf.scene);
+  chassisGroup.add(modelAnchor);
+
+  const rawLength = Math.max(rawSize.x, rawSize.z) || 1;
+  const scale = targetLength / rawLength;
+  modelAnchor.scale.setScalar(scale);
+  modelAnchor.rotation.y = rotationY;
+
+  carRoot.updateMatrixWorld(true);
+  const alignedBox = new THREE.Box3().setFromObject(modelAnchor);
+  modelAnchor.position.x -= (alignedBox.min.x + alignedBox.max.x) * 0.5;
+  modelAnchor.position.z -= (alignedBox.min.z + alignedBox.max.z) * 0.5;
+  modelAnchor.position.y -= alignedBox.min.y;
+
+  carRoot.updateMatrixWorld(true);
+  const finalBox = new THREE.Box3().setFromObject(modelAnchor);
+  logBox3(logTag, 'Normalized Box3 (min.y=0)', finalBox);
+
+  // 3. 绑定独立四轮旋转枢轴
+  const wheelSpinGroups = [];
+  const namedWheels = findNamedWheelNodes(gltf.scene);
+
+  if (namedWheels) {
+    console.log(`${logTag} Using named wheel nodes:`, namedWheels.map((w) => w.name));
+    wheelSpinGroups.push(...namedWheels);
+  } else if (config.rimMaterialName) {
+    const carRootInvMatrix = carRoot.matrixWorld.clone().invert();
+    const rimMeshes = [];
+    const pureWheelMeshes = [];
+    const tireSubsetMeshes = [];
+
+    gltf.scene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const matName = getMaterialName(obj.material);
+      if (matName === config.rimMaterialName) rimMeshes.push(obj);
+      if (pureWheelMaterials.has(matName)) pureWheelMeshes.push(obj);
+      else if (tireSubsetMaterials.has(matName)) tireSubsetMeshes.push(obj);
+    });
+
+    const wheelSpecs = computeWheelSpecsFromRims(rimMeshes, carRootInvMatrix, config);
+    const wheelGroupMap = {};
+    const wheelTriCounts = { FL: 0, FR: 0, RL: 0, RR: 0 };
+
+    for (const w of wheelSpecs) {
+      const pivot = new THREE.Group();
+      pivot.name = `${prefix}_Wheel_${w.id}`;
+      pivot.position.copy(w.center);
+      carRoot.add(pivot);
+      wheelGroupMap[w.id] = pivot;
+      wheelSpinGroups.push(pivot);
+    }
+
+    const processSplit = (mesh, mode) => {
+      const splitResult = splitMeshTrianglesToWheels(mesh, carRootInvMatrix, wheelSpecs, mode);
+      const castShadow = isMeshShadowCaster(mesh, noCastShadowMaterials);
+      for (const [wheelId, entry] of Object.entries(splitResult)) {
+        const partMesh = new THREE.Mesh(entry.geometry, mesh.material);
+        partMesh.name = `${mesh.name}_${wheelId}`;
+        partMesh.castShadow = castShadow;
+        partMesh.receiveShadow = castShadow;
+        wheelGroupMap[wheelId].add(partMesh);
+        wheelTriCounts[wheelId] = (wheelTriCounts[wheelId] || 0) + entry.triCount;
+      }
+    };
+
+    for (const mesh of pureWheelMeshes) processSplit(mesh, 'pure-wheel');
+    for (const mesh of tireSubsetMeshes) processSplit(mesh, 'tire-subset');
+
+    console.log(
+      `${logTag} Wheel Pivots:`,
+      wheelSpecs.map((w) => ({
+        name: `${prefix}_Wheel_${w.id}`,
+        center: formatVec3(w.center),
+        rRim: Number(w.rRim.toFixed(3)),
+        tireOuterR: Number(w.tireOuterR.toFixed(3)),
+        tris: wheelTriCounts[w.id],
+      }))
+    );
+  }
+
+  // 4. 保留原厂贴图与材质，开启阴影并温和微调 envMapIntensity 融合影棚光影
+  const seenMaterials = new Set();
+  carRoot.traverse((obj) => {
+    if (!obj.isMesh || !obj.visible) return;
+    const cast = isMeshShadowCaster(obj, noCastShadowMaterials);
+    obj.castShadow = cast;
+    obj.receiveShadow = cast;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (mat && !seenMaterials.has(mat)) {
+        seenMaterials.add(mat);
+        tuneMaterialForStudio(mat, envMapRules, defaultEnvMapIntensity);
+      }
+    }
+  });
+
+  // 5. 挂载通用等离子尾焰
+  const { flamesGroup, flamePlumes, flameLight } = buildGlbFlames(
+    materials,
+    finalBox,
+    prefix,
+    config.flames
+  );
+  chassisGroup.add(flamesGroup);
+
+  return {
+    carRoot,
+    chassisGroup,
+    spoilerGroup: new THREE.Group(),
+    flamesGroup,
+    flamePlumes,
+    flameLight,
+    wheelSpinGroups,
+    isGlb: true,
+    bounds: finalBox,
+  };
+}
+
+/**
+ * 加载 NIO EP9 成品 GLB 模型（assets/models/nio_ep9.glb）
+ */
+export function loadNioEp9GlbModel(materials, options = {}) {
+  return loadShowroomGlbModel(materials, {
+    url: options.url || './assets/models/nio_ep9.glb',
+    logTag: '[NIO EP9 GLB]',
+    rootName: 'NioEp9Hypercar',
+    prefix: 'NioEp9',
+    targetLength: DEFAULT_TARGET_LENGTH,
+    rotationY: Math.PI * 0.5,
+    rimMaterialName: 'nio_ep9_wheel',
+    pureWheelMaterials: new Set([
+      'nio_ep9_wheel',
+      'nio_ep9_tire',
+      'nio_ep9_tread',
+      'nio_ep9_disc',
+    ]),
+    tireSubsetMaterials: new Set(),
+    noCastShadowMaterials: new Set([
+      'nio_ep9_badges',
+      'generic_windows_2',
+      'nio_ep9_lightglass',
+    ]),
+    envMapRules: {
+      generic_windows_2: 1.35,
+      nio_ep9_lightglass: 1.35,
+      nio_ep9_paint: 1.15,
+      nio_ep9_paint_carbon: 1.15,
+      nio_ep9_chassis_carbon: 1.15,
+      nio_ep9_wheel: 1.22,
+      nio_ep9_disc: 1.22,
+      nio_ep9_tire: 0.65,
+      nio_ep9_tread: 0.65,
+    },
+    defaultEnvMapIntensity: 0.85,
+    flames: {
+      outerRadius: 0.036,
+      outerLength: 0.62,
+      innerRadius: 0.016,
+      innerLength: 0.38,
+      shockRadius: 0.020,
+      lightColor: 0x4d79d6,
+      nozzleOffsets: (box) => {
+        const x = box.min.x + 0.08;
+        return [
+          new THREE.Vector3(x, 0.27, -0.34),
+          new THREE.Vector3(x, 0.27, 0.34),
+        ];
+      },
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.30, 0.28, 0),
+    },
+  });
+}
+
+/**
+ * 加载 Pagani Zonda R 成品 GLB 模型（assets/models/pagani_zonda_r.glb）
+ */
+export function loadPaganiZondaRModel(materials, options = {}) {
+  return loadShowroomGlbModel(materials, {
+    url: options.url || './assets/models/pagani_zonda_r.glb',
+    logTag: '[Zonda R GLB]',
+    rootName: 'PaganiZondaRHypercar',
+    prefix: 'ZondaR',
+    targetLength: DEFAULT_TARGET_LENGTH,
+    rotationY: Math.PI * 0.5,
+    rimMaterialName: 'Paint1Mtl',
+    pureWheelMaterials: new Set([
+      'Paint1Mtl',
+      'Rr1Mtl',
+      'Union5Mtl',
+      'Union6Mtl',
+      'Union7Mtl',
+      'Union8Mtl',
+    ]),
+    tireSubsetMaterials: new Set(['Meshpart3Mtl']),
+    envMapRules: {
+      Meshpart2Mtl: 1.45,
+      Paint1Mtl: 1.28,
+      Union6Mtl: 1.28,
+      Meshpart4Mtl: 1.12,
+      Meshpart26Mtl: 1.12,
+      Meshpart1Mtl: 1.12,
+      Meshpart18Mtl: 1.12,
+      Meshpart3Mtl: 1.12,
+    },
+    defaultEnvMapIntensity: 0.88,
+    flames: {
+      outerRadius: 0.032,
+      outerLength: 0.56,
+      innerRadius: 0.015,
+      innerLength: 0.34,
+      shockRadius: 0.018,
+      lightColor: 0xf59e0b,
+      nozzleOffsets: (box) => {
+        const x = box.min.x + 0.08;
+        const cy = box.max.y * 0.43;
+        return [
+          new THREE.Vector3(x, cy + 0.048, -0.048),
+          new THREE.Vector3(x, cy + 0.048, 0.048),
+          new THREE.Vector3(x, cy - 0.048, -0.048),
+          new THREE.Vector3(x, cy - 0.048, 0.048),
+        ];
+      },
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.26, box.max.y * 0.43, 0),
+    },
+  });
+}

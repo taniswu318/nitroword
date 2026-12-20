@@ -16,8 +16,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { toCreasedNormals, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildNioEp9Model } from './car-3d-nio-ep9.js?v=7';
-import { loadPaganiZondaRModel } from './car-3d-zonda-r.js?v=1';
+import { loadNioEp9GlbModel, loadPaganiZondaRModel } from './car-3d-glb-loader.js?v=1';
 
 /* ------------------------------------------------------------------ */
 /* 展厅 3D 车型元数据                                                  */
@@ -29,8 +28,20 @@ export const SHOWROOM_MODELS = {
     code: 'NIO EP9 // 3D',
     rarityLabel: '传奇藏品',
     name: '蔚来 EP9',
-    hint: '拖拽 360° 环视 LMP 低趴宽体 · 滚轮缩放检视双Y花瓣轮毂与悬浮大尾翼',
+    hint: '拖拽 360° 环视 LMP 低趴碳纤宽体 · 滚轮缩放检视花瓣轮毂与全息座舱细节',
     defaultPaint: 'nio-blue',
+    isGlb: true,
+    supportsPaint: false,
+    supportsSpoilerToggle: false,
+    paintLockReason: '原厂蔚来宝石蓝漆面不可覆盖',
+    spoilerLockReason: '原厂一体主动式尾翼',
+    atmosphere: {
+      neonColor: 0x4d79d6,
+      sideFillColor: 0xbad7ff,
+      flameOuter: [34, 69, 148],
+      flameMid: [77, 121, 214],
+      flameCore: [232, 246, 255],
+    },
   },
   'golden-rex': {
     id: 'golden-rex',
@@ -50,6 +61,15 @@ export const SHOWROOM_MODELS = {
     isGlb: true,
     supportsPaint: false,
     supportsSpoilerToggle: false,
+    paintLockReason: '原厂裸碳涂装不可覆盖',
+    spoilerLockReason: '原厂固定式碳纤尾翼',
+    atmosphere: {
+      neonColor: 0xeab308,
+      sideFillColor: 0xfde68a,
+      flameOuter: [245, 158, 11],
+      flameMid: [253, 224, 71],
+      flameCore: [255, 252, 235],
+    },
   },
 };
 
@@ -1850,18 +1870,15 @@ export class HypercarGarage3D {
     this.controls.update();
   }
 
-  _buildModelInstance(modelId) {
-    if (modelId === 'nio-ep9') {
-      return buildNioEp9Model(this.materials, {
-        centerExtrudeZ,
-        smoothAutomotiveGeometry,
-        weldAndSmoothGeometry,
-        mergeVertices,
-        tessellateLongEdges,
-        sculptBodyPlanform,
-      });
-    }
+  _buildModelInstance() {
     return buildHypercarModel(this.materials);
+  }
+
+  _loadGlbModel(modelId) {
+    if (modelId === 'nio-ep9') {
+      return loadNioEp9GlbModel(this.materials);
+    }
+    return loadPaganiZondaRModel(this.materials);
   }
 
   _initAssets() {
@@ -1938,13 +1955,20 @@ export class HypercarGarage3D {
 
     const meta = SHOWROOM_MODELS[targetId];
     if (meta?.isGlb) {
-      // GLB 车型仅调整展台霓虹、补光与尾焰氛围色，绝不覆盖原厂碳纤维与轮毂材质
+      // GLB 车型仅调整展台霓虹、补光与尾焰氛围色，绝不覆盖原厂漆面与碳纤维材质
+      const atmo = meta.atmosphere || {
+        neonColor: 0xeab308,
+        sideFillColor: 0xfde68a,
+        flameOuter: [245, 158, 11],
+        flameMid: [253, 224, 71],
+        flameCore: [255, 252, 235],
+      };
       this._applyStageAtmosphere(
-        0xeab308,
-        0xfde68a,
-        [245, 158, 11],
-        [253, 224, 71],
-        [255, 252, 235]
+        atmo.neonColor,
+        atmo.sideFillColor,
+        atmo.flameOuter,
+        atmo.flameMid,
+        atmo.flameCore
       );
     } else {
       const preset = PAINT_PRESETS[this.state.paint] || PAINT_PRESETS[meta?.defaultPaint] || PAINT_PRESETS['nio-blue'];
@@ -1984,7 +2008,7 @@ export class HypercarGarage3D {
     if (this._onModelLoadingChange) this._onModelLoadingChange(true, targetId);
 
     if (!this._loadingModels[targetId]) {
-      this._loadingModels[targetId] = loadPaganiZondaRModel(this.materials)
+      this._loadingModels[targetId] = this._loadGlbModel(targetId)
         .then((loaded) => {
           if (this._disposed) return null;
           loaded.carRoot.visible = false;
@@ -2102,7 +2126,7 @@ export class HypercarGarage3D {
       side:    { pos: [-0.12, 1.28, 8.15], target: [-0.12, 0.52, 0] },
       rear34:  { pos: [-5.75, 2.15, 5.10], target: [-0.30, 0.55, 0] },
       closeup: this.state.model === 'nio-ep9'
-        ? { pos: [2.26, 0.80, 2.52], target: [1.26, 0.36, 0.62] }
+        ? { pos: [2.40, 0.76, 2.58], target: [1.35, 0.36, 0.72] }
         : this.state.model === 'pagani-zonda-r'
           ? { pos: [2.36, 0.68, 2.38], target: [1.28, 0.32, 0.66] }
           : { pos: [2.25, 0.86, 2.55], target: [1.18, 0.38, 0.52] },

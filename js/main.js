@@ -1490,19 +1490,21 @@ function syncShowroom3DUI(modelId, paintId) {
 
   const supportsPaint = meta?.supportsPaint !== false;
   const supportsSpoiler = meta?.supportsSpoilerToggle !== false;
+  const paintLockReason = meta?.paintLockReason || '原厂涂装不可覆盖';
+  const spoilerLockReason = meta?.spoilerLockReason || '原厂固定式尾翼';
   const paintGroup = dom.garageShowroom3d.querySelector('[data-s3d-paint-group]');
   if (paintGroup) paintGroup.classList.toggle('is-locked-group', !supportsPaint);
 
   dom.garageShowroom3d.querySelectorAll('[data-s3d-paint]').forEach((b) => {
     b.disabled = !supportsPaint;
-    b.title = supportsPaint ? '' : '原厂裸碳涂装不可覆盖';
+    b.title = supportsPaint ? '' : paintLockReason;
     b.classList.toggle('active', supportsPaint && Boolean(paintId) && b.dataset.s3dPaint === paintId);
   });
 
   const spoilerBtn = dom.garageShowroom3d.querySelector('[data-s3d-toggle="spoiler"]');
   if (spoilerBtn) {
     spoilerBtn.disabled = !supportsSpoiler;
-    spoilerBtn.title = supportsSpoiler ? '' : '原厂固定式碳纤尾翼';
+    spoilerBtn.title = supportsSpoiler ? '' : spoilerLockReason;
   }
 }
 
@@ -1603,7 +1605,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=15')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=16')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       const paint = SHOWROOM_MODELS[targetModel]?.defaultPaint || defaultPaint;
