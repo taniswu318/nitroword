@@ -1141,4 +1141,289 @@ export const EXTRA_CAR_BLUEPRINTS = {
       `;
     },
   },
+
+  /* 15. 柯尼塞格 Jesko Attack (koenigsegg-jesko-attack) —— 日内瓦首发白赛道幽灵 */
+  'koenigsegg-jesko-attack': {
+    rearWheel: { x: 112, y: 143, r: 30 },
+    frontWheel: { x: 334, y: 144, r: 29 },
+    exhaust: { x: 46, y: 122 },
+    engine: { x: 176, y: 94 },
+    spoilerMount: { x: 74, y: 88 },
+    underGlow: { x1: 78, x2: 374, y: 152 },
+    drawBody(u, p) {
+      return `
+        <defs>
+          <!-- 珍珠白清漆车身渐变（微透底漆色相） -->
+          <linearGradient id="${u}-jesko-white" x1="0.1" y1="0" x2="0.18" y2="1">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+            <stop offset="38%" stop-color="#eef2f6" stop-opacity="0.86"/>
+            <stop offset="72%" stop-color="#cbd5e1" stop-opacity="0.88"/>
+            <stop offset="100%" stop-color="#64748b" stop-opacity="0.9"/>
+          </linearGradient>
+          <!-- 环绕式战斗机圆顶风挡渐变 -->
+          <linearGradient id="${u}-jesko-canopy" x1="0.15" y1="0" x2="0.35" y2="1">
+            <stop offset="0%" stop-color="#334155"/>
+            <stop offset="28%" stop-color="#0f172a"/>
+            <stop offset="78%" stop-color="#05080f"/>
+            <stop offset="100%" stop-color="#020307"/>
+          </linearGradient>
+          <!-- 标志性下车体雕塑阴影 -->
+          <linearGradient id="${u}-jesko-shade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(15,23,42,0)"/>
+            <stop offset="100%" stop-color="rgba(15,23,42,0.42)"/>
+          </linearGradient>
+        </defs>
+
+        <!-- 激进前伸碳纤维前铲、宽大侧裙与后下扩散器 -->
+        <path d="M 42 134 L 76 149 L 146 150 L 304 150 L 372 149 L 424 146 L 421 140 L 392 137 L 368 132 L 50 130 Z"
+              fill="#11151d" stroke="#3f4756" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M 42 134 L 76 149 L 146 150 L 304 150 L 372 149 L 424 146 L 421 140 L 392 137 L 368 132 L 50 130 Z"
+              fill="url(#${u}-carbon)" opacity="0.65"/>
+        <!-- 竖向前铲端板与双片前翼风刀（Canards） -->
+        <path d="M 374 148 L 386 147 L 392 128 L 383 130 Z" fill="#181c24" stroke="#64748b" stroke-width="0.8"/>
+        <path d="M 398 130 L 419 127 L 421 132 L 400 135 Z" fill="#1b202a" stroke="#64748b" stroke-width="0.7"/>
+        <!-- 后扩散器导流立鳍 -->
+        <path d="M 46 135 L 72 146 M 56 134 L 78 145 M 66 134 L 82 144" stroke="#2c3442" stroke-width="1.3"/>
+
+        <!-- 主车身底层（透出用户选配涂装色相） -->
+        <path d="M 48 133
+                 L 50 108
+                 C 54 94, 78 86, 114 85
+                 C 142 84, 158 88, 178 88
+                 C 202 64, 234 55, 270 59
+                 C 292 62, 308 76, 320 92
+                 C 334 86, 348 84, 366 87
+                 C 386 92, 408 106, 420 124
+                 L 418 138
+                 L 402 143
+                 L 368 144
+                 A 34 34 0 0 0 300 144
+                 L 146 144
+                 A 34 34 0 0 0 78 144
+                 L 50 139 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.6)" stroke-width="1.25" stroke-linejoin="round"/>
+
+        <!-- 日内瓦首发珍珠白清漆主覆盖层 -->
+        <path d="M 48 133
+                 L 50 108
+                 C 54 94, 78 86, 114 85
+                 C 142 84, 158 88, 178 88
+                 C 202 64, 234 55, 270 59
+                 C 292 62, 308 76, 320 92
+                 C 334 86, 348 84, 366 87
+                 C 386 92, 408 106, 420 124
+                 L 418 138
+                 L 402 143
+                 L 368 144
+                 A 34 34 0 0 0 300 144
+                 L 146 144
+                 A 34 34 0 0 0 78 144
+                 L 50 139 Z"
+              fill="url(#${u}-jesko-white)"/>
+        <path d="M 50 120 L 418 122 L 416 140 L 368 144 A 34 34 0 0 0 300 144 L 146 144 A 34 34 0 0 0 78 144 L 50 139 Z"
+              fill="url(#${u}-jesko-shade)"/>
+        <path d="M 54 106 C 68 88, 102 83, 144 87 L 178 88 C 204 62, 236 56, 272 60 C 296 64, 314 78, 324 94 C 350 84, 386 88, 412 114 L 416 121 L 54 121 Z"
+              fill="url(#${u}-spec)" opacity="0.72"/>
+
+        <!-- 环绕式战斗机圆顶风挡与黑化水滴座舱 + 碳纤侧窗后进气鳍 -->
+        <path d="M 166 90
+                 C 182 70, 212 56, 250 56
+                 C 280 56, 304 71, 320 92
+                 C 292 96, 240 97, 198 96
+                 C 182 95, 172 93, 166 90 Z"
+              fill="url(#${u}-jesko-canopy)" stroke="#1e293b" stroke-width="1.2" stroke-linejoin="round"/>
+        ${glassSheen('206,60 238,59 218,93 190,93', '248,60 266,64 246,93 230,93')}
+        <!-- 座舱顶部中脊碳纤与 A 柱反光刃线 -->
+        <path d="M 184 85 C 204 64, 234 57, 266 60 C 288 62, 304 73, 316 88"
+              fill="none" stroke="rgba(226,238,255,0.48)" stroke-width="1.2" stroke-linecap="round"/>
+        <!-- 侧窗后方标志性碳纤引擎进气鳍 -->
+        <path d="M 138 89 L 176 80 L 180 94 L 146 98 Z"
+              fill="#171b24" stroke="#475569" stroke-width="0.9" stroke-linejoin="round"/>
+        <path d="M 138 89 L 176 80 L 180 94 L 146 98 Z" fill="url(#${u}-carbon)" opacity="0.6"/>
+
+        <!-- 旋风回旋镖碳纤维侧进气导流道（Jesko 灵魂特征） -->
+        <path d="M 148 106 L 222 103 L 266 116 L 244 139 L 146 140 Z"
+              fill="#131720" stroke="#475569" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M 148 106 L 222 103 L 266 116 L 244 139 L 146 140 Z" fill="url(#${u}-carbon)" opacity="0.72"/>
+        <!-- 导流槽内部深黑进气腔与立体斜向翼刃 -->
+        <path d="M 156 112 L 214 109 L 236 122 L 226 135 L 154 135 Z" fill="#070a10"/>
+        <path d="M 164 123 L 216 119 L 248 131" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/>
+
+        <!-- 标志性荧光绿（Acid Green）赛道腰线、前唇与侧翼饰条 -->
+        <g class="car-livery">
+          <path d="M 152 146.5 L 298 146.5" stroke="#4ade80" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M 164 126 L 220 122 L 254 134 L 248 136 L 218 125 L 164 129 Z" fill="#4ade80"/>
+          <path d="M 380 144.5 L 421 143.5" stroke="#4ade80" stroke-width="2.1" stroke-linecap="round"/>
+          <path d="M 52 110 L 82 108 L 81 111 L 51 113 Z" fill="#4ade80"/>
+          <polygon points="274,104 282,102 280,111 272,113" fill="#4ade80" opacity="0.9"/>
+        </g>
+
+        <!-- 车身优雅高光肩线、门缝线与轮拱轮廓 -->
+        <path d="M 56 105 C 76 87, 114 83, 148 92 C 204 102, 268 100, 316 94 C 344 84, 380 88, 410 116"
+              fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M 218 96 L 212 138 M 298 95 L 300 139" fill="none" stroke="rgba(15,23,42,0.58)" stroke-width="1.15"/>
+        <path d="M 79 143 A 34.5 34.5 0 0 1 147 143 M 300 143 A 34.5 34.5 0 0 1 369 143"
+              fill="none" stroke="rgba(15,23,42,0.42)" stroke-width="1.3"/>
+
+        <!-- 锐利垂直折线 LED 日行灯与尾灯组 -->
+        ${headlightBeam(404, 116)}
+        <g filter="url(#${u}-led-glow)">
+          <path d="M 368 105 L 408 117 L 402 123 L 364 111 Z" fill="#0b1018"/>
+          <path d="M 372 108 L 403 118 L 395 121" fill="none" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M 374 109 L 402 118" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/>
+          <!-- 车尾锐利红光 LED 尾灯刃 -->
+          <path d="M 48 101 L 72 99 L 70 105 L 49 107 Z" fill="#ff1744"/>
+          <line x1="50" y1="103.5" x2="68" y2="102" stroke="#ffd6de" stroke-width="1.2" stroke-linecap="round"/>
+        </g>
+        <!-- 中置排气侧影 -->
+        <rect x="44" y="117" width="8" height="9" rx="2" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="0.9"/>
+      `;
+    },
+  },
+
+  /* 16. 乐高法拉利 FXX K (lego-ferrari-fxxk) —— 乐高机械组 42212 联名积木超跑 */
+  'lego-ferrari-fxxk': {
+    rearWheel: { x: 114, y: 143, r: 30 },
+    frontWheel: { x: 332, y: 143, r: 30 },
+    exhaust: { x: 48, y: 126 },
+    engine: { x: 168, y: 92 },
+    spoilerMount: { x: 64, y: 94 },
+    underGlow: { x1: 78, x2: 372, y: 152 },
+    drawBody(u, p) {
+      // 生成乐高机械组标志性插销圆孔列
+      const pinHoles = (pts, r = 1.65) => pts
+        .map(([cx, cy, fill]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill || '#0f1116'}" stroke="rgba(255,255,255,0.22)" stroke-width="0.55"/>`)
+        .join('');
+      const sillHoles = pinHoles([
+        [160, 141], [173, 141], [186, 141], [199, 141], [212, 141],
+        [225, 141], [238, 141], [251, 141], [264, 141], [277, 141], [290, 141],
+      ]);
+      const bodyHoles = pinHoles([
+        [62, 118], [72, 118], [164, 114, '#1d4ed8'], [177, 112], [190, 110],
+        [204, 122], [218, 121], [232, 120], [268, 112], [282, 110, '#1d4ed8'],
+        [374, 124], [386, 124], [398, 124], [312, 92], [326, 90], [344, 92],
+      ], 1.55);
+
+      return `
+        <defs>
+          <!-- 法拉利经典红积木塑料光泽渐变 -->
+          <linearGradient id="${u}-lego-red" x1="0.1" y1="0" x2="0.15" y2="1">
+            <stop offset="0%" stop-color="#ef4444" stop-opacity="0.92"/>
+            <stop offset="48%" stop-color="#dc2626" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0.94"/>
+          </linearGradient>
+          <!-- 机械组哑光黑框架梁渐变 -->
+          <linearGradient id="${u}-lego-black" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#27272a"/>
+            <stop offset="100%" stop-color="#09090b"/>
+          </linearGradient>
+        </defs>
+
+        <!-- 黑色积木底盘梁、白边前唇分流器与后下扩散器 -->
+        <path d="M 46 132 L 74 149 L 372 149 L 420 146 L 418 136 L 376 133 L 52 130 Z"
+              fill="url(#${u}-lego-black)" stroke="#3f3f46" stroke-width="1.15" stroke-linejoin="round"/>
+        <!-- 乐高前唇标志性白色分流边条 -->
+        <path d="M 372 146.5 L 418 144.5 L 419 141 L 374 142.5 Z" fill="#e2e8f0" stroke="#64748b" stroke-width="0.6"/>
+        <!-- 侧裙红黑阶梯积木梁 + 白色细饰条 -->
+        <path d="M 148 134 L 300 134 L 302 149 L 146 149 Z" fill="#18181b" stroke="#52525b" stroke-width="0.95"/>
+        <line x1="154" y1="146.5" x2="294" y2="146.5" stroke="#f8fafc" stroke-width="1.4" opacity="0.88"/>
+        ${sillHoles}
+
+        <!-- 后半段裸露机械组 V12 引擎舱与灰色活塞格栅 -->
+        <path d="M 96 86 L 178 82 L 184 96 L 92 98 Z" fill="#27272a" stroke="#52525b" stroke-width="1"/>
+        <g stroke="#a1a1aa" stroke-width="1.6" stroke-linecap="round">
+          <line x1="112" y1="88" x2="112" y2="95"/>
+          <line x1="124" y1="87" x2="124" y2="95"/>
+          <line x1="136" y1="86" x2="136" y2="95"/>
+          <line x1="148" y1="85" x2="148" y2="95"/>
+          <line x1="160" y1="84" x2="160" y2="94"/>
+        </g>
+
+        <!-- 开放式黑色机械框架座舱（带防滚架斜梁与内部红黑座椅/方向盘） -->
+        <path d="M 178 92 L 200 60 L 268 60 L 308 92 Z"
+              fill="#111318" fill-opacity="0.55" stroke="none"/>
+        <!-- 内部座椅与方向盘剪影 -->
+        <path d="M 206 91 L 214 70 L 224 71 L 220 91 Z" fill="#dc2626" stroke="#18181b" stroke-width="1"/>
+        <line x1="276" y1="90" x2="270" y2="75" stroke="#52525b" stroke-width="2.6" stroke-linecap="round"/>
+        <rect x="264" y="72" width="10" height="4" rx="1" fill="#eab308"/>
+        <!-- 乐高 Technic 黑色粗壮顶盖与 A/B/C 柱框架梁 -->
+        <path d="M 174 92 L 198 58 L 270 58 L 312 92"
+              fill="none" stroke="url(#${u}-lego-black)" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M 174 92 L 198 58 L 270 58 L 312 92"
+              fill="none" stroke="#52525b" stroke-width="1" stroke-linejoin="round"/>
+        <line x1="234" y1="60" x2="242" y2="90" stroke="#18181b" stroke-width="4.2"/>
+        ${pinHoles([[204, 60], [220, 60], [236, 60], [252, 60], [266, 60], [284, 73], [296, 82]], 1.25)}
+
+        <!-- 主车身底层：透出所选涂装色相 -->
+        <path d="M 52 132
+                 L 54 108
+                 L 82 96
+                 L 146 92
+                 L 184 96
+                 L 292 98
+                 L 318 88
+                 L 366 90
+                 L 414 114
+                 L 416 135
+                 L 368 139
+                 A 35 35 0 0 0 296 139
+                 L 150 139
+                 A 35 35 0 0 0 78 139
+                 L 52 135 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.45)" stroke-width="1.2" stroke-linejoin="round"/>
+
+        <!-- 乐高法拉利经典红积木分块主壳覆盖层 -->
+        <path d="M 52 132
+                 L 54 108
+                 L 82 96
+                 L 146 92
+                 L 184 96
+                 L 292 98
+                 L 318 88
+                 L 366 90
+                 L 414 114
+                 L 416 135
+                 L 368 139
+                 A 35 35 0 0 0 296 139
+                 L 150 139
+                 A 35 35 0 0 0 78 139
+                 L 52 135 Z"
+              fill="url(#${u}-lego-red)"/>
+        <path d="M 54 108 L 82 96 L 146 92 L 184 96 L 292 98 L 318 88 L 366 90 L 414 114 L 414 122 L 54 122 Z"
+              fill="url(#${u}-spec)" opacity="0.58"/>
+
+        <!-- 乐高机械组硬朗拼板接缝线与门板黑色斜梁 -->
+        <path d="M 152 94 L 154 134 M 204 97 L 194 134 M 292 98 L 288 134 M 366 91 L 372 136"
+              fill="none" stroke="rgba(24,24,27,0.82)" stroke-width="1.6"/>
+        <path d="M 196 128 L 258 108 L 290 108 L 286 128 Z"
+              fill="#18181b" stroke="#52525b" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M 156 106 L 194 106 L 190 124 L 154 124 Z" fill="#18181b" stroke="#3f3f46" stroke-width="0.9"/>
+        ${bodyHoles}
+
+        <!-- FXX K 黄色盾牌徽标与赛车白色拉花贴纸 -->
+        <g class="car-livery">
+          <path d="M 210 103 L 288 103 L 286 107 L 208 107 Z" fill="#f8fafc" opacity="0.92"/>
+          <path d="M 326 98 L 382 108 L 378 112 L 324 102 Z" fill="#f8fafc" opacity="0.86"/>
+          <polygon points="274,113 282,113 281,121 278,124 275,121" fill="#facc15" stroke="#18181b" stroke-width="0.8"/>
+          <rect x="60" y="102" width="18" height="4.5" rx="0.8" fill="#f8fafc" opacity="0.9"/>
+        </g>
+
+        <!-- 轮眉黑色积木弧边 -->
+        <path d="M 78 140 A 36 36 0 0 1 150 140 M 296 140 A 36 36 0 0 1 368 140"
+              fill="none" stroke="#18181b" stroke-width="2.6"/>
+
+        <!-- 细长折角 LED 头灯与乐高红色透明积木尾灯 -->
+        ${headlightBeam(404, 114)}
+        <g filter="url(#${u}-led-glow)">
+          <path d="M 378 102 L 406 112 L 402 117 L 376 107 Z" fill="#09090b"/>
+          <path d="M 380 105 L 403 113.5" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/>
+          <!-- 红透积木尾灯条 -->
+          <rect x="48" y="101" width="10" height="7" rx="1" fill="#ef4444" stroke="#fecaca" stroke-width="0.9"/>
+          <rect x="49" y="110" width="9" height="4.5" rx="1" fill="#dc2626"/>
+        </g>
+        <!-- 双侧积木排气管 -->
+        <rect x="45" y="122" width="10" height="8" rx="1.5" fill="url(#${u}-chrome)" stroke="#18181b" stroke-width="0.9"/>
+      `;
+    },
+  },
 };

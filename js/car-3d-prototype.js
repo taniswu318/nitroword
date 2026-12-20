@@ -16,7 +16,12 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { toCreasedNormals, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadNioEp9GlbModel, loadPaganiZondaRModel } from './car-3d-glb-loader.js?v=1';
+import {
+  loadNioEp9GlbModel,
+  loadPaganiZondaRModel,
+  loadJeskoAttackGlbModel,
+  loadLegoFxxkGlbModel,
+} from './car-3d-glb-loader.js?v=2';
 
 /* ------------------------------------------------------------------ */
 /* 展厅 3D 车型元数据                                                  */
@@ -69,6 +74,45 @@ export const SHOWROOM_MODELS = {
       flameOuter: [245, 158, 11],
       flameMid: [253, 224, 71],
       flameCore: [255, 252, 235],
+    },
+  },
+  'koenigsegg-jesko-attack': {
+    id: 'koenigsegg-jesko-attack',
+    code: 'JESKO ATTACK // 3D',
+    rarityLabel: '传奇赛道版',
+    name: '柯尼塞格 Jesko Attack',
+    hint: '拖拽 360° 环视珍珠白清漆与碳纤套件 · 支持开关天鹅颈大尾翼与荧光绿卡钳检视',
+    defaultPaint: 'titanium-cyan',
+    isGlb: true,
+    supportsPaint: false,
+    supportsSpoilerToggle: true,
+    paintLockReason: '原厂珍珠白清漆与碳纤涂装不可覆盖',
+    atmosphere: {
+      neonColor: 0x22c55e,
+      sideFillColor: 0xbbf7d0,
+      flameOuter: [16, 185, 129],
+      flameMid: [74, 222, 128],
+      flameCore: [236, 253, 245],
+    },
+  },
+  'lego-ferrari-fxxk': {
+    id: 'lego-ferrari-fxxk',
+    code: 'LEGO 42212 FXX K // 3D',
+    rarityLabel: '联名典藏',
+    name: '乐高法拉利 FXX K',
+    hint: '拖拽 360° 环视乐高机械组 42212 红黑积木结构 · 滚轮缩放检视分体尾翼与四轮旋转',
+    defaultPaint: 'golden-rex',
+    isGlb: true,
+    supportsPaint: false,
+    supportsSpoilerToggle: false,
+    paintLockReason: '乐高机械组原厂红黑积木涂装不可覆盖',
+    spoilerLockReason: '原厂一体式分体积木尾翼',
+    atmosphere: {
+      neonColor: 0xef4444,
+      sideFillColor: 0xfecaca,
+      flameOuter: [220, 38, 38],
+      flameMid: [249, 115, 22],
+      flameCore: [255, 247, 237],
     },
   },
 };
@@ -1875,9 +1919,9 @@ export class HypercarGarage3D {
   }
 
   _loadGlbModel(modelId) {
-    if (modelId === 'nio-ep9') {
-      return loadNioEp9GlbModel(this.materials);
-    }
+    if (modelId === 'nio-ep9') return loadNioEp9GlbModel(this.materials);
+    if (modelId === 'koenigsegg-jesko-attack') return loadJeskoAttackGlbModel(this.materials);
+    if (modelId === 'lego-ferrari-fxxk') return loadLegoFxxkGlbModel(this.materials);
     return loadPaganiZondaRModel(this.materials);
   }
 
@@ -2129,7 +2173,11 @@ export class HypercarGarage3D {
         ? { pos: [2.40, 0.76, 2.58], target: [1.35, 0.36, 0.72] }
         : this.state.model === 'pagani-zonda-r'
           ? { pos: [2.36, 0.68, 2.38], target: [1.28, 0.32, 0.66] }
-          : { pos: [2.25, 0.86, 2.55], target: [1.18, 0.38, 0.52] },
+          : this.state.model === 'koenigsegg-jesko-attack'
+            ? { pos: [2.38, 0.74, 2.56], target: [1.38, 0.36, 0.74] }
+            : this.state.model === 'lego-ferrari-fxxk'
+              ? { pos: [2.30, 0.76, 2.48], target: [1.26, 0.36, 0.72] }
+              : { pos: [2.25, 0.86, 2.55], target: [1.18, 0.38, 0.52] },
     };
     const v = views[presetName];
     if (!v) return;

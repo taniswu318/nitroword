@@ -185,7 +185,7 @@ const S = {
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame | showroom3d
-  showroom3dModel: 'nio-ep9', // nio-ep9 | golden-rex | pagani-zonda-r
+  showroom3dModel: 'nio-ep9', // nio-ep9 | golden-rex | pagani-zonda-r | koenigsegg-jesko-attack | lego-ferrari-fxxk
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
 
@@ -412,9 +412,13 @@ function init() {
   if (dom.btnGarageView3d) {
     dom.btnGarageView3d.addEventListener('click', () => {
       const activeCfg = S.previewConfig || store.equipped;
-      if (activeCfg.car === 'nio-ep9') S.showroom3dModel = 'nio-ep9';
-      else if (activeCfg.car === 'pagani-zonda-r') S.showroom3dModel = 'pagani-zonda-r';
-      else S.showroom3dModel = 'golden-rex';
+      const carTo3D = {
+        'nio-ep9': 'nio-ep9',
+        'pagani-zonda-r': 'pagani-zonda-r',
+        'koenigsegg-jesko-attack': 'koenigsegg-jesko-attack',
+        'lego-ferrari-fxxk': 'lego-ferrari-fxxk',
+      };
+      S.showroom3dModel = carTo3D[activeCfg.car] || 'golden-rex';
       S.garageView = 'showroom3d';
       renderGarage();
     });
@@ -1605,7 +1609,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=16')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=18')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       const paint = SHOWROOM_MODELS[targetModel]?.defaultPaint || defaultPaint;
@@ -1812,7 +1816,7 @@ function renderGarageHub() {
           <div class="hub-title-cn">${cat.name}</div>
         </div>
         <div class="hub-card-foot">
-          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#d4a024,#ffd54a)"></span>蔚来 EP9 · 帕加尼 Zonda R · 赛博暴龙 GT-X</span>
+          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#4ade80,#dc2626)"></span>5 款 3D 传奇超跑 · EP9 / Zonda R / Jesko / FXX K</span>
           <span class="hub-enter">进入鉴赏 →</span>
         </div>
       </button>`;

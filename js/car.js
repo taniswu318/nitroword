@@ -13,7 +13,7 @@
 
 import { Spring, Ease, clamp, lerp, damp, rand } from './core.js';
 import { CARS } from './store.js';
-import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js?v=4';
+import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js?v=5';
 import {
   EXTRA_PAINT_COLORS,
   EXTRA_FLAME_COLORS,
@@ -903,17 +903,27 @@ export class Car {
     const cr = Number(rotorR);
     const caliperCol = (this.config.car === 'nio-ep9' && this.config.paint === 'nio-blue')
       ? '#64748b'
-      : this.config.car === 'pagani-zonda-r'
-        ? '#dc2626'
-        : paint.caliper;
+      : this.config.car === 'koenigsegg-jesko-attack'
+        ? '#4ade80'
+        : (this.config.car === 'pagani-zonda-r' || this.config.car === 'lego-ferrari-fxxk')
+          ? '#dc2626'
+          : paint.caliper;
 
-    // 11 款多层立体轮辐结构（NIO EP9 默认双 Y 花瓣轮，Pagani Zonda R 默认十辐分叉锻造金轮）
+    // 11 款多层立体轮辐结构（NIO EP9 默认双 Y 花瓣轮，Pagani Zonda R 默认十辐分叉锻造金轮，Jesko Attack 默认碳纤星形轮）
     const effectiveWheels = (this.config.car === 'nio-ep9' && this.config.wheels === 'five-spoke')
       ? 'nio-petal'
       : (this.config.car === 'pagani-zonda-r' && this.config.wheels === 'five-spoke')
         ? 'bbs-gold'
-        : this.config.wheels;
-    const tireStripeCol = this.config.car === 'pagani-zonda-r' ? '#facc15' : paint.trim;
+        : (this.config.car === 'koenigsegg-jesko-attack' && this.config.wheels === 'five-spoke')
+          ? 'carbon-star'
+          : this.config.wheels;
+    const tireStripeCol = this.config.car === 'pagani-zonda-r'
+      ? '#facc15'
+      : this.config.car === 'koenigsegg-jesko-attack'
+        ? '#4ade80'
+        : this.config.car === 'lego-ferrari-fxxk'
+          ? '#ef4444'
+          : paint.trim;
     let spokes = renderExtraWheelSpokes(effectiveWheels, rimR, paint, u) || '';
     if (!spokes) switch (effectiveWheels) {
       case 'bbs-gold': {
@@ -1065,6 +1075,44 @@ export class Car {
           <line x1="${mx - 22}" y1="${my - 14}" x2="${mx + 46}" y2="${my - 25}" stroke="#ffffff" stroke-width="1.5"/>
         `;
       default:
+        if (this.config.car === 'koenigsegg-jesko-attack') {
+          // Koenigsegg Jesko Attack 标志性顶置天鹅颈回旋镖高耸碳纤大尾翼（荧光绿饰边）
+          return `
+            <g stroke-linecap="round" stroke-linejoin="round">
+              <!-- 双顶置天鹅颈碳纤支撑臂 -->
+              <path d="M ${mx + 58} ${my - 14} C ${mx + 46} ${my - 32}, ${mx + 22} ${my - 36}, ${mx + 6} ${my - 28}
+                       L ${mx + 12} ${my - 22} C ${mx + 26} ${my - 28}, ${mx + 42} ${my - 24}, ${mx + 50} ${my - 10} Z"
+                    fill="#181c24" stroke="#64748b" stroke-width="0.95"/>
+              <!-- 巨大后掠曲面主翼片 -->
+              <path d="M ${mx - 28} ${my - 33}
+                       C ${mx - 6} ${my - 35}, ${mx + 18} ${my - 29}, ${mx + 34} ${my - 20}
+                       L ${mx + 30} ${my - 13}
+                       C ${mx + 14} ${my - 20}, ${mx - 8} ${my - 25}, ${mx - 25} ${my - 24} Z"
+                    fill="url(#${u}-carbon)" stroke="#94a3b8" stroke-width="1"/>
+              <!-- 回旋镖碳纤端板 + 荧光绿切边 -->
+              <path d="M ${mx - 31} ${my - 36} L ${mx + 2} ${my - 31} L ${mx - 4} ${my - 13} L ${mx - 26} ${my - 17} Z"
+                    fill="#141820" stroke="#4ade80" stroke-width="1.2"/>
+            </g>
+          `;
+        }
+        if (this.config.car === 'lego-ferrari-fxxk') {
+          // 乐高机械组 42212 法拉利 FXX K 红黑拼接分体斜切定风小翼
+          return `
+            <g stroke-linejoin="round">
+              <!-- 带圆孔阶梯式积木立柱 -->
+              <path d="M ${mx + 2} ${my + 8} L ${mx - 8} ${my - 22} L ${mx + 4} ${my - 22} L ${mx + 14} ${my + 8} Z"
+                    fill="#dc2626" stroke="#18181b" stroke-width="1.15"/>
+              <circle cx="${mx + 2}" cy="${my - 6}" r="1.4" fill="#09090b"/>
+              <circle cx="${mx - 1}" cy="${my - 15}" r="1.4" fill="#09090b"/>
+              <!-- 标志性分体上扬红黑翼板与端板 -->
+              <path d="M ${mx - 22} ${my - 25} L ${mx + 20} ${my - 21} L ${mx + 18} ${my - 13} L ${mx - 20} ${my - 16} Z"
+                    fill="#18181b" stroke="#ef4444" stroke-width="1.2"/>
+              <path d="M ${mx - 24} ${my - 28} L ${mx - 6} ${my - 26} L ${mx - 4} ${my - 9} L ${mx - 18} ${my - 12} Z"
+                    fill="#dc2626" stroke="#18181b" stroke-width="1"/>
+              <line x1="${mx - 20}" y1="${my - 24}" x2="${mx + 18}" y2="${my - 20}" stroke="#f8fafc" stroke-width="0.9" opacity="0.8"/>
+            </g>
+          `;
+        }
         if (this.config.car === 'pagani-zonda-r') {
           // Pagani Zonda R 标志性高耸后掠式碳纤维 GT 大尾翼（双银色中置立柱 + 曲面大端板）
           return `

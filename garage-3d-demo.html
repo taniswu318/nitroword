@@ -420,6 +420,8 @@
       <span class="dock-label">车型</span>
       <button type="button" class="paint-btn active" data-model="nio-ep9">蔚来 EP9</button>
       <button type="button" class="paint-btn" data-model="pagani-zonda-r">帕加尼 Zonda R</button>
+      <button type="button" class="paint-btn" data-model="koenigsegg-jesko-attack">柯尼塞格 Jesko Attack</button>
+      <button type="button" class="paint-btn" data-model="lego-ferrari-fxxk">乐高法拉利 FXX K</button>
       <button type="button" class="paint-btn" data-model="golden-rex">赛博暴龙 GT-X</button>
     </div>
 
@@ -460,7 +462,7 @@
   </section>
 
   <script type="module">
-    import { HypercarGarage3D, SHOWROOM_MODELS } from './js/car-3d-prototype.js?v=16';
+    import { HypercarGarage3D, SHOWROOM_MODELS } from './js/car-3d-prototype.js?v=18';
 
     const params = new URLSearchParams(window.location.search);
     const initialModel = SHOWROOM_MODELS[params.get('model')] ? params.get('model') : 'nio-ep9';

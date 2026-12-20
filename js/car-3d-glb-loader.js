@@ -375,6 +375,73 @@ function buildGlbFlames(materials, finalBox, prefix, flameCfg) {
   return { flamesGroup, flamePlumes, flameLight };
 }
 
+function computeNodesBoundsInRootSpace(nodes, carRootInvMatrix) {
+  const box = new THREE.Box3();
+  const m = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+  let foundMesh = false;
+
+  for (const node of nodes) {
+    node.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry?.attributes?.position) return;
+      foundMesh = true;
+      m.multiplyMatrices(carRootInvMatrix, obj.matrixWorld);
+      const pos = obj.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m);
+        box.expandByPoint(v);
+      }
+    });
+  }
+  return foundMesh ? box : null;
+}
+
+function attachNamedWheelGroups(gltfScene, carRoot, wheelNodeGroups, prefix, logTag) {
+  const nodeMap = new Map();
+  gltfScene.traverse((obj) => {
+    if (obj.name && !nodeMap.has(obj.name)) {
+      nodeMap.set(obj.name, obj);
+    }
+  });
+
+  const carRootInvMatrix = carRoot.matrixWorld.clone().invert();
+  const wheelSpinGroups = [];
+  const logSummary = [];
+  const center = new THREE.Vector3();
+  const size = new THREE.Vector3();
+
+  for (const grp of wheelNodeGroups) {
+    const matched = grp.nodeNames.map((n) => nodeMap.get(n)).filter(Boolean);
+    if (!matched.length) continue;
+
+    const bounds = computeNodesBoundsInRootSpace(matched, carRootInvMatrix);
+    if (!bounds) continue;
+
+    bounds.getCenter(center);
+    bounds.getSize(size);
+
+    const pivot = new THREE.Group();
+    pivot.name = `${prefix}_Wheel_${grp.id}`;
+    pivot.position.copy(center);
+    carRoot.add(pivot);
+    carRoot.updateMatrixWorld(true);
+
+    for (const node of matched) {
+      pivot.attach(node);
+    }
+    wheelSpinGroups.push(pivot);
+    logSummary.push({
+      name: pivot.name,
+      center: formatVec3(center),
+      radius: Number((Math.max(size.x, size.y) * 0.5).toFixed(3)),
+      nodes: matched.map((n) => n.name),
+    });
+  }
+
+  console.log(`${logTag} Wheel Pivots (attached):`, logSummary);
+  return wheelSpinGroups;
+}
+
 /**
  * 通用 GLB 展车加载器
  */
@@ -427,10 +494,20 @@ export async function loadShowroomGlbModel(materials, config) {
   logBox3(logTag, 'Normalized Box3 (min.y=0)', finalBox);
 
   // 3. 绑定独立四轮旋转枢轴
-  const wheelSpinGroups = [];
-  const namedWheels = findNamedWheelNodes(gltf.scene);
+  let wheelSpinGroups = [];
+  const namedWheels = Array.isArray(config.wheelNodeGroups) && config.wheelNodeGroups.length
+    ? null
+    : findNamedWheelNodes(gltf.scene);
 
-  if (namedWheels) {
+  if (Array.isArray(config.wheelNodeGroups) && config.wheelNodeGroups.length) {
+    wheelSpinGroups = attachNamedWheelGroups(
+      gltf.scene,
+      carRoot,
+      config.wheelNodeGroups,
+      prefix,
+      logTag
+    );
+  } else if (namedWheels) {
     console.log(`${logTag} Using named wheel nodes:`, namedWheels.map((w) => w.name));
     wheelSpinGroups.push(...namedWheels);
   } else if (config.rimMaterialName) {
@@ -488,7 +565,19 @@ export async function loadShowroomGlbModel(materials, config) {
     );
   }
 
-  // 4. 保留原厂贴图与材质，开启阴影并温和微调 envMapIntensity 融合影棚光影
+  // 4. 绑定独立尾翼节点（若模型存在独立尾翼）
+  let spoilerGroup = new THREE.Group();
+  if (config.spoilerNodeName) {
+    const foundWing = gltf.scene.getObjectByName(config.spoilerNodeName);
+    if (foundWing) {
+      spoilerGroup = foundWing;
+      console.log(`${logTag} Bound spoiler node:`, foundWing.name);
+    } else {
+      console.warn(`${logTag} Spoiler node not found:`, config.spoilerNodeName);
+    }
+  }
+
+  // 5. 保留原厂贴图与材质，开启阴影并温和微调 envMapIntensity 融合影棚光影
   const seenMaterials = new Set();
   carRoot.traverse((obj) => {
     if (!obj.isMesh || !obj.visible) return;
@@ -504,7 +593,7 @@ export async function loadShowroomGlbModel(materials, config) {
     }
   });
 
-  // 5. 挂载通用等离子尾焰
+  // 6. 挂载通用等离子尾焰
   const { flamesGroup, flamePlumes, flameLight } = buildGlbFlames(
     materials,
     finalBox,
@@ -516,7 +605,7 @@ export async function loadShowroomGlbModel(materials, config) {
   return {
     carRoot,
     chassisGroup,
-    spoilerGroup: new THREE.Group(),
+    spoilerGroup,
     flamesGroup,
     flamePlumes,
     flameLight,
@@ -631,6 +720,120 @@ export function loadPaganiZondaRModel(materials, options = {}) {
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.26, box.max.y * 0.43, 0),
+    },
+  });
+}
+
+/**
+ * 加载 Koenigsegg Jesko Attack 成品 GLB 模型（assets/models/koenigsegg_jesko_attack.glb）
+ */
+export function loadJeskoAttackGlbModel(materials, options = {}) {
+  return loadShowroomGlbModel(materials, {
+    url: options.url || './assets/models/koenigsegg_jesko_attack.glb',
+    logTag: '[Jesko Attack GLB]',
+    rootName: 'JeskoAttackHypercar',
+    prefix: 'JeskoAttack',
+    targetLength: DEFAULT_TARGET_LENGTH,
+    // 原始模型车头朝 -Z，绕 Y 轴旋 -90° 对齐展厅车头朝向 +X
+    rotationY: -Math.PI * 0.5,
+    wheelNodeGroups: [
+      { id: 'FL', nodeNames: ['wheelFL', 'wheelFL_tire'] },
+      { id: 'FR', nodeNames: ['wheelFR', 'wheelFR_tire'] },
+      { id: 'RL', nodeNames: ['wheelBL', 'wheelBL_tire'] },
+      { id: 'RR', nodeNames: ['wheelBR', 'wheelBR_tire'] },
+    ],
+    spoilerNodeName: 'detach_wing_10',
+    noCastShadowMaterials: new Set([
+      'glass.002',
+      'glass_lens.001',
+      'tiled_grid',
+    ]),
+    envMapRules: {
+      'carpaint.002': 1.25,
+      carpaint02: 1.25,
+      'carpaint_custom01.002': 1.25,
+      'carpaint_custom02.002': 1.25,
+      'carpaint_custom03.002': 1.25,
+      details_stripe: 1.25,
+      'glass.002': 1.25,
+      'glass_lens.001': 1.25,
+      'rims.002': 1.25,
+      'tiled_carbon.002': 1.05,
+      tiled_carbon_interior: 1.05,
+      'details.002': 1.05,
+      'details_normal.002': 1.05,
+      'tires.002': 0.65,
+    },
+    defaultEnvMapIntensity: 0.92,
+    flames: {
+      outerRadius: 0.036,
+      outerLength: 0.64,
+      innerRadius: 0.016,
+      innerLength: 0.38,
+      shockRadius: 0.020,
+      lightColor: 0x22c55e,
+      nozzleOffsets: (box) => {
+        const x = box.min.x + 0.06;
+        return [
+          new THREE.Vector3(x, 0.40, -0.08),
+          new THREE.Vector3(x, 0.40, 0.08),
+        ];
+      },
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.30, 0.40, 0),
+    },
+  });
+}
+
+/**
+ * 加载乐高机械组 42212 法拉利 FXX K 成品 GLB 模型（assets/models/lego_technic_ferrari_fxx_k_42212.glb）
+ */
+export function loadLegoFxxkGlbModel(materials, options = {}) {
+  return loadShowroomGlbModel(materials, {
+    url: options.url || './assets/models/lego_technic_ferrari_fxx_k_42212.glb',
+    logTag: '[LEGO FXX K GLB]',
+    rootName: 'LegoFxxkHypercar',
+    prefix: 'LegoFxxk',
+    targetLength: DEFAULT_TARGET_LENGTH,
+    // 原始模型车头朝 +Z，绕 Y 轴旋 +90° 对齐展厅车头朝向 +X
+    rotationY: Math.PI * 0.5,
+    wheelNodeGroups: [
+      { id: 'FL', nodeNames: ['wheelFL', 'wheelFL_tire'] },
+      { id: 'FR', nodeNames: ['wheelFR', 'wheelFR_tire'] },
+      { id: 'RL', nodeNames: ['wheelBL', 'wheelBL_tire'] },
+      { id: 'RR', nodeNames: ['wheelBR', 'wheelBR_tire'] },
+    ],
+    spoilerNodeName: 'detach_wing_20',
+    noCastShadowMaterials: new Set([
+      'glass.008',
+      'emissive_ID_rear.008',
+      'emiss_breaks',
+      'details_stickers.001',
+    ]),
+    envMapRules: {
+      'carpaint.008': 1.15,
+      'carpaint_black.001': 1.15,
+      carpaint_white: 1.15,
+      'rims.008': 1.05,
+      'tires.008': 0.62,
+      'glass.008': 1.0,
+      'details_stickers.001': 1.0,
+    },
+    defaultEnvMapIntensity: 0.9,
+    flames: {
+      outerRadius: 0.036,
+      outerLength: 0.60,
+      innerRadius: 0.016,
+      innerLength: 0.36,
+      shockRadius: 0.020,
+      lightColor: 0xef4444,
+      nozzleOffsets: (box) => {
+        const x = box.min.x + 0.10;
+        return [
+          new THREE.Vector3(x, 0.38, -0.46),
+          new THREE.Vector3(x, 0.38, 0.46),
+        ];
+      },
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.30, 0.38, 0),
     },
   });
 }
