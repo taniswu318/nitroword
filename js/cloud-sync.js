@@ -42,6 +42,28 @@ export function sanitizeDeviceId(raw) {
   return cleaned || `dev-${randomId(4)}`;
 }
 
+export function normalizeDeviceLabel(label) {
+  return String(label || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function deviceProgressScore(dev) {
+  const s = (dev && dev.summary) || {};
+  return (
+    (Number(s.clearedCount) || 0) * 10000
+    + (Number(s.unlockedCarsCount) > 1 ? (Number(s.unlockedCarsCount) - 1) * 500 : 0)
+    + (Number(s.knownWordCount) || 0) * 100
+    + (Number(s.energy) || 0)
+  );
+}
+
+function sortCandidatesByProgress(list) {
+  return list.slice().sort((a, b) => {
+    const diff = deviceProgressScore(b) - deviceProgressScore(a);
+    if (diff !== 0) return diff;
+    return (b.updatedAt || 0) - (a.updatedAt || 0);
+  });
+}
+
 export function detectDeviceDefaults(nav = globalThis.navigator) {
   const ua = (nav && nav.userAgent) || '';
   const maxTouch = (nav && Number(nav.maxTouchPoints)) || 0;
@@ -230,6 +252,7 @@ function loadConfigFromStorage() {
         deviceLabel: defaults.deviceLabel,
         platform: defaults.platform,
         autoSync: true,
+        slotBound: true,
         lastSyncAt: 0,
       };
     }
@@ -247,6 +270,7 @@ function loadConfigFromStorage() {
         ? parsed.platform.trim()
         : defaults.platform,
       autoSync: parsed.autoSync !== false,
+      slotBound: parsed.slotBound !== false,
       lastSyncAt: Number(parsed.lastSyncAt) || 0,
     };
   } catch {
@@ -257,6 +281,7 @@ function loadConfigFromStorage() {
       deviceLabel: defaults.deviceLabel,
       platform: defaults.platform,
       autoSync: true,
+      slotBound: true,
       lastSyncAt: 0,
     };
   }
@@ -271,6 +296,7 @@ export class CloudSyncManager {
     this.lastError = '';
     this.dirty = false;
     this.pendingReset = false;
+    this.pendingSlotChoice = null;
     this.remoteDevices = [];
     this.onProfileApplied = null;
 
@@ -320,8 +346,10 @@ export class CloudSyncManager {
         deviceLabel: this.config.deviceLabel,
         platform: this.config.platform,
         autoSync: this.config.autoSync,
+        slotBound: this.config.slotBound !== false,
         lastSyncAt: this.config.lastSyncAt,
       },
+      pendingSlotChoice: this.pendingSlotChoice,
       remoteDevices: this.remoteDevices.slice(),
     };
   }
@@ -525,9 +553,9 @@ export class CloudSyncManager {
     if (meta.reason === 'reset') {
       this.pendingReset = true;
     }
-    if (!this.isConfigured || !this.config.autoSync) {
+    if (!this.isConfigured || !this.config.autoSync || this.config.slotBound === false) {
       if (this.isConfigured) {
-        this._setStatus('pending', '有未同步变更');
+        this._setStatus('pending', this.config.slotBound === false ? '请先选择要绑定的设备存档' : '有未同步变更');
       }
       return;
     }
@@ -595,20 +623,97 @@ export class CloudSyncManager {
         let action = created ? 'created' : 'connected';
 
         if (created) {
+          this.config.slotBound = true;
+          this.pendingSlotChoice = null;
           this.dirty = false;
           this.pendingReset = false;
           this.config.lastSyncAt = Date.now();
           this._saveConfig();
           this._setStatus('ok', '已新建私有云存档并上传本机进度');
         } else {
-          const remoteEntry = this.remoteDevices.find((d) => d.deviceId === this.config.deviceId);
-          if (remoteEntry && !this.store.hasMeaningfulProgress() && (remoteEntry.updatedAt || 0) > 0) {
-            this._applyRemoteProfile(remoteEntry.profile);
+          const exactId = this.remoteDevices.find((d) => d.deviceId === this.config.deviceId);
+          const normLabel = normalizeDeviceLabel(this.config.deviceLabel);
+          const sameLabelMatches = sortCandidatesByProgress(
+            this.remoteDevices.filter((d) => d.deviceId !== this.config.deviceId && normalizeDeviceLabel(d.deviceLabel) === normLabel),
+          );
+          const samePlatformMatches = sortCandidatesByProgress(
+            this.remoteDevices.filter((d) => d.deviceId !== this.config.deviceId && d.platform && this.config.platform && d.platform === this.config.platform),
+          );
+          const localHasProgress = this.store.hasMeaningfulProgress();
+
+          if (exactId) {
+            this.config.slotBound = true;
+            this.pendingSlotChoice = null;
+            this._saveConfig();
+            if (!localHasProgress && (exactId.updatedAt || 0) > 0) {
+              this._applyRemoteProfile(exactId.profile);
+              this.config.lastSyncAt = Date.now();
+              this._saveConfig();
+              action = 'pulled';
+              this._setStatus('ok', `已恢复【${exactId.deviceLabel}】的云端存档`);
+            } else {
+              action = await this._reconcileWithGist(gist);
+            }
+          } else if (sameLabelMatches.length > 0 && !localHasProgress) {
+            const best = sameLabelMatches[0];
+            this.config.deviceId = best.deviceId;
+            this.config.deviceLabel = best.deviceLabel;
+            if (best.platform) this.config.platform = best.platform;
+            this.config.slotBound = true;
+            this.pendingSlotChoice = null;
             this.config.lastSyncAt = Date.now();
             this._saveConfig();
-            action = 'pulled';
-            this._setStatus('ok', `已恢复【${remoteEntry.deviceLabel}】的云端存档`);
+            this._applyRemoteProfile(best.profile);
+            this._sortRemoteDevices();
+            action = 'matched-existing';
+            this._setStatus('ok', `已自动关联同名存档【${best.deviceLabel}】并恢复进度`);
+            return {
+              ok: true,
+              gistId: cleanGistId,
+              created: false,
+              action,
+              matchedDevice: best,
+              remoteDevices: this.remoteDevices.slice(),
+            };
+          } else if (sameLabelMatches.length > 0 && localHasProgress) {
+            this.config.slotBound = false;
+            this._saveConfig();
+            this.pendingSlotChoice = {
+              reason: 'name-conflict',
+              conflictDevice: sameLabelMatches[0],
+              candidates: sameLabelMatches,
+            };
+            action = 'choose-slot';
+            this._setStatus('pending', `云端已存在同名存档【${sameLabelMatches[0].deviceLabel}】，请选择合并或改名新建`);
+            return {
+              ok: true,
+              gistId: cleanGistId,
+              created: false,
+              action,
+              choice: this.pendingSlotChoice,
+              remoteDevices: this.remoteDevices.slice(),
+            };
+          } else if (!localHasProgress && samePlatformMatches.length > 0) {
+            this.config.slotBound = false;
+            this._saveConfig();
+            this.pendingSlotChoice = {
+              reason: 'same-platform',
+              candidates: samePlatformMatches,
+            };
+            action = 'choose-slot';
+            this._setStatus('pending', '发现云端已有同类型设备存档，请选择绑定或新建独立存档');
+            return {
+              ok: true,
+              gistId: cleanGistId,
+              created: false,
+              action,
+              choice: this.pendingSlotChoice,
+              remoteDevices: this.remoteDevices.slice(),
+            };
           } else {
+            this.config.slotBound = true;
+            this.pendingSlotChoice = null;
+            this._saveConfig();
             action = await this._reconcileWithGist(gist);
           }
         }
@@ -679,6 +784,14 @@ export class CloudSyncManager {
     return 'noop';
   }
 
+  _sortRemoteDevices() {
+    this.remoteDevices.sort((a, b) => {
+      if (a.deviceId === this.config.deviceId && b.deviceId !== this.config.deviceId) return -1;
+      if (b.deviceId === this.config.deviceId && a.deviceId !== this.config.deviceId) return 1;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+  }
+
   async syncNow({ forceDirection } = {}) {
     if (!this.isConfigured) {
       return { ok: false, error: '尚未连接 GitHub Gist' };
@@ -691,6 +804,15 @@ export class CloudSyncManager {
       this._setStatus('syncing', '正在同步云端存档…');
       try {
         const gist = await this._fetchGist();
+        if (this.config.slotBound === false) {
+          this.remoteDevices = await this._parseGistDevices(gist);
+          this._setStatus('pending', '请先选择要绑定的设备存档，或确认新建独立存档');
+          return {
+            ok: true,
+            action: 'choose-slot',
+            remoteDevices: this.remoteDevices.slice(),
+          };
+        }
         const action = await this._reconcileWithGist(gist, { forceDirection });
         return {
           ok: true,
@@ -739,14 +861,12 @@ export class CloudSyncManager {
         this.config.deviceId = target.deviceId;
         this.config.deviceLabel = target.deviceLabel;
         if (target.platform) this.config.platform = target.platform;
+        this.config.slotBound = true;
+        this.pendingSlotChoice = null;
         this.config.lastSyncAt = Date.now();
         this._saveConfig();
         this._applyRemoteProfile(target.profile);
-        this.remoteDevices.sort((a, b) => {
-          if (a.deviceId === this.config.deviceId) return -1;
-          if (b.deviceId === this.config.deviceId) return 1;
-          return (b.updatedAt || 0) - (a.updatedAt || 0);
-        });
+        this._sortRemoteDevices();
         this._setStatus('ok', `已切换为【${target.deviceLabel}】`);
         return { ok: true, device: target, remoteDevices: this.remoteDevices.slice() };
       } catch (err) {
@@ -790,18 +910,114 @@ export class CloudSyncManager {
     });
   }
 
+  async mergeIntoDeviceSlot(targetDeviceId) {
+    if (!this.isConfigured) return { ok: false, error: '尚未连接 GitHub Gist' };
+    const cleanId = sanitizeDeviceId(targetDeviceId);
+    return this._enqueue(async () => {
+      this._setStatus('syncing', '正在合并到已有设备存档…');
+      try {
+        const gist = await this._fetchGist();
+        this.remoteDevices = await this._parseGistDevices(gist);
+        const target = this.remoteDevices.find((d) => d.deviceId === cleanId);
+        if (!target) {
+          const msg = '未在云端找到目标设备存档';
+          this._setStatus('error', msg, msg);
+          return { ok: false, error: msg };
+        }
+        const merged = mergeProfiles(this.store.data, target.profile);
+        this.config.deviceId = target.deviceId;
+        this.config.deviceLabel = target.deviceLabel;
+        if (target.platform) this.config.platform = target.platform;
+        this.config.slotBound = true;
+        this.pendingSlotChoice = null;
+        this._saveConfig();
+        this.store.importProfile(merged, {
+          silent: true,
+          preserveUpdatedAt: true,
+          reason: 'cloud-merge',
+        });
+        await this._pushCurrentFile();
+        this._sortRemoteDevices();
+        if (typeof this.onProfileApplied === 'function') {
+          this.onProfileApplied(this.store.data);
+        }
+        this._setStatus('ok', `已合并并绑定到【${target.deviceLabel}】`);
+        return { ok: true, device: target, remoteDevices: this.remoteDevices.slice() };
+      } catch (err) {
+        const msg = err && err.message ? err.message : '合并失败';
+        this._setStatus('error', msg, msg);
+        return { ok: false, error: msg };
+      }
+    });
+  }
+
+  async confirmNewDeviceSlot(customLabel) {
+    if (!this.isConfigured) return { ok: false, error: '尚未连接 GitHub Gist' };
+    const cleaned = String(customLabel !== undefined ? customLabel : (this.config.deviceLabel || '')).trim().slice(0, 24);
+    if (!cleaned) {
+      return { ok: false, error: '设备名称不能为空' };
+    }
+    return this._enqueue(async () => {
+      this._setStatus('syncing', '正在创建独立设备存档…');
+      try {
+        const gist = await this._fetchGist();
+        this.remoteDevices = await this._parseGistDevices(gist);
+        const norm = normalizeDeviceLabel(cleaned);
+        const dup = this.remoteDevices.find((d) => d.deviceId !== this.config.deviceId && normalizeDeviceLabel(d.deviceLabel) === norm);
+        if (dup) {
+          const msg = `云端已存在名为【${cleaned}】的设备存档，请换一个名称（例如 ${cleaned} 2）后再新建`;
+          this._setStatus('pending', msg, msg);
+          return { ok: false, duplicate: true, error: msg };
+        }
+        this.config.deviceLabel = cleaned;
+        this.config.slotBound = true;
+        this.pendingSlotChoice = null;
+        this._saveConfig();
+        await this._pushCurrentFile();
+        this._sortRemoteDevices();
+        this._setStatus('ok', `已创建独立设备存档【${cleaned}】`);
+        return { ok: true, remoteDevices: this.remoteDevices.slice() };
+      } catch (err) {
+        const msg = err && err.message ? err.message : '创建独立存档失败';
+        this._setStatus('error', msg, msg);
+        return { ok: false, error: msg };
+      }
+    });
+  }
+
   async renameDevice(newLabel) {
     const cleaned = String(newLabel || '').trim().slice(0, 24);
     if (!cleaned) return { ok: false, error: '设备名不能为空' };
-    this.config.deviceLabel = cleaned;
-    this._saveConfig();
     if (!this.isConfigured) {
+      this.config.deviceLabel = cleaned;
+      this._saveConfig();
+      this._emit();
+      return { ok: true, deviceLabel: cleaned };
+    }
+    const norm = normalizeDeviceLabel(cleaned);
+    if (this.config.slotBound === false) {
+      const dupLocal = this.remoteDevices.find((d) => d.deviceId !== this.config.deviceId && normalizeDeviceLabel(d.deviceLabel) === norm);
+      if (dupLocal) {
+        return { ok: false, duplicate: true, error: `云端已存在名为【${cleaned}】的设备存档，请换一个名称或直接切换到该设备槽` };
+      }
+      this.config.deviceLabel = cleaned;
+      this._saveConfig();
       this._emit();
       return { ok: true, deviceLabel: cleaned };
     }
     return this._enqueue(async () => {
       this._setStatus('syncing', '正在更新设备名称…');
       try {
+        const gist = await this._fetchGist();
+        this.remoteDevices = await this._parseGistDevices(gist);
+        const dup = this.remoteDevices.find((d) => d.deviceId !== this.config.deviceId && normalizeDeviceLabel(d.deviceLabel) === norm);
+        if (dup) {
+          const msg = `云端已存在名为【${cleaned}】的设备存档，请换一个名称或直接切换到该设备槽`;
+          this._setStatus('error', msg, msg);
+          return { ok: false, duplicate: true, error: msg };
+        }
+        this.config.deviceLabel = cleaned;
+        this._saveConfig();
         await this._pushCurrentFile();
         this._setStatus('ok', `已更新设备名为【${cleaned}】`);
         return { ok: true, deviceLabel: cleaned, remoteDevices: this.remoteDevices.slice() };
@@ -862,8 +1078,10 @@ export class CloudSyncManager {
     }
     this.config.token = '';
     this.config.gistId = '';
+    this.config.slotBound = true;
     this.config.lastSyncAt = 0;
     this.remoteDevices = [];
+    this.pendingSlotChoice = null;
     this.dirty = false;
     this.pendingReset = false;
     this._saveConfig();
@@ -900,7 +1118,7 @@ export class CloudSyncManager {
   }
 
   _flushPushKeepalive() {
-    if (!this.isConfigured || !this.dirty) return;
+    if (!this.isConfigured || !this.dirty || this.config.slotBound === false) return;
     if (this._debounceTimer) {
       clearTimeout(this._debounceTimer);
       this._debounceTimer = null;

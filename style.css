@@ -2689,6 +2689,35 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   border: 1px solid rgba(0, 229, 255, 0.25);
   border-radius: 999px;
 }
+.cloud-dev-id {
+  padding: 2px 6px;
+  font: 600 11px/1.2 var(--mono);
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 4px;
+}
+.cloud-dev-empty-pill {
+  padding: 2px 7px;
+  font: 700 11px/1.2 var(--body);
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 999px;
+}
+.cloud-slot-choice {
+  margin-bottom: 12px;
+  padding: 12px;
+  background: rgba(251, 191, 36, 0.11);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  border-radius: 10px;
+}
+.cloud-slot-choice-text {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #fff3c4;
+}
 .cloud-dev-time {
   font: 600 11px/1.2 var(--mono);
   color: var(--muted);

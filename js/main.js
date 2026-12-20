@@ -16,7 +16,7 @@ import {
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=17';
-import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=3';
+import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
 import { audio } from './audio.js?v=3';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
@@ -153,6 +153,10 @@ const dom = {
   cloudDevicesSection: $('#cloud-devices-section'),
   cloudDevicesCount: $('#cloud-devices-count'),
   btnCloudRefreshList: $('#btn-cloud-refresh-list'),
+  cloudSlotChoice: $('#cloud-slot-choice'),
+  cloudSlotChoiceText: $('#cloud-slot-choice-text'),
+  btnCloudMergeSlot: $('#btn-cloud-merge-slot'),
+  btnCloudCreateSlot: $('#btn-cloud-create-slot'),
   cloudDevicesList: $('#cloud-devices-list'),
   cloudPairSection: $('#cloud-pair-section'),
   btnCloudCopyPair: $('#btn-cloud-copy-pair'),
@@ -470,6 +474,8 @@ function renderCloudFooterStatus(snap = cloudSync.getSnapshot()) {
 
   if (!snap.configured) {
     dom.cloudStatusText.textContent = '云端存档 · 未开启';
+  } else if (!snap.config.slotBound) {
+    dom.cloudStatusText.textContent = '云端存档 · 待选设备槽';
   } else if (snap.status === 'syncing') {
     dom.cloudStatusText.textContent = '云端同步中…';
   } else if (snap.status === 'pending') {
@@ -490,19 +496,25 @@ function renderCloudDevicesList(snap) {
     return;
   }
   const canDelete = devices.length > 1;
+  const isBound = snap.config.slotBound !== false;
   dom.cloudDevicesList.innerHTML = devices.map((dev) => {
-    const isCurrent = dev.deviceId === snap.config.deviceId;
+    const isCurrent = isBound && dev.deviceId === snap.config.deviceId;
     const label = escapeHtml(dev.deviceLabel || dev.deviceId);
     const platform = escapeHtml(dev.platform || '设备');
     const idAttr = escapeHtml(dev.deviceId);
     const s = dev.summary || {};
+    const isEmpty = (s.clearedCount || 0) === 0
+      && (s.knownWordCount || 0) === 0
+      && (s.energy || 0) === 0
+      && (s.unlockedCarsCount || 1) <= 1;
     const timeText = formatSyncTime(dev.updatedAt);
+    const switchLabel = isBound ? '切换到此设备槽' : '绑定此存档（恢复）';
     const actions = isCurrent
       ? ''
       : `
         <div class="cloud-dev-actions">
-          <button type="button" class="cloud-inline-btn is-accent" data-cloud-action="switch" data-device-id="${idAttr}">切换到此设备槽</button>
-          <button type="button" class="cloud-inline-btn" data-cloud-action="copy" data-device-id="${idAttr}">复制进度到本机</button>
+          <button type="button" class="cloud-inline-btn is-accent" data-cloud-action="switch" data-device-id="${idAttr}">${switchLabel}</button>
+          ${isBound ? `<button type="button" class="cloud-inline-btn" data-cloud-action="copy" data-device-id="${idAttr}">复制进度到本机</button>` : ''}
           ${canDelete ? `<button type="button" class="cloud-inline-btn is-danger" data-cloud-action="delete" data-device-id="${idAttr}">删除</button>` : ''}
         </div>
       `;
@@ -512,7 +524,9 @@ function renderCloudDevicesList(snap) {
           <div class="cloud-dev-title">
             <span>${label}</span>
             ${isCurrent ? '<span class="cloud-dev-pill">当前设备</span>' : ''}
+            ${isEmpty ? '<span class="cloud-dev-empty-pill">空存档</span>' : ''}
             <span class="cloud-dev-platform">${platform}</span>
+            <span class="cloud-dev-id">${idAttr}</span>
           </div>
           <span class="cloud-dev-time">更新：${timeText}</span>
         </div>
@@ -546,6 +560,22 @@ function renderCloudModal(snap = cloudSync.getSnapshot()) {
     dom.cloudDeviceLabel.value = snap.config.deviceLabel || '';
   }
   dom.cloudDeviceIdBadge.textContent = buildDeviceFilename(snap.config.deviceId);
+  const needChooseSlot = snap.configured && snap.config.slotBound === false;
+  if (dom.cloudSlotChoice) {
+    dom.cloudSlotChoice.classList.toggle('hidden', !needChooseSlot);
+    if (needChooseSlot) {
+      const choice = snap.pendingSlotChoice;
+      const isNameConflict = choice && choice.reason === 'name-conflict' && choice.conflictDevice;
+      dom.btnCloudMergeSlot.classList.toggle('hidden', !isNameConflict);
+      if (isNameConflict) {
+        dom.cloudSlotChoiceText.textContent =
+          `云端已存在同名存档【${choice.conflictDevice.deviceLabel}】，且本机也有学习进度。为避免生成重复存档，请直接点击「合并到已有同名存档」、绑定下方已有存档，或先修改上方「本机名称」后再新建独立存档。`;
+      } else {
+        dom.cloudSlotChoiceText.textContent =
+          '检测到云端已有同类型设备存档（例如浏览器与添加到主屏幕分别打开）。请先在下方选择「绑定此存档（恢复）」，或确认本机是另一台新设备再新建独立存档。';
+      }
+    }
+  }
   renderCloudDevicesList(snap);
 }
 
@@ -781,7 +811,14 @@ function init() {
       dom.cloudGistInput.value = res.gistId || '';
       dom.cloudConfigDetails.open = false;
       if (res.created) toast('☁️ 已自动创建私有 Gist 并上传本机存档！');
-      else if (res.action === 'pulled') toast('☁️ 已连接并恢复云端存档！');
+      else if (res.action === 'matched-existing') {
+        toast(`☁️ 已自动关联云端同名存档【${res.matchedDevice ? res.matchedDevice.deviceLabel : ''}】并恢复进度！`);
+      } else if (res.action === 'choose-slot') {
+        toast('检测到已有同名/同类型存档，请在下方选择绑定或改名新建');
+        setTimeout(() => {
+          if (dom.cloudDevicesSection) dom.cloudDevicesSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 80);
+      } else if (res.action === 'pulled') toast('☁️ 已连接并恢复云端存档！');
       else if (res.action === 'merged') toast('☁️ 已连接并智能合并双端进度！');
       else toast('☁️ 已成功连接 GitHub Gist 云端存档！');
     } else {
@@ -792,6 +829,7 @@ function init() {
     const res = await cloudSync.syncNow();
     if (res.ok) {
       if (res.action === 'pulled') toast('已拉取本机最新云端存档');
+      else if (res.action === 'choose-slot') toast('请先选择要绑定的设备存档，或确认新建独立存档');
       else if (res.action === 'merged') toast('已智能合并双端进度并同步');
       else if (res.action === 'pushed') toast('已上传本机最新进度至云端');
       else toast('云端存档已是最新');
@@ -823,6 +861,32 @@ function init() {
     if (res.ok) toast(`已刷新，共 ${res.remoteDevices.length} 个设备存档`);
     else toast(res.error || '刷新失败');
   });
+  dom.btnCloudMergeSlot.addEventListener('click', async () => {
+    const choice = cloudSync.pendingSlotChoice;
+    const target = choice && choice.conflictDevice;
+    if (!target) {
+      toast('未找到可合并的同名存档');
+      return;
+    }
+    const res = await cloudSync.mergeIntoDeviceSlot(target.deviceId);
+    if (res.ok) toast(`已合并并绑定到【${target.deviceLabel}】`);
+    else toast(res.error || '合并失败');
+  });
+  dom.btnCloudCreateSlot.addEventListener('click', async () => {
+    const label = dom.cloudDeviceLabel.value.trim();
+    if (!label) {
+      toast('请先填写一个不重复的本机名称');
+      dom.cloudDeviceLabel.focus();
+      return;
+    }
+    const res = await cloudSync.confirmNewDeviceSlot(label);
+    if (res.ok) {
+      toast(`已创建独立设备存档【${label}】`);
+    } else {
+      toast(res.error || '创建失败');
+      if (res.duplicate) dom.cloudDeviceLabel.focus();
+    }
+  });
   dom.cloudDevicesList.addEventListener('click', async (e) => {
     const btn = e.target instanceof Element ? e.target.closest('button[data-cloud-action]') : null;
     if (!btn) return;
@@ -833,9 +897,10 @@ function init() {
     const label = target ? target.deviceLabel : deviceId;
 
     if (action === 'switch') {
-      if (!window.confirm(`确定将本机切换到【${label}】的存档槽？\n本机当前未同步的本地数据会被替换为该设备存档。`)) return;
+      const skipConfirm = cloudSync.config.slotBound === false && !store.hasMeaningfulProgress();
+      if (!skipConfirm && !window.confirm(`确定将本机切换到【${label}】的存档槽？\n本机当前未同步的本地数据会被替换为该设备存档。`)) return;
       const res = await cloudSync.switchDeviceSlot(deviceId);
-      if (res.ok) toast(`已切换至【${label}】存档槽`);
+      if (res.ok) toast(skipConfirm ? `已绑定【${label}】并恢复进度` : `已切换至【${label}】存档槽`);
       else toast(res.error || '切换失败');
     } else if (action === 'copy') {
       if (!window.confirm(`确定将【${label}】的进度复制到当前设备？\n本机当前存档会被覆盖，且对方设备的云端存档保持不变。`)) return;
@@ -959,9 +1024,16 @@ function init() {
     if (!store.hasMeaningfulProgress()) {
       cloudSync.connect(pairing).then((res) => {
         if (res.ok) {
-          toast(res.action === 'pulled'
-            ? '☁️ 已通过配对链接自动连接云端并恢复存档！'
-            : '☁️ 已通过配对链接绑定为新设备！');
+          if (res.action === 'choose-slot') {
+            openCloudModal();
+            toast('检测到云端已有同类型存档，请选择绑定或新建');
+          } else if (res.action === 'matched-existing') {
+            toast(`☁️ 已自动关联同名存档【${res.matchedDevice ? res.matchedDevice.deviceLabel : ''}】并恢复进度！`);
+          } else {
+            toast(res.action === 'pulled'
+              ? '☁️ 已通过配对链接自动连接云端并恢复存档！'
+              : '☁️ 已通过配对链接绑定为新设备！');
+          }
         } else {
           toast(res.error || '配对链接连接失败，请在云端存档面板重试');
           pendingPairingDeviceId = pairing.deviceId || '';

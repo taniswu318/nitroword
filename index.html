@@ -13,7 +13,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=32">
+  <link rel="stylesheet" href="./style.css?v=33">
 </head>
 <body>
 <div id="app">
@@ -129,7 +129,7 @@
         </div>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.20-21:11:45</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.20-21:58:39</div>
   </section>
 
   <!-- ==================== 赛道主画面 ==================== -->
@@ -488,6 +488,13 @@
           <h4>📱 全部设备存档（<span id="cloud-devices-count">0</span>）</h4>
           <button type="button" class="cloud-inline-btn" id="btn-cloud-refresh-list">刷新列表</button>
         </div>
+        <div class="cloud-slot-choice hidden" id="cloud-slot-choice">
+          <p class="cloud-slot-choice-text" id="cloud-slot-choice-text"></p>
+          <div class="cloud-action-row cloud-wrap-row">
+            <button type="button" class="cloud-inline-btn is-accent hidden" id="btn-cloud-merge-slot">🔀 合并到已有同名存档</button>
+            <button type="button" class="cloud-inline-btn" id="btn-cloud-create-slot">✨ 确认为新设备，新建独立存档</button>
+          </div>
+        </div>
         <div class="cloud-device-list" id="cloud-devices-list"></div>
       </div>
 
@@ -501,7 +508,7 @@
           <button type="button" class="cloud-inline-btn" id="btn-cloud-copy-recovery">🛟 复制本机恢复链接</button>
         </div>
         <p class="cloud-subtext cloud-pair-note">
-          发到微信 / AirDrop 在 iPad 或安卓平板打开即可免输 Token 自动绑定；打开后链接参数会自动从地址栏清除。建议把「本机恢复链接」存进备忘录，即使浏览器清空缓存也能秒恢复。
+          发到微信 / AirDrop 在 iPad 或安卓平板打开即可免输 Token 自动绑定；打开后链接参数会自动从地址栏清除。iPad 添加到主屏幕后本地缓存与 Safari 隔离，重新连接时会自动识别同名设备存档，避免重复新建。建议把「本机恢复链接」存进备忘录，即使浏览器清空缓存也能秒恢复。
         </p>
       </div>
 
@@ -522,6 +529,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=45"></script>
+<script type="module" src="./js/main.js?v=46"></script>
 </body>
 </html>
