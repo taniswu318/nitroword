@@ -21,7 +21,16 @@ import {
   loadPaganiZondaRModel,
   loadJeskoAttackGlbModel,
   loadLegoFxxkGlbModel,
-} from './car-3d-glb-loader.js?v=2';
+} from './car-3d-glb-loader.js?v=3';
+
+const BASE_STUDIO_LIGHTING = {
+  exposure: 1.16,
+  envIntensity: 1.22,
+  hemi: 0.72,
+  key: 2.45,
+  rim: 2.15,
+  sideFill: 0.95,
+};
 
 /* ------------------------------------------------------------------ */
 /* 展厅 3D 车型元数据                                                  */
@@ -35,6 +44,7 @@ export const SHOWROOM_MODELS = {
     name: '蔚来 EP9',
     hint: '拖拽 360° 环视 LMP 低趴碳纤宽体 · 滚轮缩放检视花瓣轮毂与全息座舱细节',
     defaultPaint: 'nio-blue',
+    defaultLighting: 1.0,
     isGlb: true,
     supportsPaint: false,
     supportsSpoilerToggle: false,
@@ -55,6 +65,7 @@ export const SHOWROOM_MODELS = {
     name: '赛博暴龙 GT-X',
     hint: '拖拽 360° 环视清漆曲面 · 滚轮缩放检视卡钳与碳纤尾翼',
     defaultPaint: 'cyber-purple',
+    defaultLighting: 1.0,
   },
   'pagani-zonda-r': {
     id: 'pagani-zonda-r',
@@ -63,6 +74,7 @@ export const SHOWROOM_MODELS = {
     name: '帕加尼 Zonda R',
     hint: '拖拽 360° 环视全裸碳纤单体壳 · 滚轮缩放检视金色锻造轮毂与四出中置排气',
     defaultPaint: 'golden-rex',
+    defaultLighting: 1.0,
     isGlb: true,
     supportsPaint: false,
     supportsSpoilerToggle: false,
@@ -83,6 +95,7 @@ export const SHOWROOM_MODELS = {
     name: '柯尼塞格 Jesko Attack',
     hint: '拖拽 360° 环视珍珠白清漆与碳纤套件 · 支持开关天鹅颈大尾翼与荧光绿卡钳检视',
     defaultPaint: 'titanium-cyan',
+    defaultLighting: 0.74,
     isGlb: true,
     supportsPaint: false,
     supportsSpoilerToggle: true,
@@ -102,6 +115,7 @@ export const SHOWROOM_MODELS = {
     name: '乐高法拉利 FXX K',
     hint: '拖拽 360° 环视乐高机械组 42212 红黑积木结构 · 滚轮缩放检视分体尾翼与四轮旋转',
     defaultPaint: 'golden-rex',
+    defaultLighting: 0.95,
     isGlb: true,
     supportsPaint: false,
     supportsSpoilerToggle: false,
@@ -1640,7 +1654,7 @@ function buildStudioStage(scene, materials, textures) {
   sideFillLight.position.set(-3.2, 2.4, 5.2);
   scene.add(sideFillLight);
 
-  return { stageGroup, neonRing, keyLight, rimLight, sideFillLight };
+  return { stageGroup, neonRing, hemiLight, keyLight, rimLight, sideFillLight };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1845,6 +1859,9 @@ export class HypercarGarage3D {
       flameVisible: options.flameVisible !== false,
       wheelSpinning: Boolean(options.wheelSpinning),
       autoRotate: options.autoRotate !== false,
+      lighting: Number.isFinite(options.lighting)
+        ? THREE.MathUtils.clamp(options.lighting, 0.4, 1.5)
+        : (SHOWROOM_MODELS[requestedModel].defaultLighting ?? 1.0),
     };
 
     this._disposed = false;
@@ -1853,6 +1870,9 @@ export class HypercarGarage3D {
     this._requestedModel = requestedModel;
     this._onModelLoadingChange = typeof options.onModelLoadingChange === 'function'
       ? options.onModelLoadingChange
+      : null;
+    this._onLightingChange = typeof options.onLightingChange === 'function'
+      ? options.onLightingChange
       : null;
     this._clock = new THREE.Clock();
     this._elapsed = 0;
@@ -1942,6 +1962,7 @@ export class HypercarGarage3D {
     if (this.stage.sideFillLight) {
       this.stage.sideFillLight.color.setHex(preset.sideFillColor ?? 0xc084fc);
     }
+    this.setLighting(this.state.lighting);
 
     const initialMeta = SHOWROOM_MODELS[this.state.model];
     if (initialMeta?.isGlb) {
@@ -2024,6 +2045,9 @@ export class HypercarGarage3D {
         preset.flameCore
       );
     }
+
+    // 切换车型时自动套用该车型的推荐默认光照
+    this.setLighting(meta?.defaultLighting ?? 1.0);
   }
 
   setModel(modelId) {
@@ -2162,6 +2186,37 @@ export class HypercarGarage3D {
   setAutoRotate(enabled) {
     this.state.autoRotate = Boolean(enabled);
     this.controls.autoRotate = this.state.autoRotate;
+  }
+
+  setLighting(scale) {
+    const s = THREE.MathUtils.clamp(Number(scale) || 1.0, 0.4, 1.5);
+    this.state.lighting = s;
+    if (this.renderer) {
+      this.renderer.toneMappingExposure = BASE_STUDIO_LIGHTING.exposure * (0.45 + 0.55 * s);
+    }
+    if (this.scene) {
+      this.scene.environmentIntensity = BASE_STUDIO_LIGHTING.envIntensity * s;
+    }
+    if (this.stage?.hemiLight) {
+      this.stage.hemiLight.intensity = BASE_STUDIO_LIGHTING.hemi * s;
+    }
+    if (this.stage?.keyLight) {
+      this.stage.keyLight.intensity = BASE_STUDIO_LIGHTING.key * s;
+    }
+    if (this.stage?.rimLight) {
+      this.stage.rimLight.intensity = BASE_STUDIO_LIGHTING.rim * s;
+    }
+    if (this.stage?.sideFillLight) {
+      this.stage.sideFillLight.intensity = BASE_STUDIO_LIGHTING.sideFill * s;
+    }
+    if (this._onLightingChange) {
+      this._onLightingChange(s);
+    }
+  }
+
+  resetLighting() {
+    const meta = SHOWROOM_MODELS[this.state.model];
+    this.setLighting(meta?.defaultLighting ?? 1.0);
   }
 
   setCameraPreset(presetName) {

@@ -13,7 +13,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=24">
+  <link rel="stylesheet" href="./style.css?v=25">
 </head>
 <body>
 <div id="app">
@@ -123,7 +123,7 @@
         <button type="button" class="ghost-btn danger-btn" id="btn-reset-data">🗑 清除统计数据</button>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.20-17:53:01</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.20-18:09:01</div>
   </section>
 
   <!-- ==================== 赛道主画面 ==================== -->
@@ -305,6 +305,13 @@
           <button type="button" class="s3d-cam-btn" data-s3d-cam="closeup">轮毂微距</button>
         </div>
 
+        <div class="showroom-3d-lighting" role="group" aria-label="影棚光照调节">
+          <span class="s3d-light-label">☀ 光照</span>
+          <input type="range" class="s3d-light-range" id="s3d-lighting-range" min="40" max="150" step="1" value="100" aria-label="影棚光照强度">
+          <span class="s3d-light-val" id="s3d-lighting-val">100%</span>
+          <button type="button" class="s3d-light-reset" id="s3d-lighting-reset" title="恢复当前车型推荐光照" aria-label="恢复当前车型推荐光照">↺</button>
+        </div>
+
         <div class="showroom-3d-dock" role="region" aria-label="3D 展车烤漆与动态开关">
           <div class="s3d-dock-group" role="group" aria-label="3D 车型切换">
             <span class="s3d-dock-label">车型</span>
@@ -391,6 +398,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=39"></script>
+<script type="module" src="./js/main.js?v=40"></script>
 </body>
 </html>

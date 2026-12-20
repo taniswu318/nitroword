@@ -168,6 +168,65 @@
       background: rgba(0, 229, 255, 0.11);
     }
 
+    .lighting-bar {
+      position: fixed;
+      top: 72px;
+      right: 26px;
+      z-index: 10;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--dock-bg);
+      border: 1px solid var(--dock-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      clip-path: var(--cut-dock);
+    }
+
+    .lighting-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .lighting-range {
+      width: 112px;
+      height: 4px;
+      accent-color: var(--arc-cyan);
+      cursor: pointer;
+    }
+
+    .lighting-val {
+      min-width: 38px;
+      text-align: right;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lighting-reset {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+      transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .lighting-reset:hover {
+      color: var(--ink);
+      border-color: var(--arc-cyan);
+      background: rgba(0, 229, 255, 0.12);
+    }
+
     /* 底部极简悬浮控制坞 */
     .control-dock {
       position: fixed;
@@ -383,6 +442,8 @@
     @media (max-width: 820px) {
       .hud-header { top: 14px; left: 14px; }
       .camera-pills { top: 14px; right: 14px; padding: 4px 6px; }
+      .lighting-bar { top: 58px; right: 14px; padding: 5px 8px; gap: 6px; }
+      .lighting-range { width: 86px; }
       .control-dock {
         bottom: 12px;
         padding: 10px 12px;
@@ -414,6 +475,13 @@
     <button type="button" class="cam-btn" data-cam="rear34">车尾扩散</button>
     <button type="button" class="cam-btn" data-cam="closeup">轮毂微距</button>
   </nav>
+
+  <div class="lighting-bar" role="group" aria-label="影棚光照调节">
+    <span class="lighting-label">☀ 光照</span>
+    <input type="range" class="lighting-range" id="lighting-range" min="40" max="150" step="1" value="100" aria-label="影棚光照强度">
+    <span class="lighting-val" id="lighting-val">100%</span>
+    <button type="button" class="lighting-reset" id="lighting-reset" title="恢复当前车型推荐光照" aria-label="恢复当前车型推荐光照">↺</button>
+  </div>
 
   <section class="control-dock" aria-label="车漆与套件控制台">
     <div class="dock-group" role="group" aria-label="车型切换">
@@ -462,7 +530,7 @@
   </section>
 
   <script type="module">
-    import { HypercarGarage3D, SHOWROOM_MODELS } from './js/car-3d-prototype.js?v=18';
+    import { HypercarGarage3D, SHOWROOM_MODELS } from './js/car-3d-prototype.js?v=19';
 
     const params = new URLSearchParams(window.location.search);
     const initialModel = SHOWROOM_MODELS[params.get('model')] ? params.get('model') : 'nio-ep9';
@@ -475,6 +543,15 @@
     const loadingTextEl = document.getElementById('demo-loading-text');
     const paintGroupEl = document.querySelector('[data-paint-group]');
     const spoilerBtn = document.getElementById('btn-spoiler');
+    const lightingRangeEl = document.getElementById('lighting-range');
+    const lightingValEl = document.getElementById('lighting-val');
+    const lightingResetBtn = document.getElementById('lighting-reset');
+
+    function syncLightingUI(scale) {
+      const pct = Math.round((Number(scale) || 1.0) * 100);
+      if (lightingRangeEl) lightingRangeEl.value = String(pct);
+      if (lightingValEl) lightingValEl.textContent = `${pct}%`;
+    }
 
     const garage = new HypercarGarage3D(viewport, {
       model: initialModel,
@@ -483,6 +560,7 @@
       flameVisible: true,
       wheelSpinning: false,
       autoRotate: true,
+      onLightingChange: (scale) => syncLightingUI(scale),
       onModelLoadingChange: (loading, loadingModelId, err) => {
         if (!loadingEl) return;
         if (err) {
@@ -584,6 +662,20 @@
     viewport.addEventListener('pointerdown', () => {
       camBtns.forEach((b) => b.classList.remove('active'));
     });
+
+    // 4. 影棚光照实时调节与恢复当前车型推荐值
+    if (lightingRangeEl) {
+      lightingRangeEl.addEventListener('input', (e) => {
+        const pct = Number(e.target.value) || 100;
+        if (lightingValEl) lightingValEl.textContent = `${pct}%`;
+        garage.setLighting(pct / 100);
+      });
+    }
+    if (lightingResetBtn) {
+      lightingResetBtn.addEventListener('click', () => {
+        garage.resetLighting();
+      });
+    }
   </script>
 </body>
 </html>

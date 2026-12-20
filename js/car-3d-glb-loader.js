@@ -270,7 +270,7 @@ function computeWheelSpecsFromRims(rimMeshes, carRootInvMatrix, config) {
     });
 }
 
-function tuneMaterialForStudio(material, envMapRules, defaultIntensity) {
+function tuneMaterialForStudio(material, envMapRules, defaultIntensity, colorScaleRules) {
   if (!material) return;
   const list = Array.isArray(material) ? material : [material];
   for (const mat of list) {
@@ -280,8 +280,11 @@ function tuneMaterialForStudio(material, envMapRules, defaultIntensity) {
       mat.envMapIntensity = Object.prototype.hasOwnProperty.call(envMapRules, name)
         ? envMapRules[name]
         : defaultIntensity;
-      mat.needsUpdate = true;
     }
+    if (colorScaleRules && mat.color && Object.prototype.hasOwnProperty.call(colorScaleRules, name)) {
+      mat.color.multiplyScalar(colorScaleRules[name]);
+    }
+    mat.needsUpdate = true;
   }
 }
 
@@ -453,6 +456,7 @@ export async function loadShowroomGlbModel(materials, config) {
   const pureWheelMaterials = config.pureWheelMaterials || new Set();
   const tireSubsetMaterials = config.tireSubsetMaterials || new Set();
   const envMapRules = config.envMapRules || {};
+  const colorScaleRules = config.colorScaleRules || null;
   const defaultEnvMapIntensity = config.defaultEnvMapIntensity ?? 0.88;
   const noCastShadowMaterials = config.noCastShadowMaterials || null;
 
@@ -588,7 +592,7 @@ export async function loadShowroomGlbModel(materials, config) {
     for (const mat of mats) {
       if (mat && !seenMaterials.has(mat)) {
         seenMaterials.add(mat);
-        tuneMaterialForStudio(mat, envMapRules, defaultEnvMapIntensity);
+        tuneMaterialForStudio(mat, envMapRules, defaultEnvMapIntensity, colorScaleRules);
       }
     }
   });
@@ -748,20 +752,27 @@ export function loadJeskoAttackGlbModel(materials, options = {}) {
       'glass_lens.001',
       'tiled_grid',
     ]),
+    colorScaleRules: {
+      // 将未指定 baseColorFactor 的 100% 纯白车漆回调至真实珍珠白物理反照率，防止高光裁平
+      'carpaint.002': 0.84,
+      'carpaint_custom01.002': 0.84,
+      'carpaint_custom02.002': 0.84,
+      'carpaint_custom03.002': 0.84,
+    },
     envMapRules: {
-      'carpaint.002': 1.25,
-      carpaint02: 1.25,
-      'carpaint_custom01.002': 1.25,
-      'carpaint_custom02.002': 1.25,
-      'carpaint_custom03.002': 1.25,
-      details_stripe: 1.25,
-      'glass.002': 1.25,
-      'glass_lens.001': 1.25,
-      'rims.002': 1.25,
-      'tiled_carbon.002': 1.05,
-      tiled_carbon_interior: 1.05,
-      'details.002': 1.05,
-      'details_normal.002': 1.05,
+      'carpaint.002': 0.78,
+      carpaint02: 0.90,
+      'carpaint_custom01.002': 0.78,
+      'carpaint_custom02.002': 0.78,
+      'carpaint_custom03.002': 0.78,
+      details_stripe: 1.05,
+      'glass.002': 1.15,
+      'glass_lens.001': 1.15,
+      'rims.002': 1.15,
+      'tiled_carbon.002': 1.0,
+      tiled_carbon_interior: 1.0,
+      'details.002': 1.0,
+      'details_normal.002': 1.0,
       'tires.002': 0.65,
     },
     defaultEnvMapIntensity: 0.92,

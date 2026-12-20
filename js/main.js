@@ -106,6 +106,9 @@ const dom = {
   s3dModelRarity: $('#s3d-model-rarity'),
   s3dModelName: $('#s3d-model-name'),
   s3dModelHint: $('#s3d-model-hint'),
+  s3dLightingRange: $('#s3d-lighting-range'),
+  s3dLightingVal: $('#s3d-lighting-val'),
+  s3dLightingReset: $('#s3d-lighting-reset'),
   garageCar: $('#garage-car'),
   garageEnergy: $('#garage-energy'),
   garageMilestone: $('#garage-milestone'),
@@ -1479,6 +1482,12 @@ let garage3dLoadingPromise = null;
 let garage3dControlsBound = false;
 let garage3dModelsMeta = null;
 
+function syncShowroom3DLightingUI(scale) {
+  const pct = Math.round((Number(scale) || 1.0) * 100);
+  if (dom.s3dLightingRange) dom.s3dLightingRange.value = String(pct);
+  if (dom.s3dLightingVal) dom.s3dLightingVal.textContent = `${pct}%`;
+}
+
 function syncShowroom3DUI(modelId, paintId) {
   if (!dom.garageShowroom3d) return;
   const meta = garage3dModelsMeta && garage3dModelsMeta[modelId];
@@ -1560,6 +1569,19 @@ function bindShowroom3DControls() {
     camBtns.forEach((b) => b.classList.remove('active'));
   });
 
+  if (dom.s3dLightingRange) {
+    dom.s3dLightingRange.addEventListener('input', (e) => {
+      const pct = Number(e.target.value) || 100;
+      if (dom.s3dLightingVal) dom.s3dLightingVal.textContent = `${pct}%`;
+      if (garage3dInstance) garage3dInstance.setLighting(pct / 100);
+    });
+  }
+  if (dom.s3dLightingReset) {
+    dom.s3dLightingReset.addEventListener('click', () => {
+      if (garage3dInstance) garage3dInstance.resetLighting();
+    });
+  }
+
   dom.garageShowroom3d.querySelectorAll('[data-s3d-toggle]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = btn.getAttribute('aria-pressed') !== 'true';
@@ -1601,6 +1623,7 @@ async function enterShowroom3D() {
       }
     }
     syncShowroom3DUI(targetModel, garage3dInstance.state.paint);
+    syncShowroom3DLightingUI(garage3dInstance.state.lighting);
     garage3dInstance.resume();
     requestAnimationFrame(() => garage3dInstance && garage3dInstance.resize());
     return;
@@ -1609,7 +1632,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=18')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=19')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       const paint = SHOWROOM_MODELS[targetModel]?.defaultPaint || defaultPaint;
@@ -1620,6 +1643,7 @@ async function enterShowroom3D() {
         flameVisible: true,
         wheelSpinning: false,
         autoRotate: true,
+        onLightingChange: (scale) => syncShowroom3DLightingUI(scale),
         onModelLoadingChange: (loading, loadingModelId, err) => {
           if (!dom.garage3dLoading) return;
           if (err) {
