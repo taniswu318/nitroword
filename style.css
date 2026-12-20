@@ -1981,7 +1981,8 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   overscroll-behavior: contain;
   align-content: start;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: max-content;
   gap: 16px;
   padding: 4px 8px 28px 4px;
   margin: 0 -8px 0 -4px;
@@ -2011,15 +2012,25 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  height: auto;
   min-height: 152px;
-  padding: 20px 22px;
+  padding: 18px 20px;
   text-align: left;
   color: #fff;
+  cursor: pointer;
+  user-select: none;
   background: linear-gradient(155deg, rgba(24, 22, 54, 0.94), rgba(11, 10, 26, 0.96));
   border: 1.5px solid var(--line);
   border-left: 5px solid rgba(255, 255, 255, 0.25);
   clip-path: var(--cut-sm);
   transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s, background 0.14s;
+}
+.garage-item-card > div {
+  width: 100%;
+  min-width: 0;
 }
 .garage-item-card:hover {
   transform: translateY(-3px);
@@ -2051,8 +2062,11 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  min-width: 0;
 }
 .item-en {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font: 900 14px/1.1 var(--display);
   font-style: italic;
   letter-spacing: 1px;
@@ -2063,8 +2077,11 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   align-items: center;
   gap: 12px;
   margin-top: 10px;
+  min-width: 0;
 }
 .item-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font: 900 22px/1.2 var(--display);
   font-style: italic;
 }
@@ -2072,20 +2089,27 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   margin-top: 8px;
   font: 600 14px/1.5 var(--body);
   color: var(--muted);
-  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .item-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: 16px;
-  padding-top: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+  gap: 6px 10px;
+  margin-top: 14px;
+  padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 .item-state {
-  font: 900 15px/1.2 var(--display);
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 900 14px/1.3 var(--display);
   font-style: italic;
+  overflow-wrap: anywhere;
   color: var(--cyan);
 }
 .garage-item-card.equipped .item-state { color: var(--volt); }
@@ -2127,6 +2151,8 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 .car-palette-dots {
   display: inline-flex;
   gap: 5px;
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 .car-palette-dots span {
   width: 14px;
@@ -2740,7 +2766,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .garage-preview .car-svg { width: min(640px, 94%); max-height: 195px; }
   .garage-hub-grid { grid-template-columns: repeat(2, 1fr); }
   .hub-card, .hub-card.is-cars, .hub-card.is-showroom3d, .hub-card.is-paint { grid-column: span 1; }
-  .garage-sub-grid { grid-template-columns: repeat(2, 1fr); }
+  .garage-sub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 680px) {
@@ -2777,7 +2803,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .plate-desc { font-size: 13px; }
   .garage-hub-grid { grid-template-columns: 1fr; }
   .hub-card.is-cars, .hub-card.is-showroom3d { grid-column: span 1; }
-  .garage-sub-grid { grid-template-columns: 1fr; }
+  .garage-sub-grid { grid-template-columns: minmax(0, 1fr); }
   .showroom-3d-plate { top: 12px; left: 14px; }
   .s3d-model-hint { display: none; }
   .showroom-3d-model-list { top: 76px; left: 12px; width: min(210px, calc(100% - 24px)); }

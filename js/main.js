@@ -1969,7 +1969,7 @@ function renderGarageSub(catId) {
       const previewing = activeCfg.car === c.id && !equipped;
       const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
       const dots = (c.palette || []).map((col) => `<span style="background:${col}"></span>`).join('');
-      return `<button type="button" class="garage-item-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="car" data-id="${c.id}">
+      return `<div role="button" tabindex="0" class="garage-item-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="car" data-id="${c.id}">
         <div>
           <div class="item-top">
             <span class="item-en">${c.en}</span>
@@ -1984,7 +1984,7 @@ function renderGarageSub(catId) {
           <span class="item-state">${formatLockLabel(status, equipped, '点击出战')}</span>
           <span class="car-palette-dots">${dots}</span>
         </div>
-      </button>`;
+      </div>`;
     }).join('');
   } else {
     dom.garageSubGrid.innerHTML = list.map((p) => {
@@ -1993,7 +1993,7 @@ function renderGarageSub(catId) {
       const previewing = activeCfg[catId] === p.id && !equipped;
       const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
       const miniIcon = renderPartMiniIcon(catId, p);
-      return `<button type="button" class="garage-item-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="${catId}" data-id="${p.id}">
+      return `<div role="button" tabindex="0" class="garage-item-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="${catId}" data-id="${p.id}">
         <div>
           <div class="item-top">
             <span class="item-en">${catMeta.en}</span>
@@ -2007,12 +2007,18 @@ function renderGarageSub(catId) {
         <div class="item-footer">
           <span class="item-state">${formatLockLabel(status, equipped, '装车')}</span>
         </div>
-      </button>`;
+      </div>`;
     }).join('');
   }
 
   dom.garageSubGrid.querySelectorAll('[data-cat]').forEach((el) => {
     el.addEventListener('click', () => handleGarageItemAction(el.dataset.cat, el.dataset.id));
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleGarageItemAction(el.dataset.cat, el.dataset.id);
+      }
+    });
   });
 }
 
