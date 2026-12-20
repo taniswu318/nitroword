@@ -15,7 +15,8 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=16';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=17';
+import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=3';
 import { audio } from './audio.js?v=3';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
@@ -118,6 +119,7 @@ const dom = {
   garageMilestone: $('#garage-milestone'),
   resetModal: $('#reset-modal'),
   resetSummary: $('#reset-summary'),
+  resetCloudNote: $('#reset-cloud-note'),
   resetConfirmCheck: $('#reset-confirm-check'),
   btnResetData: $('#btn-reset-data'),
   btnResetCancel: $('#btn-reset-cancel'),
@@ -128,6 +130,36 @@ const dom = {
   purchaseModalSummary: $('#purchase-modal-summary'),
   btnPurchaseCancel: $('#btn-purchase-cancel'),
   btnPurchaseConfirm: $('#btn-purchase-confirm'),
+  btnCloudSync: $('#btn-cloud-sync'),
+  cloudStatusDot: $('#cloud-status-dot'),
+  cloudStatusText: $('#cloud-status-text'),
+  cloudModal: $('#cloud-modal'),
+  btnCloudClose: $('#btn-cloud-close'),
+  cloudModalDot: $('#cloud-modal-dot'),
+  cloudModalStatus: $('#cloud-modal-status'),
+  cloudLastSync: $('#cloud-last-sync'),
+  btnCloudSyncNow: $('#btn-cloud-sync-now'),
+  cloudDeviceLabel: $('#cloud-device-label'),
+  btnCloudRename: $('#btn-cloud-rename'),
+  cloudDeviceIdBadge: $('#cloud-device-id-badge'),
+  cloudPairingNotice: $('#cloud-pairing-notice'),
+  cloudConfigDetails: $('#cloud-config-details'),
+  cloudConfigSummaryHint: $('#cloud-config-summary-hint'),
+  cloudTokenInput: $('#cloud-token-input'),
+  btnCloudToggleToken: $('#btn-cloud-toggle-token'),
+  cloudGistInput: $('#cloud-gist-input'),
+  btnCloudConnect: $('#btn-cloud-connect'),
+  btnCloudDisconnect: $('#btn-cloud-disconnect'),
+  cloudDevicesSection: $('#cloud-devices-section'),
+  cloudDevicesCount: $('#cloud-devices-count'),
+  btnCloudRefreshList: $('#btn-cloud-refresh-list'),
+  cloudDevicesList: $('#cloud-devices-list'),
+  cloudPairSection: $('#cloud-pair-section'),
+  btnCloudCopyPair: $('#btn-cloud-copy-pair'),
+  btnCloudCopyRecovery: $('#btn-cloud-copy-recovery'),
+  btnBackupExport: $('#btn-backup-export'),
+  btnBackupImport: $('#btn-backup-import'),
+  cloudImportFile: $('#cloud-import-file'),
 };
 
 /* ------------------------------------------------------------------ */
@@ -137,6 +169,7 @@ const dom = {
 const clock = new Clock();
 const tweens = new TweenManager();
 const store = new Store();
+const cloudSync = new CloudSyncManager(store);
 const hp = new HPState();
 const comboWin = new ComboWindow();
 const cat = new CAT();
@@ -367,9 +400,200 @@ function initFullscreenControls() {
   syncFullscreenButtons();
 }
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatSyncTime(ts) {
+  if (!ts || ts <= 0) return '尚未同步';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '尚未同步';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+async function copyTextWithFallback(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // 回退到 textarea 复制（兼容 iPadOS Safari / 非安全上下文）
+    }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.top = '-9999px';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+function applyStoreToUI() {
+  const settings = store.settings;
+  $('#set-sound').checked = settings.sound;
+  $('#set-voice').checked = settings.voice;
+  $('#set-motion').checked = settings.motion;
+  audio.setEnabled(settings.sound);
+  audio.setVoiceEnabled(settings.voice);
+  document.body.classList.toggle('no-motion', !settings.motion);
+  titleCar.setConfig(store.equipped);
+  raceCar.setConfig(store.equipped);
+  garageCar.setConfig(store.equipped);
+  S.previewConfig = { ...store.equipped };
+  refreshTitle();
+  if (S.screen === 'garage') renderGarage();
+}
+
+function renderCloudFooterStatus(snap = cloudSync.getSnapshot()) {
+  if (!dom.btnCloudSync || !dom.cloudStatusDot || !dom.cloudStatusText) return;
+  dom.cloudStatusDot.className = `cloud-dot ${snap.status}`;
+  dom.btnCloudSync.classList.toggle('is-error', snap.status === 'error');
+  dom.btnCloudSync.classList.toggle('is-ok', snap.status === 'ok');
+
+  if (!snap.configured) {
+    dom.cloudStatusText.textContent = '云端存档 · 未开启';
+  } else if (snap.status === 'syncing') {
+    dom.cloudStatusText.textContent = '云端同步中…';
+  } else if (snap.status === 'pending') {
+    dom.cloudStatusText.textContent = `待上传 · ${snap.config.deviceLabel}`;
+  } else if (snap.status === 'error') {
+    dom.cloudStatusText.textContent = '同步失败 · 点击查看';
+  } else {
+    dom.cloudStatusText.textContent = `云端存档 · ${snap.config.deviceLabel}`;
+  }
+}
+
+function renderCloudDevicesList(snap) {
+  if (!dom.cloudDevicesList || !dom.cloudDevicesCount) return;
+  const devices = snap.remoteDevices || [];
+  dom.cloudDevicesCount.textContent = String(devices.length);
+  if (!devices.length) {
+    dom.cloudDevicesList.innerHTML = '<div class="cloud-device-empty">暂未读取到云端设备文件，点击「刷新列表」重试。</div>';
+    return;
+  }
+  const canDelete = devices.length > 1;
+  dom.cloudDevicesList.innerHTML = devices.map((dev) => {
+    const isCurrent = dev.deviceId === snap.config.deviceId;
+    const label = escapeHtml(dev.deviceLabel || dev.deviceId);
+    const platform = escapeHtml(dev.platform || '设备');
+    const idAttr = escapeHtml(dev.deviceId);
+    const s = dev.summary || {};
+    const timeText = formatSyncTime(dev.updatedAt);
+    const actions = isCurrent
+      ? ''
+      : `
+        <div class="cloud-dev-actions">
+          <button type="button" class="cloud-inline-btn is-accent" data-cloud-action="switch" data-device-id="${idAttr}">切换到此设备槽</button>
+          <button type="button" class="cloud-inline-btn" data-cloud-action="copy" data-device-id="${idAttr}">复制进度到本机</button>
+          ${canDelete ? `<button type="button" class="cloud-inline-btn is-danger" data-cloud-action="delete" data-device-id="${idAttr}">删除</button>` : ''}
+        </div>
+      `;
+    return `
+      <div class="cloud-device-card ${isCurrent ? 'is-current' : ''}">
+        <div class="cloud-dev-head">
+          <div class="cloud-dev-title">
+            <span>${label}</span>
+            ${isCurrent ? '<span class="cloud-dev-pill">当前设备</span>' : ''}
+            <span class="cloud-dev-platform">${platform}</span>
+          </div>
+          <span class="cloud-dev-time">更新：${timeText}</span>
+        </div>
+        <div class="cloud-dev-stats">
+          通关 ${s.clearedCount || 0}/${TOTAL_STAGES} 关 · 已认 ${s.knownWordCount || 0} 词 · 词汇量 ${s.bestVocab || 0} · ⚡${s.energy || 0} EP · 车库 ${s.unlockedCarsCount || 1} 车
+        </div>
+        ${actions}
+      </div>
+    `;
+  }).join('');
+}
+
+function renderCloudModal(snap = cloudSync.getSnapshot()) {
+  if (!dom.cloudModal) return;
+  dom.cloudModalDot.className = `cloud-dot ${snap.status}`;
+  dom.cloudModalStatus.textContent = snap.statusMessage || (snap.configured ? '已绑定云端存档' : '未开启云端同步');
+  dom.cloudLastSync.textContent = snap.configured
+    ? `上次同步：${formatSyncTime(snap.config.lastSyncAt)} · Gist: ${snap.config.gistId.slice(0, 8)}…`
+    : '仅保存在当前浏览器本地';
+
+  dom.btnCloudSyncNow.classList.toggle('hidden', !snap.configured);
+  dom.btnCloudSyncNow.disabled = snap.status === 'syncing';
+  dom.btnCloudConnect.disabled = snap.status === 'syncing';
+  dom.btnCloudRefreshList.disabled = snap.status === 'syncing';
+  dom.btnCloudDisconnect.classList.toggle('hidden', !snap.configured);
+  dom.cloudDevicesSection.classList.toggle('hidden', !snap.configured);
+  dom.cloudPairSection.classList.toggle('hidden', !snap.configured);
+  dom.cloudConfigSummaryHint.textContent = snap.configured ? '已绑定（点击展开修改）' : '未绑定';
+
+  if (document.activeElement !== dom.cloudDeviceLabel) {
+    dom.cloudDeviceLabel.value = snap.config.deviceLabel || '';
+  }
+  dom.cloudDeviceIdBadge.textContent = buildDeviceFilename(snap.config.deviceId);
+  renderCloudDevicesList(snap);
+}
+
+function openCloudModal({ prefillPairing = null } = {}) {
+  const snap = cloudSync.getSnapshot();
+  renderCloudModal(snap);
+  dom.cloudGistInput.value = prefillPairing ? (prefillPairing.gistId || '') : (snap.config.gistId || '');
+  dom.cloudTokenInput.value = prefillPairing ? (prefillPairing.token || '') : '';
+  dom.cloudTokenInput.type = 'password';
+  dom.btnCloudToggleToken.textContent = '显示';
+  dom.cloudTokenInput.placeholder = (!prefillPairing && snap.config.hasToken)
+    ? '已保存 Token（留空保持不变）'
+    : 'ghp_... 或 github_pat_...';
+  if (prefillPairing && prefillPairing.deviceLabel) {
+    dom.cloudDeviceLabel.value = prefillPairing.deviceLabel;
+  }
+  dom.cloudConfigDetails.open = !snap.configured || Boolean(prefillPairing);
+  if (prefillPairing) {
+    dom.cloudPairingNotice.textContent =
+      '检测到配对链接参数，但本机已有学习进度。为防止意外覆盖，请确认上方信息后点击「连接并同步」（默认按本机设备独立存档）。';
+    dom.cloudPairingNotice.classList.remove('hidden');
+  } else {
+    dom.cloudPairingNotice.classList.add('hidden');
+  }
+  dom.cloudModal.classList.remove('hidden');
+  if (snap.configured && !prefillPairing && !snap.remoteDevices.length) {
+    cloudSync.refreshDevices();
+  }
+}
+
+function closeCloudModal() {
+  if (!dom.cloudModal) return;
+  dom.cloudModal.classList.add('hidden');
+  dom.cloudPairingNotice.classList.add('hidden');
+}
+
 function init() {
   preventBrowserZoom();
   initFullscreenControls();
+  cloudSync.onProfileApplied = () => applyStoreToUI();
+  cloudSync.subscribe((snap) => {
+    renderCloudFooterStatus(snap);
+    if (dom.cloudModal && !dom.cloudModal.classList.contains('hidden')) {
+      renderCloudModal(snap);
+    }
+  });
+  cloudSync.bindLifecycleEvents();
+  renderCloudFooterStatus();
   const settings = store.settings;
   $('#set-sound').checked = settings.sound;
   $('#set-voice').checked = settings.voice;
@@ -455,6 +679,9 @@ function init() {
   const openResetModal = () => {
     dom.resetSummary.textContent =
       `当前存档：已认识 ${(store.knownWordCount || 0).toLocaleString('en-US')} 词 · 已通 ${store.clearedCount || 0}/${TOTAL_STAGES} 关 · 最高词汇量 ${(store.data.bestVocab || 0).toLocaleString('en-US')} 词 · 能量 ${(store.energy || 0).toLocaleString('en-US')} EP`;
+    if (dom.resetCloudNote) {
+      dom.resetCloudNote.classList.toggle('hidden', !cloudSync.isConfigured);
+    }
     dom.resetConfirmCheck.checked = false;
     dom.btnResetConfirm.disabled = true;
     dom.resetModal.classList.remove('hidden');
@@ -515,8 +742,188 @@ function init() {
     }
   });
 
+  let pendingPairingDeviceId = '';
+  const openCloudFromButton = () => {
+    pendingPairingDeviceId = '';
+    openCloudModal();
+  };
+  dom.btnCloudSync.addEventListener('click', openCloudFromButton);
+  dom.btnCloudClose.addEventListener('click', closeCloudModal);
+  dom.cloudModal.addEventListener('click', (e) => {
+    if (e.target === dom.cloudModal) closeCloudModal();
+  });
+  dom.btnCloudToggleToken.addEventListener('click', () => {
+    const isPwd = dom.cloudTokenInput.type === 'password';
+    dom.cloudTokenInput.type = isPwd ? 'text' : 'password';
+    dom.btnCloudToggleToken.textContent = isPwd ? '隐藏' : '显示';
+  });
+  dom.btnCloudConnect.addEventListener('click', async () => {
+    const enteredToken = dom.cloudTokenInput.value.trim();
+    const token = enteredToken || cloudSync.config.token;
+    const gistId = dom.cloudGistInput.value.trim();
+    const deviceLabel = dom.cloudDeviceLabel.value.trim();
+    if (!token) {
+      toast('请先粘贴 GitHub Token');
+      dom.cloudTokenInput.focus();
+      return;
+    }
+    const res = await cloudSync.connect({
+      token,
+      gistId,
+      deviceLabel,
+      deviceId: pendingPairingDeviceId || undefined,
+    });
+    if (res.ok) {
+      pendingPairingDeviceId = '';
+      dom.cloudPairingNotice.classList.add('hidden');
+      dom.cloudTokenInput.value = '';
+      dom.cloudTokenInput.placeholder = '已保存 Token（留空保持不变）';
+      dom.cloudGistInput.value = res.gistId || '';
+      dom.cloudConfigDetails.open = false;
+      if (res.created) toast('☁️ 已自动创建私有 Gist 并上传本机存档！');
+      else if (res.action === 'pulled') toast('☁️ 已连接并恢复云端存档！');
+      else if (res.action === 'merged') toast('☁️ 已连接并智能合并双端进度！');
+      else toast('☁️ 已成功连接 GitHub Gist 云端存档！');
+    } else {
+      toast(res.error || '连接失败，请检查 Token 与网络');
+    }
+  });
+  dom.btnCloudSyncNow.addEventListener('click', async () => {
+    const res = await cloudSync.syncNow();
+    if (res.ok) {
+      if (res.action === 'pulled') toast('已拉取本机最新云端存档');
+      else if (res.action === 'merged') toast('已智能合并双端进度并同步');
+      else if (res.action === 'pushed') toast('已上传本机最新进度至云端');
+      else toast('云端存档已是最新');
+    } else {
+      toast(res.error || '同步失败');
+    }
+  });
+  dom.btnCloudRename.addEventListener('click', async () => {
+    const nextLabel = dom.cloudDeviceLabel.value.trim();
+    if (!nextLabel) {
+      toast('设备名称不能为空');
+      return;
+    }
+    const res = await cloudSync.renameDevice(nextLabel);
+    if (res.ok) toast(`本机名称已更新为【${nextLabel}】`);
+    else toast(res.error || '设备名更新失败');
+  });
+  dom.btnCloudDisconnect.addEventListener('click', () => {
+    if (!window.confirm('确认断开云端连接？本地存档不会被删除，但不再自动同步。')) return;
+    cloudSync.disconnect();
+    dom.cloudTokenInput.value = '';
+    dom.cloudGistInput.value = '';
+    dom.cloudConfigDetails.open = true;
+    renderCloudModal();
+    toast('已断开云端连接（本地数据已保留）');
+  });
+  dom.btnCloudRefreshList.addEventListener('click', async () => {
+    const res = await cloudSync.refreshDevices();
+    if (res.ok) toast(`已刷新，共 ${res.remoteDevices.length} 个设备存档`);
+    else toast(res.error || '刷新失败');
+  });
+  dom.cloudDevicesList.addEventListener('click', async (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('button[data-cloud-action]') : null;
+    if (!btn) return;
+    const action = btn.dataset.cloudAction;
+    const deviceId = btn.dataset.deviceId;
+    if (!deviceId) return;
+    const target = cloudSync.remoteDevices.find((d) => d.deviceId === deviceId);
+    const label = target ? target.deviceLabel : deviceId;
+
+    if (action === 'switch') {
+      if (!window.confirm(`确定将本机切换到【${label}】的存档槽？\n本机当前未同步的本地数据会被替换为该设备存档。`)) return;
+      const res = await cloudSync.switchDeviceSlot(deviceId);
+      if (res.ok) toast(`已切换至【${label}】存档槽`);
+      else toast(res.error || '切换失败');
+    } else if (action === 'copy') {
+      if (!window.confirm(`确定将【${label}】的进度复制到当前设备？\n本机当前存档会被覆盖，且对方设备的云端存档保持不变。`)) return;
+      const res = await cloudSync.copyFromDeviceSlot(deviceId);
+      if (res.ok) toast(`已将【${label}】进度复制到本机`);
+      else toast(res.error || '复制失败');
+    } else if (action === 'delete') {
+      if (!window.confirm(`确定从云端删除【${label}】的存档文件？\n此操作会影响该设备（但仍可在 GitHub Gist 历史记录中找回）。`)) return;
+      const res = await cloudSync.deleteDeviceSlot(deviceId);
+      if (res.ok) toast(`已删除【${label}】的云端存档`);
+      else toast(res.error || '删除失败');
+    }
+  });
+  dom.btnCloudCopyPair.addEventListener('click', async () => {
+    const link = cloudSync.buildPairingLink({ includeDevice: false });
+    if (!link) { toast('请先连接 GitHub Gist'); return; }
+    const ok = await copyTextWithFallback(link);
+    toast(ok ? '已复制新设备配对链接（含 Token，请仅发给家人）' : '复制失败，请检查浏览器剪贴板权限');
+  });
+  dom.btnCloudCopyRecovery.addEventListener('click', async () => {
+    const link = cloudSync.buildPairingLink({ includeDevice: true });
+    if (!link) { toast('请先连接 GitHub Gist'); return; }
+    const ok = await copyTextWithFallback(link);
+    toast(ok ? '已复制本机恢复链接，建议收藏进备忘录' : '复制失败，请检查浏览器剪贴板权限');
+  });
+  dom.btnBackupExport.addEventListener('click', () => {
+    const profile = store.exportProfile();
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const dateTag = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+    const safeLabel = (cloudSync.config.deviceLabel || 'device').replace(/[\\/:*?"<>|\s]+/g, '-');
+    const payload = {
+      format: 'nitroword-cloud-save',
+      version: 1,
+      deviceId: cloudSync.config.deviceId,
+      deviceLabel: cloudSync.config.deviceLabel,
+      platform: cloudSync.config.platform,
+      updatedAt: profile.updatedAt || Date.now(),
+      profile,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nitroword-${safeLabel}-${dateTag}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('已导出本地 JSON 存档备份');
+  });
+  dom.btnBackupImport.addEventListener('click', () => {
+    dom.cloudImportFile.value = '';
+    dom.cloudImportFile.click();
+  });
+  dom.cloudImportFile.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const rawProfile = (parsed && parsed.profile && typeof parsed.profile === 'object') ? parsed.profile : parsed;
+      if (!rawProfile || typeof rawProfile !== 'object') {
+        throw new Error('无效的 JSON 结构');
+      }
+      const previewInfo = [
+        Array.isArray(rawProfile.clearedStages) ? `通关 ${rawProfile.clearedStages.length} 关` : null,
+        Array.isArray(rawProfile.knownWords) ? `已认 ${rawProfile.knownWords.length} 词` : null,
+        typeof rawProfile.energy === 'number' ? `⚡${rawProfile.energy} EP` : null,
+      ].filter(Boolean).join(' · ');
+      const promptMsg = previewInfo
+        ? `确认导入该存档并覆盖当前本机进度？（${previewInfo}）`
+        : '确认导入该 JSON 文件并覆盖当前本机进度？';
+      if (!window.confirm(promptMsg)) return;
+      store.importProfile(rawProfile, { silent: false, preserveUpdatedAt: false, reason: 'import' });
+      applyStoreToUI();
+      toast('已成功导入本地 JSON 存档！');
+    } catch {
+      toast('导入失败：请选择有效的 NitroWord JSON 存档文件');
+    }
+  });
+
   window.addEventListener('resize', () => { if (S.screen === 'race') resizeCanvases(); });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dom.cloudModal && !dom.cloudModal.classList.contains('hidden')) {
+      closeCloudModal();
+      return;
+    }
     if (e.key === 'Escape' && !dom.purchaseModal.classList.contains('hidden')) {
       closePurchaseModal();
       return;
@@ -546,6 +953,28 @@ function init() {
   refreshTitle();
   showScreen('title');
   setTimeout(() => { loadExtendedVocab(); }, 250);
+
+  const pairing = cloudSync.consumePairingHash();
+  if (pairing) {
+    if (!store.hasMeaningfulProgress()) {
+      cloudSync.connect(pairing).then((res) => {
+        if (res.ok) {
+          toast(res.action === 'pulled'
+            ? '☁️ 已通过配对链接自动连接云端并恢复存档！'
+            : '☁️ 已通过配对链接绑定为新设备！');
+        } else {
+          toast(res.error || '配对链接连接失败，请在云端存档面板重试');
+          pendingPairingDeviceId = pairing.deviceId || '';
+          openCloudModal({ prefillPairing: pairing });
+        }
+      });
+    } else {
+      pendingPairingDeviceId = pairing.deviceId || '';
+      openCloudModal({ prefillPairing: pairing });
+    }
+  } else if (cloudSync.isConfigured) {
+    cloudSync.syncNow();
+  }
 }
 
 function renderZoneAndStages() {

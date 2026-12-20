@@ -371,6 +371,7 @@ const LEGACY_PAINT_MAP = {};
 
 export const DEFAULT_PROFILE = () => ({
   schemaVersion: SCHEMA_VERSION,
+  updatedAt: 0,
   bestVocab: 0,
   bestHP: 100,
   bestScore: 0,
@@ -502,6 +503,9 @@ export function migrateProfile(raw) {
     wrongPool,
     settings: { ...def.settings, ...(raw.settings || {}) },
     schemaVersion: SCHEMA_VERSION,
+    updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) && raw.updatedAt > 0
+      ? Math.floor(raw.updatedAt)
+      : 0,
   };
 }
 
@@ -512,7 +516,14 @@ export function getItemMeta(cat, id) {
 
 export class Store {
   constructor() {
+    this._saveListeners = new Set();
     this.data = this.load();
+  }
+
+  onSave(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this._saveListeners.add(listener);
+    return () => this._saveListeners.delete(listener);
   }
 
   load() {
@@ -527,12 +538,48 @@ export class Store {
     }
   }
 
-  save() {
+  save({ touch = true, silent = false, reason = 'mutation' } = {}) {
+    if (touch) this.data.updatedAt = Date.now();
     try {
       localStorage.setItem(KEY, JSON.stringify(this.data));
     } catch (err) {
       console.warn('[Store] 存档写入失败：', err);
     }
+    if (!silent) {
+      for (const listener of this._saveListeners) {
+        try {
+          listener(this.data, { reason });
+        } catch (err) {
+          console.warn('[Store] save listener 执行异常：', err);
+        }
+      }
+    }
+  }
+
+  hasMeaningfulProgress() {
+    return (
+      (this.data.totalQuestions || 0) > 0
+      || (this.data.clearedStages || []).length > 0
+      || (this.data.knownWords || []).length > 0
+      || (this.data.energy || 0) > 0
+      || (this.data.unlockedCars || []).length > 1
+    );
+  }
+
+  exportProfile() {
+    const cloned = JSON.parse(JSON.stringify(this.data));
+    cloned.updatedAt = cloned.updatedAt > 0 ? cloned.updatedAt : Date.now();
+    return cloned;
+  }
+
+  importProfile(raw, { silent = false, preserveUpdatedAt = true, reason = 'import' } = {}) {
+    const migrated = migrateProfile(raw);
+    if (!preserveUpdatedAt || !migrated.updatedAt) {
+      migrated.updatedAt = Date.now();
+    }
+    this.data = migrated;
+    this.save({ touch: false, silent, reason });
+    return this.data;
   }
 
   /* -------------------------- 能量点与关卡进度 -------------------------- */
@@ -698,10 +745,10 @@ export class Store {
 
   get settings() { return this.data.settings; }
 
-  reset({ keepSettings = true } = {}) {
+  reset({ keepSettings = true, silent = false } = {}) {
     const prevSettings = keepSettings ? { ...this.data.settings } : null;
     this.data = DEFAULT_PROFILE();
     if (prevSettings) this.data.settings = { ...this.data.settings, ...prevSettings };
-    this.save();
+    this.save({ touch: true, silent, reason: 'reset' });
   }
 }
