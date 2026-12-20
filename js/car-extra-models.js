@@ -924,4 +924,221 @@ export const EXTRA_CAR_BLUEPRINTS = {
       `;
     },
   },
+
+  /* 14. 帕加尼 Zonda R (pagani-zonda-r) —— 全裸碳纤维单体壳终极赛道怪兽 */
+  'pagani-zonda-r': {
+    rearWheel: { x: 112, y: 143, r: 30 },
+    frontWheel: { x: 334, y: 144, r: 29 },
+    exhaust: { x: 46, y: 118 },
+    engine: { x: 174, y: 94 },
+    spoilerMount: { x: 64, y: 92 },
+    underGlow: { x1: 78, x2: 374, y: 152 },
+    drawBody(u, p) {
+      return `
+        <defs>
+          <!-- 全裸暗碳纤维单体壳底色渐变 -->
+          <linearGradient id="${u}-zonda-carbon-base" x1="0.1" y1="0" x2="0.2" y2="1">
+            <stop offset="0%" stop-color="#3c424d" stop-opacity="0.92"/>
+            <stop offset="32%" stop-color="#1e222a" stop-opacity="0.92"/>
+            <stop offset="68%" stop-color="#11141a" stop-opacity="0.94"/>
+            <stop offset="100%" stop-color="#07090d" stop-opacity="0.96"/>
+          </linearGradient>
+          <!-- 赛车镀膜玻璃座舱渐变 -->
+          <linearGradient id="${u}-zonda-glass" x1="0.15" y1="0" x2="0.35" y2="1">
+            <stop offset="0%" stop-color="#d7e6f5" stop-opacity="0.88"/>
+            <stop offset="34%" stop-color="#64748b" stop-opacity="0.72"/>
+            <stop offset="72%" stop-color="#1e293b" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="#0b1018" stop-opacity="0.96"/>
+          </linearGradient>
+          <!-- 标志性赛道鎏金拉花渐变 -->
+          <linearGradient id="${u}-zonda-gold" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#fde68a"/>
+            <stop offset="45%" stop-color="#d4a024"/>
+            <stop offset="100%" stop-color="#f5c542"/>
+          </linearGradient>
+          <!-- 车体下沿 sculpted 阴影渐变 -->
+          <linearGradient id="${u}-zonda-lower-shade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(0,0,0,0)"/>
+            <stop offset="100%" stop-color="rgba(0,0,0,0.52)"/>
+          </linearGradient>
+        </defs>
+
+        <!-- 突出车尾的大尺寸碳纤维后扩散器（含多片竖向导流立鳍） -->
+        <path d="M 42 128 L 49 125 L 78 126 L 82 149 L 44 148 C 41 143, 41 134, 42 128 Z"
+              fill="#12151c" stroke="#3f4654" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M 42 128 L 49 125 L 78 126 L 82 149 L 44 148 C 41 143, 41 134, 42 128 Z"
+              fill="url(#${u}-carbon)" opacity="0.7"/>
+        <path d="M 45 144 L 80 145 M 48 130 L 49 147 M 58 131 L 60 147 M 68 131 L 70 148"
+              fill="none" stroke="#2c3340" stroke-width="1.15"/>
+
+        <!-- 全段碳纤维侧裙、底梁与锐利低趴前铲（Front Splitter） -->
+        <path d="M 78 148 L 146 150 L 304 150 L 372 149 L 424 146 L 422 141 L 392 138 L 368 134 L 78 134 Z"
+              fill="#11141a" stroke="#3b4250" stroke-width="0.95" stroke-linejoin="round"/>
+        <path d="M 78 148 L 146 150 L 304 150 L 372 149 L 424 146 L 422 141 L 392 138 L 368 134 L 78 134 Z"
+              fill="url(#${u}-carbon)" opacity="0.68"/>
+        <!-- 前铲侧端板与双层前保险杠风刀（Canards） -->
+        <path d="M 374 148 L 386 147 L 390 132 L 382 134 Z" fill="#181c24" stroke="#4b5563" stroke-width="0.8"/>
+        <path d="M 398 133 L 418 130 L 421 135 L 401 138 Z" fill="#1c2029" stroke="#64748b" stroke-width="0.7"/>
+        <path d="M 382 126 L 404 121 L 407 125 L 386 130 Z" fill="#1a1e26" stroke="#4b5563" stroke-width="0.65"/>
+
+        <!-- 车顶潜望式碳纤维进气道（Roof Scoop，从引擎舱脊背弧形延伸至座舱顶前） -->
+        <path d="M 148 80
+                 C 172 60, 208 49, 250 49
+                 L 268 50
+                 C 271 50, 272 54, 269 57
+                 L 254 58
+                 C 220 57, 194 64, 172 80 Z"
+              fill="url(#${u}-zonda-carbon-base)" stroke="#64748b" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M 148 80 C 172 60, 208 49, 250 49 L 268 50 C 271 50, 272 54, 269 57 L 254 58 C 220 57, 194 64, 172 80 Z"
+              fill="url(#${u}-carbon)" opacity="0.65"/>
+        <!-- 潜望风道顶部金属高光线与前方黑洞进气口 -->
+        <path d="M 164 72 C 188 56, 218 51, 262 51" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="1.1" stroke-linecap="round"/>
+        <rect x="266" y="51" width="4" height="5.5" rx="1" fill="#05070b" stroke="#94a3b8" stroke-width="0.6"/>
+
+        <!-- 主车身底层：透出用户所选涂装色相 -->
+        <path d="M 48 135
+                 L 50 116
+                 C 53 102, 68 92, 92 89
+                 C 118 84, 138 86, 158 88
+                 C 178 72, 206 58, 240 57
+                 C 264 56, 286 70, 306 90
+                 C 322 86, 338 84, 356 87
+                 C 380 91, 404 103, 417 119
+                 L 418 136
+                 L 404 143
+                 L 368 145
+                 A 34 34 0 0 0 300 145
+                 L 146 145
+                 A 34 34 0 0 0 78 145
+                 L 50 140 Z"
+              fill="url(#${u}-paint)" stroke="rgba(255,255,255,0.42)" stroke-width="1.2" stroke-linejoin="round"/>
+
+        <!-- 全裸碳纤维主壳覆盖层（高不透明度暗碳纤，换漆时保留裸碳基因并微微泛出漆色） -->
+        <path d="M 48 135
+                 L 50 116
+                 C 53 102, 68 92, 92 89
+                 C 118 84, 138 86, 158 88
+                 C 178 72, 206 58, 240 57
+                 C 264 56, 286 70, 306 90
+                 C 322 86, 338 84, 356 87
+                 C 380 91, 404 103, 417 119
+                 L 418 136
+                 L 404 143
+                 L 368 145
+                 A 34 34 0 0 0 300 145
+                 L 146 145
+                 A 34 34 0 0 0 78 145
+                 L 50 140 Z"
+              fill="url(#${u}-zonda-carbon-base)" opacity="0.82"/>
+        <path d="M 48 135
+                 L 50 116
+                 C 53 102, 68 92, 92 89
+                 C 118 84, 138 86, 158 88
+                 C 178 72, 206 58, 240 57
+                 C 264 56, 286 70, 306 90
+                 C 322 86, 338 84, 356 87
+                 C 380 91, 404 103, 417 119
+                 L 418 136
+                 L 404 143
+                 L 368 145
+                 A 34 34 0 0 0 300 145
+                 L 146 145
+                 A 34 34 0 0 0 78 145
+                 L 50 140 Z"
+              fill="url(#${u}-carbon)" opacity="0.58"/>
+
+        <!-- 后轮拱前上方独立碳纤侧进气罩（Rear Fender Scoop Pod） -->
+        <path d="M 136 86 C 142 80, 158 78, 174 82 L 172 90 L 138 91 Z"
+              fill="#191d26" stroke="#475569" stroke-width="0.9" stroke-linejoin="round"/>
+        <path d="M 171 82.5 L 175 83 L 174 89 L 170 89 Z" fill="#06080d"/>
+
+        <!-- 下车体暗影雕塑层与清漆径向高光层 -->
+        <path d="M 52 120 L 414 122 L 412 141 L 368 145 A 34 34 0 0 0 300 145 L 146 145 A 34 34 0 0 0 78 145 L 50 140 Z"
+              fill="url(#${u}-zonda-lower-shade)"/>
+        <path d="M 54 112 C 66 93, 98 86, 138 88 L 160 88 C 180 68, 212 56, 250 58 C 276 62, 296 76, 310 91 C 334 84, 374 86, 408 111 L 414 121 L 54 121 Z"
+              fill="url(#${u}-spec)" opacity="0.62"/>
+
+        <!-- 车肩连续高光折线与清漆反光带 -->
+        <path d="M 56 112 C 74 92, 108 86, 138 91 C 194 98, 260 98, 304 94 C 330 84, 368 87, 402 112"
+              fill="none" stroke="rgba(235,242,255,0.44)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M 150 112 C 202 110, 254 110, 298 116"
+              fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.1" stroke-linecap="round"/>
+
+        <!-- 标志性水滴座舱侧窗 + 后三角饰板金属圆形油箱盖 + 赛车推拉通风小窗 -->
+        <path d="M 180 86
+                 C 192 72, 216 61, 244 60
+                 C 268 60, 286 72, 298 90
+                 L 210 91
+                 C 198 91, 188 89, 180 86 Z"
+              fill="#151921" stroke="#64748b" stroke-width="1" stroke-linejoin="round"/>
+        <!-- 侧窗玻璃主体 -->
+        <path d="M 212 89
+                 C 214 75, 224 64, 245 64
+                 C 266 64, 282 74, 292 89 Z"
+              fill="url(#${u}-zonda-glass)" stroke="#cbd5e1" stroke-width="1.2" stroke-linejoin="round"/>
+        ${glassSheen('224,66 244,65 228,88 216,88', '250,66 260,69 246,88 236,88')}
+        <!-- 赛车专用 Lexan 推拉式通风小窗框 -->
+        <rect x="228" y="72" width="38" height="11.5" rx="1.6" fill="rgba(226,238,255,0.22)" stroke="#e2e8f0" stroke-width="0.9"/>
+        <line x1="247" y1="72" x2="247" y2="83.5" stroke="#cbd5e1" stroke-width="0.9"/>
+        <rect x="255" y="76.5" width="3" height="2.6" rx="0.5" fill="#94a3b8"/>
+        <!-- 侧窗后方三角碳纤板上的标志性圆形铝制油箱盖 -->
+        <circle cx="198" cy="76.5" r="4.2" fill="#cbd5e1" stroke="#334155" stroke-width="0.9"/>
+        <circle cx="198" cy="76.5" r="2.1" fill="#1e293b"/>
+        <!-- 侧窗内隐约红色防滚架/座椅头枕点缀 -->
+        <path d="M 220 88 L 222 81 L 228 81 L 230 88 Z" fill="#991b1b" opacity="0.65"/>
+
+        <!-- 前翼子板 A 柱基座高耸细柄空气动力学后视镜 -->
+        <g>
+          <path d="M 304 94 L 311 77 L 316 77" fill="none" stroke="#1f242e" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M 309 77 C 310 71, 319 71, 322 76 C 321 80, 313 80, 309 77 Z"
+                fill="#1f2530" stroke="#94a3b8" stroke-width="0.8"/>
+          <path d="M 294 92 L 298 79" fill="none" stroke="#151921" stroke-width="1.4" stroke-linecap="round"/>
+          <ellipse cx="299" cy="77.5" rx="4.2" ry="2.6" fill="#2a3140" stroke="#94a3b8" stroke-width="0.7" opacity="0.88"/>
+        </g>
+
+        <!-- 车门缝线、后机盖分缝与轮眉碳纤高光描边 -->
+        <path d="M 146 92 L 154 140 M 208 91 L 204 142 M 292 92 L 296 142"
+              fill="none" stroke="rgba(6,8,12,0.78)" stroke-width="1.15"/>
+        <path d="M 79 143 A 34.5 34.5 0 0 1 147 143 M 300 143 A 34.5 34.5 0 0 1 369 143"
+              fill="none" stroke="rgba(226,232,240,0.28)" stroke-width="1.2"/>
+
+        <!-- 标志性帕加尼 Zonda R 金色车身拉花与赛道标识 -->
+        <g class="car-livery">
+          <!-- 后翼子板水平金条 -->
+          <path d="M 54 109 L 80 110 L 79 113 L 53 112 Z" fill="url(#${u}-zonda-gold)"/>
+          <!-- 车身中下部标志性折线金条 -->
+          <path d="M 144 117 L 194 127 L 298 132 L 297 135 L 192 130 L 143 120 Z" fill="url(#${u}-zonda-gold)"/>
+          <!-- 前保险杠下弯金色勾边饰条 -->
+          <path d="M 368 122 C 378 131, 392 135, 405 135 L 404 138 C 390 138, 375 133, 366 124 Z" fill="url(#${u}-zonda-gold)"/>
+          <!-- 侧裙银白 Zonda + 猩红 R 手写体徽标 -->
+          <text x="213" y="143.5" fill="#e2e8f0" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" font-size="11.2" letter-spacing="0.4">Zonda</text>
+          <text x="249" y="144" fill="#dc2626" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="900" font-size="12.2">R</text>
+          <!-- 车门前下侧斜向白色赞助商微贴纸 -->
+          <g fill="rgba(241,245,249,0.78)">
+            <polygon points="154,132 167,127 168,129 155,134"/>
+            <polygon points="158,137 176,130 177,132 159,139"/>
+            <polygon points="164,142 184,134 185,136 165,144"/>
+            <polygon points="174,144 191,137 192,139 175,146"/>
+          </g>
+          <!-- 后杠 Pirelli / ESPO 白色微型贴标 -->
+          <rect x="57" y="116" width="16" height="4.2" rx="0.6" fill="rgba(241,245,249,0.85)"/>
+          <rect x="58" y="121.5" width="13" height="3.2" rx="0.5" fill="rgba(226,232,240,0.72)"/>
+        </g>
+
+        <!-- 侧裙下部高光边与排气/尾灯/前灯组 -->
+        <line x1="150" y1="146.5" x2="296" y2="146.5" stroke="rgba(226,232,240,0.28)" stroke-width="0.9"/>
+        ${headlightBeam(406, 114)}
+        <g filter="url(#${u}-led-glow)">
+          <!-- 前鼻内嵌犀利大灯 -->
+          <path d="M 380 107 L 404 113 L 409 117 L 385 112 Z" fill="#0a0e16"/>
+          <path d="M 383 109.5 L 403 114.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+          <!-- 车尾红色 LED 尾灯边缘 -->
+          <path d="M 50 102 L 58 103 L 57 110 L 49 109 Z" fill="#ef4444"/>
+          <line x1="51" y1="105" x2="56" y2="105.5" stroke="#fecaca" stroke-width="1.2"/>
+        </g>
+        <!-- 车尾中置排气口侧影 -->
+        <rect x="44" y="112" width="7" height="10" rx="2" fill="url(#${u}-chrome)" stroke="#0f172a" stroke-width="0.8"/>
+      `;
+    },
+  },
 };

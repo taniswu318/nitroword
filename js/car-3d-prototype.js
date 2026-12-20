@@ -17,6 +17,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { toCreasedNormals, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildNioEp9Model } from './car-3d-nio-ep9.js?v=7';
+import { loadPaganiZondaRModel } from './car-3d-zonda-r.js?v=1';
 
 /* ------------------------------------------------------------------ */
 /* 展厅 3D 车型元数据                                                  */
@@ -38,6 +39,17 @@ export const SHOWROOM_MODELS = {
     name: '赛博暴龙 GT-X',
     hint: '拖拽 360° 环视清漆曲面 · 滚轮缩放检视卡钳与碳纤尾翼',
     defaultPaint: 'cyber-purple',
+  },
+  'pagani-zonda-r': {
+    id: 'pagani-zonda-r',
+    code: 'PAGANI ZONDA R // 3D',
+    rarityLabel: '传奇赛道版',
+    name: '帕加尼 Zonda R',
+    hint: '拖拽 360° 环视全裸碳纤单体壳 · 滚轮缩放检视金色锻造轮毂与四出中置排气',
+    defaultPaint: 'golden-rex',
+    isGlb: true,
+    supportsPaint: false,
+    supportsSpoilerToggle: false,
   },
 };
 
@@ -1773,6 +1785,11 @@ export class HypercarGarage3D {
 
     this._disposed = false;
     this._models = {};
+    this._loadingModels = {};
+    this._requestedModel = requestedModel;
+    this._onModelLoadingChange = typeof options.onModelLoadingChange === 'function'
+      ? options.onModelLoadingChange
+      : null;
     this._clock = new THREE.Clock();
     this._elapsed = 0;
     this._wheelOmega = 0;
@@ -1864,6 +1881,14 @@ export class HypercarGarage3D {
     if (this.stage.sideFillLight) {
       this.stage.sideFillLight.color.setHex(preset.sideFillColor ?? 0xc084fc);
     }
+
+    const initialMeta = SHOWROOM_MODELS[this.state.model];
+    if (initialMeta?.isGlb) {
+      this.car = null;
+      this.setModel(this.state.model);
+      return;
+    }
+
     this.car = this._buildModelInstance(this.state.model);
     this._models[this.state.model] = this.car;
     this.scene.add(this.car.carRoot);
@@ -1875,26 +1900,115 @@ export class HypercarGarage3D {
     );
   }
 
-  setModel(modelId) {
-    const targetId = SHOWROOM_MODELS[modelId] ? modelId : 'nio-ep9';
-    if (!this._models[targetId]) {
-      const built = this._buildModelInstance(targetId);
-      this._models[targetId] = built;
-      this.scene.add(built.carRoot);
+  _applyStageAtmosphere(neonColor, sideFillColor, flameOuter, flameMid, flameCore) {
+    if (this.stage?.sideFillLight) {
+      this.stage.sideFillLight.color.setHex(sideFillColor);
     }
+    this.materials.stageNeon.color.setHex(neonColor);
+    this.materials.stageNeon.emissive.setHex(neonColor);
+    this.materials.stageNeonSubtle.color.setHex(neonColor);
+    this.materials.stageNeonSubtle.emissive.setHex(neonColor);
+
+    const nextOuter = createPlasmaGradientTexture(flameOuter, flameMid, flameCore, false);
+    const nextInner = createPlasmaGradientTexture(flameOuter, flameMid, flameCore, true);
+    this.textures.plasmaOuter.dispose();
+    this.textures.plasmaInner.dispose();
+    this.textures.plasmaOuter = nextOuter;
+    this.textures.plasmaInner = nextInner;
+    this.materials.flameOuter.map = nextOuter;
+    this.materials.flameInner.map = nextInner;
+    this.materials.flameOuter.needsUpdate = true;
+    this.materials.flameInner.needsUpdate = true;
+
+    if (this.car?.flameLight) {
+      this.car.flameLight.color.setRGB(
+        flameOuter[0] / 255,
+        flameOuter[1] / 255,
+        flameOuter[2] / 255
+      );
+    }
+  }
+
+  _activateCachedModel(targetId) {
     for (const [id, entry] of Object.entries(this._models)) {
       entry.carRoot.visible = (id === targetId);
     }
     this.state.model = targetId;
     this.car = this._models[targetId];
-    const preset = PAINT_PRESETS[this.state.paint];
-    if (preset) {
-      this.car.flameLight.color.setRGB(
-        preset.flameOuter[0] / 255,
-        preset.flameOuter[1] / 255,
-        preset.flameOuter[2] / 255
+
+    const meta = SHOWROOM_MODELS[targetId];
+    if (meta?.isGlb) {
+      // GLB 车型仅调整展台霓虹、补光与尾焰氛围色，绝不覆盖原厂碳纤维与轮毂材质
+      this._applyStageAtmosphere(
+        0xeab308,
+        0xfde68a,
+        [245, 158, 11],
+        [253, 224, 71],
+        [255, 252, 235]
+      );
+    } else {
+      const preset = PAINT_PRESETS[this.state.paint] || PAINT_PRESETS[meta?.defaultPaint] || PAINT_PRESETS['nio-blue'];
+      this._applyStageAtmosphere(
+        preset.neonColor,
+        preset.sideFillColor ?? 0xc084fc,
+        preset.flameOuter,
+        preset.flameMid,
+        preset.flameCore
       );
     }
+  }
+
+  setModel(modelId) {
+    const targetId = SHOWROOM_MODELS[modelId] ? modelId : 'nio-ep9';
+    const meta = SHOWROOM_MODELS[targetId];
+    this._requestedModel = targetId;
+
+    // 命中内存缓存：秒切、零请求、无闪烁
+    if (this._models[targetId]) {
+      this._activateCachedModel(targetId);
+      if (this._onModelLoadingChange) this._onModelLoadingChange(false, targetId);
+      return Promise.resolve(this._models[targetId]);
+    }
+
+    // 程序化模型同步构建并缓存
+    if (!meta?.isGlb) {
+      const built = this._buildModelInstance(targetId);
+      this._models[targetId] = built;
+      this.scene.add(built.carRoot);
+      this._activateCachedModel(targetId);
+      if (this._onModelLoadingChange) this._onModelLoadingChange(false, targetId);
+      return Promise.resolve(built);
+    }
+
+    // GLB 模型懒加载 + 并发去重（防止快速重复点击发起多次请求）
+    if (this._onModelLoadingChange) this._onModelLoadingChange(true, targetId);
+
+    if (!this._loadingModels[targetId]) {
+      this._loadingModels[targetId] = loadPaganiZondaRModel(this.materials)
+        .then((loaded) => {
+          if (this._disposed) return null;
+          loaded.carRoot.visible = false;
+          this._models[targetId] = loaded;
+          this.scene.add(loaded.carRoot);
+          if (this._requestedModel === targetId) {
+            this._activateCachedModel(targetId);
+            if (this._onModelLoadingChange) this._onModelLoadingChange(false, targetId);
+          }
+          return loaded;
+        })
+        .catch((err) => {
+          console.error(`[Showroom3D] 模型 ${targetId} 加载失败:`, err);
+          if (this._requestedModel === targetId && this._onModelLoadingChange) {
+            this._onModelLoadingChange(false, targetId, err);
+          }
+          throw err;
+        })
+        .finally(() => {
+          delete this._loadingModels[targetId];
+        });
+    }
+
+    return this._loadingModels[targetId];
   }
 
   _bindEvents() {
@@ -1936,6 +2050,8 @@ export class HypercarGarage3D {
   }
 
   setPaint(paintId) {
+    const currentMeta = SHOWROOM_MODELS[this.state.model];
+    if (currentMeta?.supportsPaint === false) return;
     const preset = PAINT_PRESETS[paintId];
     if (!preset) return;
     this.state.paint = paintId;
@@ -1948,34 +2064,18 @@ export class HypercarGarage3D {
     this.materials.bodyPaint.clearcoatRoughness = preset.clearcoatRoughness ?? 0.06;
     this.materials.bodyPaint.sheen = preset.sheen ?? 0.35;
     this.materials.bodyPaint.envMapIntensity = preset.envMapIntensity ?? 1.65;
-    if (this.stage?.sideFillLight) {
-      this.stage.sideFillLight.color.setHex(preset.sideFillColor ?? 0xc084fc);
-    }
     this.materials.accentMetal.color.setHex(preset.accentColor);
     this.materials.caliperPaint.color.setHex(preset.caliperColor);
     this.materials.alloyRim.color.setHex(preset.rimColor);
     this.materials.drlEmissive.color.setHex(preset.drlColor);
     this.materials.drlEmissive.emissive.setHex(preset.drlColor);
-    this.materials.stageNeon.color.setHex(preset.neonColor);
-    this.materials.stageNeon.emissive.setHex(preset.neonColor);
-    this.materials.stageNeonSubtle.color.setHex(preset.neonColor);
-    this.materials.stageNeonSubtle.emissive.setHex(preset.neonColor);
 
-    const nextOuter = createPlasmaGradientTexture(preset.flameOuter, preset.flameMid, preset.flameCore, false);
-    const nextInner = createPlasmaGradientTexture(preset.flameOuter, preset.flameMid, preset.flameCore, true);
-    this.textures.plasmaOuter.dispose();
-    this.textures.plasmaInner.dispose();
-    this.textures.plasmaOuter = nextOuter;
-    this.textures.plasmaInner = nextInner;
-    this.materials.flameOuter.map = nextOuter;
-    this.materials.flameInner.map = nextInner;
-    this.materials.flameOuter.needsUpdate = true;
-    this.materials.flameInner.needsUpdate = true;
-
-    this.car.flameLight.color.setRGB(
-      preset.flameOuter[0] / 255,
-      preset.flameOuter[1] / 255,
-      preset.flameOuter[2] / 255
+    this._applyStageAtmosphere(
+      preset.neonColor,
+      preset.sideFillColor ?? 0xc084fc,
+      preset.flameOuter,
+      preset.flameMid,
+      preset.flameCore
     );
   }
 
@@ -2003,7 +2103,9 @@ export class HypercarGarage3D {
       rear34:  { pos: [-5.75, 2.15, 5.10], target: [-0.30, 0.55, 0] },
       closeup: this.state.model === 'nio-ep9'
         ? { pos: [2.26, 0.80, 2.52], target: [1.26, 0.36, 0.62] }
-        : { pos: [2.25, 0.86, 2.55], target: [1.18, 0.38, 0.52] },
+        : this.state.model === 'pagani-zonda-r'
+          ? { pos: [2.36, 0.68, 2.38], target: [1.28, 0.32, 0.66] }
+          : { pos: [2.25, 0.86, 2.55], target: [1.18, 0.38, 0.52] },
     };
     const v = views[presetName];
     if (!v) return;
@@ -2019,6 +2121,12 @@ export class HypercarGarage3D {
     const dt = Math.min(this._clock.getDelta(), 0.05);
     this._elapsed += dt;
     const t = this._elapsed;
+
+    if (!this.car) {
+      this.controls.update();
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
 
     // 1. 车轮高速旋转（仅外胎与5组双辐条旋转，内部钻孔刹车盘与亮色卡钳固定不动）
     const targetOmega = this.state.wheelSpinning ? 36.0 : 0.0;

@@ -226,6 +226,17 @@ export const CARS = [
     desc: '极速破 500 公里幽灵神车 · 环绕式战斗机圆顶风挡 · 长尾双鲨鱼尾鳍',
   },
   {
+    id: 'pagani-zonda-r',
+    name: '帕加尼 Zonda R',
+    en: 'Pagani Zonda R',
+    rarity: 'legendary',
+    unlockStage: 46,
+    cost: 1680,
+    palette: ['#181b22', '#d4a024'],
+    has3D: true,
+    desc: '全裸碳纤维赛道猛兽 · 车顶潜望进气道 · 高耸碳纤大尾翼与锻造金轮',
+  },
+  {
     id: 'hw-dragon',
     name: '黄金暴龙',
     en: 'Golden Rex',

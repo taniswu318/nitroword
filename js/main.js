@@ -185,7 +185,7 @@ const S = {
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame | showroom3d
-  showroom3dModel: 'nio-ep9', // nio-ep9 | golden-rex
+  showroom3dModel: 'nio-ep9', // nio-ep9 | golden-rex | pagani-zonda-r
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
 
@@ -412,7 +412,9 @@ function init() {
   if (dom.btnGarageView3d) {
     dom.btnGarageView3d.addEventListener('click', () => {
       const activeCfg = S.previewConfig || store.equipped;
-      S.showroom3dModel = activeCfg.car === 'nio-ep9' ? 'nio-ep9' : 'golden-rex';
+      if (activeCfg.car === 'nio-ep9') S.showroom3dModel = 'nio-ep9';
+      else if (activeCfg.car === 'pagani-zonda-r') S.showroom3dModel = 'pagani-zonda-r';
+      else S.showroom3dModel = 'golden-rex';
       S.garageView = 'showroom3d';
       renderGarage();
     });
@@ -1485,10 +1487,22 @@ function syncShowroom3DUI(modelId, paintId) {
   dom.garageShowroom3d.querySelectorAll('[data-s3d-model]').forEach((b) => {
     b.classList.toggle('active', b.dataset.s3dModel === modelId);
   });
-  if (paintId) {
-    dom.garageShowroom3d.querySelectorAll('[data-s3d-paint]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.s3dPaint === paintId);
-    });
+
+  const supportsPaint = meta?.supportsPaint !== false;
+  const supportsSpoiler = meta?.supportsSpoilerToggle !== false;
+  const paintGroup = dom.garageShowroom3d.querySelector('[data-s3d-paint-group]');
+  if (paintGroup) paintGroup.classList.toggle('is-locked-group', !supportsPaint);
+
+  dom.garageShowroom3d.querySelectorAll('[data-s3d-paint]').forEach((b) => {
+    b.disabled = !supportsPaint;
+    b.title = supportsPaint ? '' : '原厂裸碳涂装不可覆盖';
+    b.classList.toggle('active', supportsPaint && Boolean(paintId) && b.dataset.s3dPaint === paintId);
+  });
+
+  const spoilerBtn = dom.garageShowroom3d.querySelector('[data-s3d-toggle="spoiler"]');
+  if (spoilerBtn) {
+    spoilerBtn.disabled = !supportsSpoiler;
+    spoilerBtn.title = supportsSpoiler ? '' : '原厂固定式碳纤尾翼';
   }
 }
 
@@ -1500,12 +1514,16 @@ function bindShowroom3DControls() {
   modelBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetModel = btn.dataset.s3dModel;
+      const meta = garage3dModelsMeta && garage3dModelsMeta[targetModel];
+      const supportsPaint = meta?.supportsPaint !== false;
       S.showroom3dModel = targetModel;
-      const defaultPaint = (garage3dModelsMeta && garage3dModelsMeta[targetModel]?.defaultPaint)
+      const defaultPaint = meta?.defaultPaint
         || (targetModel === 'nio-ep9' ? 'nio-blue' : 'cyber-purple');
       if (garage3dInstance) {
         garage3dInstance.setModel(targetModel);
-        garage3dInstance.setPaint(defaultPaint);
+        if (supportsPaint) {
+          garage3dInstance.setPaint(defaultPaint);
+        }
       }
       syncShowroom3DUI(targetModel, defaultPaint);
       audio.combo(3);
@@ -1515,6 +1533,7 @@ function bindShowroom3DControls() {
   const paintBtns = dom.garageShowroom3d.querySelectorAll('[data-s3d-paint]');
   paintBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.disabled) return;
       paintBtns.forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       if (garage3dInstance) garage3dInstance.setPaint(btn.dataset.s3dPaint);
@@ -1571,9 +1590,11 @@ async function enterShowroom3D() {
     dom.garage3dLoading.classList.add('hidden');
     if (garage3dInstance.state.model !== targetModel) {
       garage3dInstance.setModel(targetModel);
-      garage3dInstance.setPaint(defaultPaint);
+      if (garage3dModelsMeta?.[targetModel]?.supportsPaint !== false) {
+        garage3dInstance.setPaint(defaultPaint);
+      }
     }
-    syncShowroom3DUI(garage3dInstance.state.model, garage3dInstance.state.paint);
+    syncShowroom3DUI(targetModel, garage3dInstance.state.paint);
     garage3dInstance.resume();
     requestAnimationFrame(() => garage3dInstance && garage3dInstance.resize());
     return;
@@ -1582,7 +1603,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=14')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=15')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       const paint = SHOWROOM_MODELS[targetModel]?.defaultPaint || defaultPaint;
@@ -1593,10 +1614,27 @@ async function enterShowroom3D() {
         flameVisible: true,
         wheelSpinning: false,
         autoRotate: true,
+        onModelLoadingChange: (loading, loadingModelId, err) => {
+          if (!dom.garage3dLoading) return;
+          if (err) {
+            dom.garage3dLoading.innerHTML = '<span>3D 模型加载失败，请稍后重试</span>';
+            dom.garage3dLoading.classList.remove('hidden');
+            return;
+          }
+          if (loading) {
+            const label = SHOWROOM_MODELS[loadingModelId]?.name || '3D 车模';
+            dom.garage3dLoading.innerHTML = `<span class="showroom-spinner" aria-hidden="true"></span><span>正在加载 ${label} 高精 3D 模型……</span>`;
+            dom.garage3dLoading.classList.remove('hidden');
+          } else {
+            dom.garage3dLoading.classList.add('hidden');
+          }
+        },
       });
       window.garage3D = garage3dInstance;
       syncShowroom3DUI(targetModel, paint);
-      dom.garage3dLoading.classList.add('hidden');
+      if (!SHOWROOM_MODELS[targetModel]?.isGlb) {
+        dom.garage3dLoading.classList.add('hidden');
+      }
       if (S.screen !== 'garage' || S.garageView !== 'showroom3d') {
         garage3dInstance.pause();
       } else {
@@ -1772,7 +1810,7 @@ function renderGarageHub() {
           <div class="hub-title-cn">${cat.name}</div>
         </div>
         <div class="hub-card-foot">
-          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#ffd54a)"></span>蔚来 EP9 · 赛博暴龙 GT-X</span>
+          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#d4a024,#ffd54a)"></span>蔚来 EP9 · 帕加尼 Zonda R · 赛博暴龙 GT-X</span>
           <span class="hub-enter">进入鉴赏 →</span>
         </div>
       </button>`;

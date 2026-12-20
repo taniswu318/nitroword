@@ -13,7 +13,7 @@
 
 import { Spring, Ease, clamp, lerp, damp, rand } from './core.js';
 import { CARS } from './store.js';
-import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js?v=3';
+import { EXTRA_CAR_BLUEPRINTS } from './car-extra-models.js?v=4';
 import {
   EXTRA_PAINT_COLORS,
   EXTRA_FLAME_COLORS,
@@ -903,12 +903,17 @@ export class Car {
     const cr = Number(rotorR);
     const caliperCol = (this.config.car === 'nio-ep9' && this.config.paint === 'nio-blue')
       ? '#64748b'
-      : paint.caliper;
+      : this.config.car === 'pagani-zonda-r'
+        ? '#dc2626'
+        : paint.caliper;
 
-    // 11 款多层立体轮辐结构（NIO EP9 原厂默认为标志性双 Y 花瓣轮）
+    // 11 款多层立体轮辐结构（NIO EP9 默认双 Y 花瓣轮，Pagani Zonda R 默认十辐分叉锻造金轮）
     const effectiveWheels = (this.config.car === 'nio-ep9' && this.config.wheels === 'five-spoke')
       ? 'nio-petal'
-      : this.config.wheels;
+      : (this.config.car === 'pagani-zonda-r' && this.config.wheels === 'five-spoke')
+        ? 'bbs-gold'
+        : this.config.wheels;
+    const tireStripeCol = this.config.car === 'pagani-zonda-r' ? '#facc15' : paint.trim;
     let spokes = renderExtraWheelSpokes(effectiveWheels, rimR, paint, u) || '';
     if (!spokes) switch (effectiveWheels) {
       case 'bbs-gold': {
@@ -1005,7 +1010,7 @@ export class Car {
           <circle r="${(r - 1.2).toFixed(1)}" fill="none" stroke="#283244" stroke-width="2.2" stroke-dasharray="5 4"/>
           <circle r="${r}" fill="none" stroke="#070a10" stroke-width="1.4"/>
           <!-- 胎壁风火轮竞速彩条与字标弧线 -->
-          <circle r="${(r - 3.6).toFixed(1)}" fill="none" stroke="${paint.trim}" stroke-width="1.1" stroke-dasharray="18 26" opacity="0.82"/>
+          <circle r="${(r - 3.6).toFixed(1)}" fill="none" stroke="${tireStripeCol}" stroke-width="1.1" stroke-dasharray="18 26" opacity="0.82"/>
           <circle r="${(r - 3.6).toFixed(1)}" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="0.9" stroke-dasharray="8 36" stroke-dashoffset="22"/>
           <!-- 多层立体轮辐（6档以上平滑切换为高速旋转光环） -->
           <g class="wheel-spokes">
@@ -1060,6 +1065,35 @@ export class Car {
           <line x1="${mx - 22}" y1="${my - 14}" x2="${mx + 46}" y2="${my - 25}" stroke="#ffffff" stroke-width="1.5"/>
         `;
       default:
+        if (this.config.car === 'pagani-zonda-r') {
+          // Pagani Zonda R 标志性高耸后掠式碳纤维 GT 大尾翼（双银色中置立柱 + 曲面大端板）
+          return `
+            <!-- 双金属银中置支撑立柱 -->
+            <g stroke-linecap="round">
+              <path d="M ${mx + 2} ${my + 10} L ${mx - 6} ${my - 28} L ${mx - 1} ${my - 28} L ${mx + 9} ${my + 10} Z"
+                    fill="#1f242e" stroke="#94a3b8" stroke-width="0.9"/>
+              <path d="M ${mx + 12} ${my + 9} L ${mx + 6} ${my - 27} L ${mx + 11} ${my - 27} L ${mx + 18} ${my + 9} Z"
+                    fill="url(#${u}-chrome)" stroke="#334155" stroke-width="0.8"/>
+            </g>
+            <!-- 高位碳纤维双层主翼片 -->
+            <path d="M ${mx - 28} ${my - 32} L ${mx + 16} ${my - 30} L ${mx + 14} ${my - 22} L ${mx - 26} ${my - 24} Z"
+                  fill="url(#${u}-carbon)" stroke="#64748b" stroke-width="1" stroke-linejoin="round"/>
+            <!-- 标志性大面积后掠式曲面碳纤端板 -->
+            <path d="M ${mx - 31} ${my - 35}
+                     C ${mx - 16} ${my - 33}, ${mx + 4} ${my - 30}, ${mx + 17} ${my - 29}
+                     C ${mx + 14} ${my - 14}, ${mx + 8} ${my + 2}, ${mx + 2} ${my + 8}
+                     L ${mx - 8} ${my + 5}
+                     C ${mx - 14} ${my - 8}, ${mx - 24} ${my - 22}, ${mx - 31} ${my - 35} Z"
+                  fill="#171b22" stroke="#64748b" stroke-width="1.05" stroke-linejoin="round"/>
+            <path d="M ${mx - 31} ${my - 35}
+                     C ${mx - 16} ${my - 33}, ${mx + 4} ${my - 30}, ${mx + 17} ${my - 29}
+                     C ${mx + 14} ${my - 14}, ${mx + 8} ${my + 2}, ${mx + 2} ${my + 8}
+                     L ${mx - 8} ${my + 5}
+                     C ${mx - 14} ${my - 8}, ${mx - 24} ${my - 22}, ${mx - 31} ${my - 35} Z"
+                  fill="url(#${u}-carbon)" opacity="0.7"/>
+            <path d="M ${mx - 29} ${my - 34} L ${mx + 15} ${my - 28.5}" fill="none" stroke="rgba(255,255,255,0.48)" stroke-width="1"/>
+          `;
+        }
         if (this.config.car === 'nio-ep9') {
           // NIO EP9 标志性悬浮式多连杆可调大尾翼（纤细金属斜向支架 + 同色平滑弧形翼片微上翘）
           return `
