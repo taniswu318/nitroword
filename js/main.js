@@ -1481,12 +1481,12 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
 /* ------------------------------------------------------------------ */
 
 const GARAGE_CATEGORIES = [
-  { id: 'car',        en: 'CARS',        name: '传奇座驾',    icon: '🏎️', hint: '点击已拥有座驾立即出战；点击未解锁座驾可在展台实时预览或耗能解锁' },
+  { id: 'car',        en: 'CARS',        name: '传奇座驾',    icon: '🏎️', hint: '点击已拥有座驾立即出战；点击未解锁座驾仅展台预览，点「购买」按钮消耗 EP 解锁' },
   { id: 'showroom3d', en: '3D SHOWROOM', name: '3D 殿堂展厅', icon: '💎', isShowroom3D: true, hint: '360° 自由拖拽检视合金车模清漆光影、双层鹅颈尾翼与动态氮气尾焰' },
-  { id: 'paint',      en: 'PAINT',       name: '涂装配色',    icon: '🎨', hint: '自由切换车身金属漆与传奇全息涂装，实时预览反光质感' },
-  { id: 'spoiler',    en: 'SPOILER',     name: '尾翼套件',    icon: '🪽', hint: '装配碳纤鹅颈尾翼、液压气动翼与赛博光刃套件' },
-  { id: 'wheels',     en: 'WHEELS',      name: '轮毂样式',    icon: '🛞', hint: '更换锻造竞速轮毂、越野铆钉轮与等离子磁能光环' },
-  { id: 'flame',      en: 'NITRO FLAME', name: '氮气尾焰',    icon: '🔥', hint: '切换氮气加速时的排气管喷焰色彩与音爆特效' },
+  { id: 'paint',      en: 'PAINT',       name: '涂装配色',    icon: '🎨', hint: '点击卡片实时预览金属漆反光质感；EP 足够时点「购买」按钮解锁装车' },
+  { id: 'spoiler',    en: 'SPOILER',     name: '尾翼套件',    icon: '🪽', hint: '点击卡片预览碳纤鹅颈翼与赛博光刃；EP 足够时点「购买」按钮解锁装车' },
+  { id: 'wheels',     en: 'WHEELS',      name: '轮毂样式',    icon: '🛞', hint: '点击卡片预览锻造轮毂与磁能光环；EP 足够时点「购买」按钮解锁装车' },
+  { id: 'flame',      en: 'NITRO FLAME', name: '氮气尾焰',    icon: '🔥', hint: '点击卡片预览喷焰色彩与音爆特效；EP 足够时点「购买」按钮解锁装车' },
 ];
 
 let garage3dInstance = null;
@@ -1750,7 +1750,7 @@ function swatchStyle(color) {
 function formatLockLabel(status, isEquipped, equipWord = '点击出战') {
   if (isEquipped) return `● ${equipWord === '装车' ? '当前已装备' : '当前出战中'}`;
   if (status.owned) return `${equipWord} →`;
-  if (status.canUnlock) return `🔓 消耗 ⚡${status.meta.cost} EP 购买`;
+  if (status.canUnlock) return `🔓 ⚡${status.meta.cost} EP`;
   return `🔒 ⚡${status.meta.cost} EP（还差 ${status.meta.cost - store.energy}）`;
 }
 
@@ -1843,14 +1843,24 @@ function handleGarageItemAction(cat, id) {
   audio.combo(3);
   renderGarage();
 
-  // 3. 能量点充足：弹出购买确认弹窗，由用户确认后再扣费解锁
+  // 3. 能量点充足：仅展台预览，提示用户点击卡片上的「购买」按钮解锁
   if (status.canUnlock) {
-    openPurchaseModal(cat, id, status.meta);
+    toast(`🔍 展台预览中 · 点击卡片「购买」按钮可消耗 ⚡${status.meta.cost} EP 解锁`);
     return;
   }
 
   // 4. 能量点不足：提示所需与差额
   toast(`🔍 展台预览中 · 需要 ⚡${status.meta.cost} EP，还差 ⚡${status.meta.cost - store.energy} EP`);
+}
+
+function handleGarageBuyAction(cat, id) {
+  const status = store.inspectItem(cat, id);
+  if (!status.meta || !status.canUnlock) return;
+
+  S.previewConfig = { ...(S.previewConfig || store.equipped), [cat]: id };
+  garageCar.setConfig(S.previewConfig);
+  renderGarage();
+  openPurchaseModal(cat, id, status.meta);
 }
 
 function renderGarageStageInfo() {
@@ -1969,6 +1979,9 @@ function renderGarageSub(catId) {
       const previewing = activeCfg.car === c.id && !equipped;
       const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
       const dots = (c.palette || []).map((col) => `<span style="background:${col}"></span>`).join('');
+      const buyBtn = status.canUnlock
+        ? `<button type="button" class="item-buy-btn" data-buy-cat="car" data-buy-id="${c.id}">购买</button>`
+        : '';
       return `<div role="button" tabindex="0" class="garage-item-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="car" data-id="${c.id}">
         <div>
           <div class="item-top">
@@ -1982,7 +1995,10 @@ function renderGarageSub(catId) {
         </div>
         <div class="item-footer">
           <span class="item-state">${formatLockLabel(status, equipped, '点击出战')}</span>
-          <span class="car-palette-dots">${dots}</span>
+          <div class="item-footer-actions">
+            ${buyBtn}
+            <span class="car-palette-dots">${dots}</span>
+          </div>
         </div>
       </div>`;
     }).join('');
@@ -1993,6 +2009,9 @@ function renderGarageSub(catId) {
       const previewing = activeCfg[catId] === p.id && !equipped;
       const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
       const miniIcon = renderPartMiniIcon(catId, p);
+      const buyBtn = status.canUnlock
+        ? `<button type="button" class="item-buy-btn" data-buy-cat="${catId}" data-buy-id="${p.id}">购买</button>`
+        : '';
       return `<div role="button" tabindex="0" class="garage-item-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="${catId}" data-id="${p.id}">
         <div>
           <div class="item-top">
@@ -2006,18 +2025,30 @@ function renderGarageSub(catId) {
         </div>
         <div class="item-footer">
           <span class="item-state">${formatLockLabel(status, equipped, '装车')}</span>
+          ${buyBtn}
         </div>
       </div>`;
     }).join('');
   }
 
   dom.garageSubGrid.querySelectorAll('[data-cat]').forEach((el) => {
-    el.addEventListener('click', () => handleGarageItemAction(el.dataset.cat, el.dataset.id));
+    el.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('.item-buy-btn')) return;
+      handleGarageItemAction(el.dataset.cat, el.dataset.id);
+    });
     el.addEventListener('keydown', (e) => {
+      if (e.target instanceof Element && e.target.closest('.item-buy-btn')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         handleGarageItemAction(el.dataset.cat, el.dataset.id);
       }
+    });
+  });
+
+  dom.garageSubGrid.querySelectorAll('[data-buy-cat]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handleGarageBuyAction(btn.dataset.buyCat, btn.dataset.buyId);
     });
   });
 }

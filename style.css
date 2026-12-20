@@ -2148,6 +2148,37 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   border: 1.5px solid rgba(255, 255, 255, 0.5);
   flex: 0 0 auto;
 }
+.item-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.item-buy-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  padding: 6px 14px;
+  font: 900 13px/1 var(--body);
+  letter-spacing: 0.5px;
+  color: #052010;
+  background: linear-gradient(120deg, var(--green), #86efac);
+  border: 0;
+  clip-path: var(--cut-btn);
+  box-shadow: 0 0 14px rgba(56, 255, 122, 0.36);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.12s, filter 0.12s, box-shadow 0.12s;
+}
+.item-buy-btn:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 0 18px rgba(56, 255, 122, 0.58);
+}
+.item-buy-btn:active {
+  transform: scale(0.96);
+}
 .car-palette-dots {
   display: inline-flex;
   gap: 5px;
