@@ -520,6 +520,14 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   border-top-color: var(--cyan);
   justify-content: space-between;
 }
+/* 无尽 + 3D 试玩上下排列成一组，与锦标赛卡并排 */
+.mode-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.mode-stack .mode-card { flex: 1; }
 
 .mode-head {
   display: flex;
@@ -3292,7 +3300,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 
 /* ==================== 3D 极速模式 ==================== */
 .mode-card.race3d-entry {
-  margin-top: clamp(14px, 2.2vh, 24px);
+  justify-content: space-between;
   border-top-color: #35d6ff;
   background:
     radial-gradient(120% 220% at 85% 0%, rgba(255, 122, 24, 0.28), transparent 55%),

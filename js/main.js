@@ -1500,6 +1500,52 @@ async function startRace3D(mode, stage) {
 
 
 /**
+ * 试玩词组：不再只抽当前关卡的 ~12 词（重复度太高）。
+ * 混合多赛区分层抽 10 题：新手区 5 + 峡谷区 3 + 湾岸区 1 + 高频短语 1，
+ * 候选池共 455 词（120+130+130+75），难度由易到难递进。
+ * 本局内绝不重复；跨局避开最近用过的 120 词（localStorage 记录），
+ * 池子被近期记录占满时优先复用最久未见的词。
+ */
+const TRIAL_RECENT_KEY = 'nitroword.trial3d.recentWordIds';
+const TRIAL_RECENT_CAP = 120;
+const TRIAL_STRATA = [
+  { stages: [1, 10], count: 5 },    // 新手起步区
+  { stages: [11, 20], count: 3 },   // 峡谷漂移区
+  { stages: [21, 30], count: 1 },   // 湾岸高速区
+  { stages: [51, 55], count: 1 },   // 短语狂飙区前半（高频搭配）
+];
+
+function buildTrialDeck() {
+  let recent = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(TRIAL_RECENT_KEY) || '[]');
+    if (Array.isArray(raw)) recent = raw.filter((id) => typeof id === 'string');
+  } catch { /* ignore */ }
+  const recentRank = new Map(recent.map((id, i) => [id, i])); // 越大越新
+  const deck = [];
+  const used = new Set();
+  for (const { stages, count } of TRIAL_STRATA) {
+    const pool = [];
+    for (let st = stages[0]; st <= stages[1]; st++) pool.push(...getWordsByStage(st));
+    const fresh = shuffle(pool.filter((w) => !recentRank.has(w.id) && !used.has(w.id)));
+    const stale = pool
+      .filter((w) => recentRank.has(w.id) && !used.has(w.id))
+      .sort((a, b) => recentRank.get(a.id) - recentRank.get(b.id)); // 最久未见优先
+    for (const w of [...fresh, ...stale].slice(0, count)) {
+      deck.push(w);
+      used.add(w.id);
+    }
+  }
+  // 记录本局词到近期历史（新词排最后），超上限淘汰最旧的
+  try {
+    const next = [...recent.filter((id) => !used.has(id)), ...deck.map((w) => w.id)]
+      .slice(-TRIAL_RECENT_CAP);
+    localStorage.setItem(TRIAL_RECENT_KEY, JSON.stringify(next));
+  } catch { /* ignore */ }
+  return deck;
+}
+
+/**
  * 主页「3D 极速模式」试玩：没解锁模型车也能体验，默认 Zonda R、10 题。
  * 规则与原独立模式一致（答对标记已认识、结算 EP 公式不变）。
  */
@@ -1508,12 +1554,8 @@ async function startRace3DTrial() {
   prepareRun();
   S.mode = 'trial3d';
   const stage = S.selectedStage;
-  const pool = (() => {
-    const words = getWordsByStage(stage);
-    return words && words.length >= 8 ? words : getWordsByStage(1);
-  })();
+  const deck = buildTrialDeck();
   let answered = 0;
-  let lastWordId = null;
   let finished = false;
   const session = {
     mode: 'trial',
@@ -1523,14 +1565,8 @@ async function startRace3DTrial() {
     exitLabel: '✕ 退出',
     progressText: () => `${Math.min(answered + 1, 10)}/10`,
     nextItem() {
-      if (answered >= 10) return null;
-      let word = pool[Math.floor(Math.random() * pool.length)];
-      let guard = 0;
-      while (pool.length > 1 && word.id === lastWordId && guard++ < 8) {
-        word = pool[Math.floor(Math.random() * pool.length)];
-      }
-      lastWordId = word.id;
-      return { word, primary: true, review: false };
+      if (answered >= deck.length) return null;
+      return { word: deck[answered], primary: true, review: false };
     },
     record(item, { firstTryCorrect }) {
       answered++;

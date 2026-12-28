@@ -13,7 +13,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=35">
+  <link rel="stylesheet" href="./style.css?v=36">
 </head>
 <body>
 <div id="app">
@@ -91,31 +91,33 @@
           <button class="primary-btn" id="btn-championship">发车 · 开始锦标赛</button>
         </div>
 
-        <div class="mode-card endless">
-          <div class="mode-head">
-            <span class="mode-glyph">⚡</span>
-            <div class="mode-head-body">
-              <h2>无尽测速台</h2>
-              <p class="mode-sub">自适应词汇量实时测速 · 无限连击挑战</p>
+        <div class="mode-stack">
+          <div class="mode-card endless">
+            <div class="mode-head">
+              <span class="mode-glyph">⚡</span>
+              <div class="mode-head-body">
+                <h2>无尽测速台</h2>
+                <p class="mode-sub">自适应词汇量实时测速 · 无限连击挑战</p>
+              </div>
             </div>
+            <div class="endless-telemetry" aria-hidden="true">
+              <div class="tele-item"><span>自适应难度</span><strong>CAT 引擎</strong></div>
+              <div class="tele-item"><span>每 10 题奖励</span><strong>+25 EP</strong></div>
+            </div>
+            <button class="primary-btn alt" id="btn-endless">发车 · 进入测速台</button>
           </div>
-          <div class="endless-telemetry" aria-hidden="true">
-            <div class="tele-item"><span>自适应难度</span><strong>CAT 引擎</strong></div>
-            <div class="tele-item"><span>每 10 题奖励</span><strong>+25 EP</strong></div>
-          </div>
-          <button class="primary-btn alt" id="btn-endless">发车 · 进入测速台</button>
-        </div>
-      </div>
 
-      <div class="mode-card race3d-entry">
-        <div class="mode-head">
-          <span class="mode-glyph">🏎️</span>
-          <div class="mode-head-body">
-            <h2>3D 极速模式 · 试玩</h2>
-            <p class="mode-sub">没解锁模型车也能先试：驾驶帕加尼 Zonda R 真 3D 赛车，答对喷氮气加速，连对触发斜坡飞跃空中翻滚！解锁带 3D 角标的座驾后，关卡和无尽也能选 3D 赛道。</p>
+          <div class="mode-card race3d-entry">
+            <div class="mode-head">
+              <span class="mode-glyph">🏎️</span>
+              <div class="mode-head-body">
+                <h2>3D 极速模式 · 试玩</h2>
+                <p class="mode-sub">没解锁模型车也能先试：驾驶帕加尼 Zonda R，答对加速、连对斜坡飞跃翻滚！词汇混合多赛区随机抽取，每局不重样。</p>
+              </div>
+            </div>
+            <button class="primary-btn race3d-btn" id="btn-race3d">发车 · 试玩 3D 赛道</button>
           </div>
         </div>
-        <button class="primary-btn race3d-btn" id="btn-race3d">发车 · 试玩 3D 赛道</button>
       </div>
 
       <footer class="title-footer">
@@ -140,7 +142,7 @@
         </div>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.28-20:51:26</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.28-21:28:58</div>
   </section>
 
   <!-- ==================== 3D 极速模式 ==================== -->
@@ -570,6 +572,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=49"></script>
+<script type="module" src="./js/main.js?v=50"></script>
 </body>
 </html>
