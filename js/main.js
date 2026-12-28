@@ -17,7 +17,7 @@ import {
 } from './scoring.js?v=13';
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=17';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
-import { audio } from './audio.js?v=3';
+import { audio } from './audio.js?v=4';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=23';
@@ -1217,13 +1217,13 @@ function prepareRun({ resetScore = true } = {}) {
 
 /** 车库座驾 id → 3D 模型（modelId 与展厅 SHOWROOM_MODELS 一致）+ 署名 */
 const CAR_3D_MODELS = {
-  'nio-ep9': { modelId: 'nio-ep9', credit: '蔚来 EP9 模型：VückyZ（Sketchfab）· CC-BY 4.0' },
-  'pagani-zonda-r': { modelId: 'pagani-zonda-r', credit: 'Pagani Zonda R 模型：GT Cars: Hyperspeed（Sketchfab）· CC-BY 4.0' },
-  'koenigsegg-jesko-attack': { modelId: 'koenigsegg-jesko-attack', credit: 'Koenigsegg Jesko Attack 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
-  'lego-ferrari-fxxk': { modelId: 'lego-ferrari-fxxk', credit: '乐高法拉利 FXX K 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
-  'lego-mclaren-senna-gtr': { modelId: 'lego-mclaren-senna-gtr', credit: '乐高迈凯伦塞纳 GTR 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
-  'tesla-cybertruck': { modelId: 'tesla-cybertruck', credit: 'Tesla Cybertruck 模型：geyges（Sketchfab）· Sketchfab Standard License' },
-  'hw-dragon': { modelId: 'golden-rex', credit: '赛博暴龙 GT-X：NitroWord 程序化模型' },
+  'nio-ep9': { topSpeed: 313, modelId: 'nio-ep9', credit: '蔚来 EP9 模型：VückyZ（Sketchfab）· CC-BY 4.0' },
+  'pagani-zonda-r': { topSpeed: 375, modelId: 'pagani-zonda-r', credit: 'Pagani Zonda R 模型：GT Cars: Hyperspeed（Sketchfab）· CC-BY 4.0' },
+  'koenigsegg-jesko-attack': { topSpeed: 482, modelId: 'koenigsegg-jesko-attack', credit: 'Koenigsegg Jesko Attack 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'lego-ferrari-fxxk': { topSpeed: 350, modelId: 'lego-ferrari-fxxk', credit: '乐高法拉利 FXX K 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'lego-mclaren-senna-gtr': { topSpeed: 340, modelId: 'lego-mclaren-senna-gtr', credit: '乐高迈凯伦塞纳 GTR 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'tesla-cybertruck': { topSpeed: 209, modelId: 'tesla-cybertruck', credit: 'Tesla Cybertruck 模型：geyges（Sketchfab）· Sketchfab Standard License' },
+  'hw-dragon': { topSpeed: 388, modelId: 'golden-rex', credit: '赛博暴龙 GT-X：NitroWord 程序化模型' },
 };
 
 let pendingStart = null; // { mode, stage } 等待 2D/3D 选择
@@ -1473,7 +1473,7 @@ async function startRace3D(mode, stage, opts = {}) {
   const session = createRace3DSession(mode, stage);
   if (opts.trialEndless) session.title = '🏎️ 3D 无尽模式';
   try {
-    const { Race3D } = await import('./race-3d.js?v=4');
+    const { Race3D } = await import('./race-3d.js?v=5');
     if (race3dInstance) race3dInstance.dispose();
     showScreen('race3d');
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2789,6 +2789,7 @@ function renderGarageSub(catId) {
           <div class="item-top">
             <span class="item-en">${c.en}</span>
             ${c.has3D ? '<span class="badge-3d" title="有 3D 模型，可用 3D 赛道">3D</span>' : ''}
+            ${CAR_3D_MODELS[c.id] ? `<span class="badge-topspeed" title="真实极速（宣称/估计值见 3D 赛道）">极速 ${CAR_3D_MODELS[c.id].topSpeed} km/h</span>` : ''}
             ${rarityBadge(c.rarity)}
           </div>
           <div class="item-title-row">

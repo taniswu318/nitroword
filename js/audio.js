@@ -997,6 +997,209 @@ export class AudioEngine {
     }
   }
 
+  /* -------------------------------------------------------------- */
+  /* 3D 赛道真实感音效：引擎 / 漂移 / 落地（分层合成，无外部音频文件） */
+  /* -------------------------------------------------------------- */
+
+  /**
+   * 启动持续引擎声。kind: 'v12'|'v8'|'v10'|'electric'|'rex'
+   * 燃油车 = 锯齿基频 + 方波谐波 + 正弦次低音 + 排气噪声，经动态低通；
+   * 电车 = 高频正弦啸叫 + 三角谐波 + 风噪。转速由 updateRaceEngine 驱动。
+   */
+  startRaceEngine(kind = 'v12') {
+    this.resume();
+    if (!this.ctx || !this.sfxGain) return false;
+    this.stopRaceEngine(true);
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const electric = kind === 'electric';
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(0.16, t + 0.6);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = electric ? 2600 : 900;
+    filter.Q.value = 1.1;
+    filter.connect(out);
+    out.connect(this.sfxGain);
+
+    const mk = (type, freq, gain) => {
+      const o = ctx.createOscillator();
+      o.type = type; o.frequency.value = freq;
+      const g = ctx.createGain(); g.gain.value = gain;
+      o.connect(g); g.connect(filter); o.start(t);
+      return { o, g };
+    };
+    let layers;
+    if (electric) {
+      layers = [mk('sine', 320, 0.5), mk('triangle', 640, 0.22), mk('sine', 1280, 0.07)];
+    } else if (kind === 'v8') {
+      layers = [mk('sawtooth', 52, 0.55), mk('square', 104, 0.3), mk('sine', 26, 0.5), mk('sawtooth', 156, 0.16)];
+    } else if (kind === 'rex') {
+      layers = [mk('sawtooth', 44, 0.6), mk('square', 88, 0.34), mk('sine', 22, 0.55), mk('sawtooth', 132, 0.2)];
+    } else { // v12 / v10 高转尖啸
+      layers = [mk('sawtooth', 68, 0.5), mk('square', 136, 0.26), mk('sine', 34, 0.45), mk('sawtooth', 204, 0.2), mk('sawtooth', 272, 0.1)];
+    }
+    // 排气/风噪层
+    let noise = null, noiseGain = null, noiseFilter = null;
+    if (this.noiseBuffer) {
+      noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer; noise.loop = true;
+      noiseFilter = ctx.createBiquadFilter();
+      noiseFilter.type = 'bandpass';
+      noiseFilter.frequency.value = electric ? 1800 : 700;
+      noiseFilter.Q.value = 0.7;
+      noiseGain = ctx.createGain(); noiseGain.gain.value = electric ? 0.05 : 0.12;
+      noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(filter);
+      noise.start(t);
+    }
+    // 漂移轮胎尖叫层（持续噪声，增益由横移强度驱动，默认静音）
+    let drift = null, driftGain = null, driftFilter = null, driftLfo = null;
+    if (this.noiseBuffer) {
+      drift = ctx.createBufferSource();
+      drift.buffer = this.noiseBuffer; drift.loop = true;
+      drift.playbackRate.value = 0.7;
+      driftFilter = ctx.createBiquadFilter();
+      driftFilter.type = 'bandpass';
+      driftFilter.frequency.value = 1150; driftFilter.Q.value = 7;
+      const driftFilter2 = ctx.createBiquadFilter();
+      driftFilter2.type = 'bandpass';
+      driftFilter2.frequency.value = 2300; driftFilter2.Q.value = 5;
+      driftGain = ctx.createGain(); driftGain.gain.value = 0;
+      drift.connect(driftFilter); driftFilter.connect(driftGain);
+      drift.connect(driftFilter2); driftFilter2.connect(driftGain);
+      driftGain.connect(this.sfxGain);
+      // 尖叫频率微颤，避免电子感
+      driftLfo = ctx.createOscillator();
+      driftLfo.frequency.value = 11;
+      const lfoGain = ctx.createGain(); lfoGain.gain.value = 90;
+      driftLfo.connect(lfoGain); lfoGain.connect(driftFilter.frequency);
+      drift.start(t); driftLfo.start(t);
+    }
+    this._raceEngine = { kind, electric, out, filter, layers, noise, noiseGain, noiseFilter, drift, driftGain, driftFilter, driftLfo };
+    return true;
+  }
+
+  /**
+   * 每帧更新引擎：rpm01 转速 0~1（由速度/档位推导），load01 油门负荷，
+   * drift01 漂移强度。全部 setTargetAtTime 平滑，避免拉链噪声。
+   */
+  updateRaceEngine(rpm01 = 0.4, load01 = 0.6, drift01 = 0) {
+    const e = this._raceEngine;
+    if (!e || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const rpm = Math.max(0, Math.min(1, rpm01));
+    const load = Math.max(0, Math.min(1, load01));
+    if (e.electric) {
+      const base = 260 + rpm * 1150;
+      const mult = [1, 2, 4];
+      e.layers.forEach((l, i) => l.o.frequency.setTargetAtTime(base * mult[i], t, 0.06));
+      e.filter.frequency.setTargetAtTime(2200 + rpm * 4200, t, 0.08);
+      if (e.noiseFilter) e.noiseFilter.frequency.setTargetAtTime(1200 + rpm * 2600, t, 0.1);
+      if (e.noiseGain) e.noiseGain.gain.setTargetAtTime(0.03 + rpm * 0.1, t, 0.1);
+      e.out.gain.setTargetAtTime(0.07 + load * 0.1, t, 0.09);
+    } else {
+      const base = (e.kind === 'rex' ? 40 : e.kind === 'v8' ? 48 : 62) + rpm * (e.kind === 'v8' ? 150 : 185);
+      const mult = e.layers.length >= 5 ? [1, 2, 0.5, 3, 4] : [1, 2, 0.5, 3];
+      e.layers.forEach((l, i) => l.o.frequency.setTargetAtTime(base * mult[i], t, 0.045));
+      e.filter.frequency.setTargetAtTime(520 + rpm * 3400 + load * 700, t, 0.06);
+      if (e.noiseFilter) e.noiseFilter.frequency.setTargetAtTime(480 + rpm * 1500, t, 0.08);
+      if (e.noiseGain) e.noiseGain.gain.setTargetAtTime(0.07 + load * 0.16, t, 0.08);
+      e.out.gain.setTargetAtTime(0.1 + load * 0.13, t, 0.07);
+    }
+    if (e.driftGain) {
+      const d = Math.max(0, Math.min(1, drift01));
+      e.driftGain.gain.setTargetAtTime(d * d * 0.34, t, d > 0.02 ? 0.03 : 0.09);
+      if (e.driftFilter) e.driftFilter.frequency.setTargetAtTime(980 + d * 620, t, 0.05);
+    }
+  }
+
+  stopRaceEngine(immediate = false) {
+    const e = this._raceEngine;
+    if (!e || !this.ctx) { this._raceEngine = null; return; }
+    this._raceEngine = null;
+    const t = this.ctx.currentTime;
+    const fade = immediate ? 0.03 : 0.35;
+    try {
+      e.out.gain.cancelScheduledValues(t);
+      e.out.gain.setTargetAtTime(0.0001, t, fade / 3);
+      if (e.driftGain) e.driftGain.gain.setTargetAtTime(0, t, 0.03);
+      const stopAt = t + fade + 0.1;
+      e.layers.forEach((l) => { try { l.o.stop(stopAt); } catch { /* 已停 */ } });
+      [e.noise, e.drift, e.driftLfo].forEach((n) => { if (n) { try { n.stop(stopAt); } catch { /* 已停 */ } } });
+    } catch { /* 忽略 */ }
+  }
+
+  /** 落地冲击：低频闷响 + 轮胎拍地噪声 + 悬挂吱呀，intensity 0~1 */
+  raceLanding(intensity = 0.7) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const k = Math.max(0.15, Math.min(1, intensity));
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(96, t);
+    osc.frequency.exponentialRampToValueAtTime(36, t + 0.22);
+    g.gain.setValueAtTime(0.65 * k, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+    osc.connect(g); g.connect(this.sfxGain);
+    osc.start(t); osc.stop(t + 0.36);
+    this._noise(t, 0.16, 0.34 * k, 'lowpass', 900, this.sfxGain);
+    this._noise(t + 0.01, 0.3, 0.16 * k, 'bandpass', 340, this.sfxGain, 2.5);
+    // 悬挂回弹吱呀（短促下扫共振）
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.Q.value = 9;
+      bp.frequency.setValueAtTime(620, t + 0.07);
+      bp.frequency.exponentialRampToValueAtTime(290, t + 0.34);
+      const cg = this.ctx.createGain();
+      cg.gain.setValueAtTime(0.0001, t + 0.07);
+      cg.gain.exponentialRampToValueAtTime(0.07 * k, t + 0.13);
+      cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+      src.connect(bp); bp.connect(cg); cg.connect(this.sfxGain);
+      src.start(t + 0.07); src.stop(t + 0.42);
+    }
+  }
+
+  /** 斜坡起飞呼啸 */
+  raceLaunch() {
+    if (!this.ctx || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.Q.value = 1.6;
+    bp.frequency.setValueAtTime(420, t);
+    bp.frequency.exponentialRampToValueAtTime(2600, t + 0.32);
+    bp.frequency.exponentialRampToValueAtTime(900, t + 0.85);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + 0.18);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    src.connect(bp); bp.connect(g); g.connect(this.sfxGain);
+    src.start(t); src.stop(t + 0.95);
+  }
+
+  /** 贴身超车多普勒呼啸 */
+  raceNearMiss() {
+    if (!this.ctx || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.Q.value = 2.2;
+    bp.frequency.setValueAtTime(2400, t);
+    bp.frequency.exponentialRampToValueAtTime(520, t + 0.38);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.26, t + 0.07);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    src.connect(bp); bp.connect(g); g.connect(this.sfxGain);
+    src.start(t); src.stop(t + 0.46);
+  }
+
   speak(text) {
     if (!this.voiceEnabled || !text) return;
     if (this.useOnlineAudio) {

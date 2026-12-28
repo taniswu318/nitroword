@@ -34,10 +34,27 @@ const GLB_LOADERS = {
 /* ------------------------------------------------------------------ */
 
 const LANES = [-3.6, 0, 3.6];
-const CRUISE_SPEED = 152;
-const MAX_SPEED = 322;
-const COMBO_SPEEDS = [152, 180, 208, 236, 262, 288, 308, 322];
 const RAMP_COMBO_MILESTONES = [3, 6, 9];
+
+/**
+ * 各座驾真实极速（km/h）与动力形式——连对速度阶梯按极速比例缩放。
+ * Zonda R 375 为厂商宣称值（官方规格 >350）；Jesko Attack 482 为理论宣称
+ * （Koenigsegg 未正式公布/实测 Attack 极速）；Senna GTR 340 为通行估计
+ * （McLaren 未公布，沿用公路版 Senna 数据）；FXX K 350 宣称值；
+ * EP9 313 齿比限制；Cybertruck 209 为三电机 Cyberbeast 电子限速；
+ * 黄金暴龙为虚构车型，极速为游戏设定。
+ */
+const CAR_SPECS_3D = {
+  'pagani-zonda-r': { topSpeed: 375, engine: 'v12', gears: 6 },
+  'nio-ep9': { topSpeed: 313, engine: 'electric', gears: 1 },
+  'koenigsegg-jesko-attack': { topSpeed: 482, engine: 'v8', gears: 9 },
+  'tesla-cybertruck': { topSpeed: 209, engine: 'electric', gears: 1 },
+  'lego-ferrari-fxxk': { topSpeed: 350, engine: 'v12', gears: 7 },
+  'lego-mclaren-senna-gtr': { topSpeed: 340, engine: 'v8', gears: 7 },
+  'golden-rex': { topSpeed: 388, engine: 'rex', gears: 7 },
+};
+/** 连对阶梯占极速的比例（巡航约 47% → 连对 7 触顶真实极速） */
+const COMBO_SPEED_FRACS = [0.472, 0.559, 0.646, 0.733, 0.814, 0.894, 0.957, 1];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -51,17 +68,18 @@ function hermite(t, p0, m0, p1, m1) {
 }
 
 /** 表显速度 → 世界滚动速度（单位/秒）。322 时体感为巡航两倍。 */
-function worldSpeedFor(kmh) {
-  const t = clamp((kmh - CRUISE_SPEED) / (MAX_SPEED - CRUISE_SPEED), 0, 1);
-  return 44.7 * (1 + t);
+function worldSpeedFor(kmh, spec) {
+  const cruise = spec.topSpeed * COMBO_SPEED_FRACS[0];
+  const t = clamp((kmh - cruise) / (spec.topSpeed - cruise), 0, 1);
+  // 巡航世界速度随极速略增（慢车也不老太太），触顶时体感翻倍
+  const base = 37 + 11 * Math.min(spec.topSpeed, 482) / 482;
+  return base * (1 + t);
 }
 
-function gearFor(kmh) {
-  if (kmh < 170) return 3;
-  if (kmh < 200) return 4;
-  if (kmh < 245) return 5;
-  if (kmh < 295) return 6;
-  return 7;
+function gearFor(kmh, spec) {
+  if (spec.gears <= 1) return 1; // 电车单速变速箱
+  const frac = kmh / spec.topSpeed;
+  return clamp(Math.ceil(frac * spec.gears), 1, spec.gears);
 }
 
 /* ------------------------------------------------------------------ */
@@ -637,6 +655,9 @@ export class Race3D {
     this.disposed = false;
     this.raf = 0;
     window.__nitrowordRace3D = this; // 便于自动化验收探针读取对局状态
+    this.spec = CAR_SPECS_3D[ctx.car.modelId] || CAR_SPECS_3D['pagani-zonda-r'];
+    this.cruiseSpeed = Math.round(this.spec.topSpeed * COMBO_SPEED_FRACS[0]);
+    this.comboSpeeds = COMBO_SPEED_FRACS.map((f) => Math.round(this.spec.topSpeed * f));
     this.buildDom();
   }
 
@@ -655,7 +676,7 @@ export class Race3D {
           </div>
           <div class="r3d-hud-right">
             <button type="button" class="r3d-exit" id="r3d-exit">${this.ctx.session.exitLabel || '✕ 退出'}</button>
-            <div class="r3d-speed"><strong id="r3d-speed">152</strong><span>KM/H · <em id="r3d-gear">3</em> 档</span></div>
+            <div class="r3d-speed"><strong id="r3d-speed">--</strong><span>KM/H · <em id="r3d-gear">1</em> 档 · 极速 ${this.spec.topSpeed}</span></div>
           </div>
         </div>
         <div class="r3d-mode-tag" id="r3d-mode-tag">${this.ctx.session.title || '3D 极速模式'}</div>
@@ -672,7 +693,7 @@ export class Race3D {
         <div class="r3d-loading" id="r3d-loading">
           <div class="r3d-loading-inner">
             <div class="r3d-loading-title">🏎️ ${this.ctx.session.title || '3D 极速模式'}</div>
-            <div class="r3d-loading-sub" id="r3d-loading-sub">正在把${this.ctx.car.name}开上赛道…</div>
+            <div class="r3d-loading-sub" id="r3d-loading-sub">正在把${this.ctx.car.name}开上赛道…（真实极速 ${this.spec.topSpeed} km/h）</div>
             <div class="r3d-loading-bar"><div id="r3d-loading-fill"></div></div>
           </div>
         </div>
@@ -741,6 +762,9 @@ export class Race3D {
       this.renderer.render(this.scene, this.camera);
     };
     this.raf = requestAnimationFrame(loop);
+    if (typeof this.ctx.audio.startRaceEngine === 'function') {
+      this.ctx.audio.startRaceEngine(this.spec.engine);
+    }
     this.nextQuestion();
     return true;
   }
@@ -757,8 +781,8 @@ export class Race3D {
     this.scene = new THREE.Scene();
     this.theme = ZONE_THEMES_3D[this.ctx.themeZone] || ZONE_THEMES_3D[1];
     this.scene.fog = new THREE.Fog(this.theme.fog, 55, 240);
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600);
-    this.camera.position.set(0, 3.4, 8.6);
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 600);
+    this.camera.position.set(0, 2.2, 6.4);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -1302,9 +1326,9 @@ export class Race3D {
     this.maxCombo = 0;
     this.answered = 0;
     this.correctCount = 0;
-    this.topSpeed = CRUISE_SPEED;
-    this.speed = CRUISE_SPEED;
-    this.targetSpeed = CRUISE_SPEED;
+    this.topSpeed = this.cruiseSpeed;
+    this.speed = this.cruiseSpeed;
+    this.targetSpeed = this.cruiseSpeed;
     this.lane = 1;
     this.carX = 0;
     this.carY = 0;
@@ -1393,7 +1417,7 @@ export class Race3D {
       this.maxCombo = Math.max(this.maxCombo, this.combo);
       const gained = 80 + this.combo * 12 + Math.round(this.speed / 4);
       this.score += gained;
-      this.targetSpeed = COMBO_SPEEDS[Math.min(this.combo, COMBO_SPEEDS.length - 1)];
+      this.targetSpeed = this.comboSpeeds[Math.min(this.combo, this.comboSpeeds.length - 1)];
       this.nitroTime = 1.15;
       this.ctx.audio.correct(Math.min(this.combo, 7));
       if (typeof this.ctx.audio.nitro === 'function') this.ctx.audio.nitro();
@@ -1441,7 +1465,7 @@ export class Race3D {
     if (wrongIdx >= 0) buttons[wrongIdx].classList.add('wrong');
     this.combo = 0;
     this.rampMilestonesHit.clear();
-    this.targetSpeed = Math.max(CRUISE_SPEED, this.speed * 0.5);
+    this.targetSpeed = Math.max(this.cruiseSpeed, this.speed * 0.5);
     this.skidTime = 0.85;
     this.ctx.audio.wrong();
     const sense = this.question.targetSense;
@@ -1491,6 +1515,7 @@ export class Race3D {
   finishRun() {
     if (this.finished) return;
     this.finished = true;
+    if (typeof this.ctx.audio.stopRaceEngine === 'function') this.ctx.audio.stopRaceEngine();
     this.inputHeld = true;
     const res = this.ctx.session.finish({
       score: this.score,
@@ -1612,6 +1637,7 @@ export class Race3D {
     this.inputHeld = true;
     this.nitroTime = Math.max(this.nitroTime, 0.8);
     this.showBanner(rolls >= 2 ? '🌪️ 空中 720° 双翻滚！！' : '🌀 空中 360° 翻滚！', 'ramp');
+    if (typeof this.ctx.audio.raceLaunch === 'function') this.ctx.audio.raceLaunch();
     if (typeof this.ctx.audio.nitro === 'function') this.ctx.audio.nitro();
   }
 
@@ -1643,11 +1669,13 @@ export class Race3D {
   update(dt) {
     const tNow = performance.now() / 1000;
     // 速度趋近目标
-    const accel = this.targetSpeed > this.speed ? 46 : 120;
+    const accelScale = this.spec.topSpeed / 322;
+    const accel = (this.targetSpeed > this.speed ? 46 : 120) * accelScale;
     this.speed += clamp(this.targetSpeed - this.speed, -accel * dt, accel * dt);
     this.topSpeed = Math.max(this.topSpeed, this.speed);
-    const world = worldSpeedFor(this.speed);
-    const speedT = clamp((this.speed - CRUISE_SPEED) / (MAX_SPEED - CRUISE_SPEED), 0, 1);
+    const world = worldSpeedFor(this.speed, this.spec);
+    const speedT = clamp((this.speed - this.cruiseSpeed) / (this.spec.topSpeed - this.cruiseSpeed), 0, 1);
+    this.speedT = speedT;
 
     // 路面滚动
     this.roadTex.offset.y += (world * dt) / (340 / 26);
@@ -1700,7 +1728,7 @@ export class Race3D {
     // 障碍移动与避让判定
     let desiredLane = this.lane;
     for (const ob of this.obstacles) {
-      const rel = world - worldSpeedFor(Math.max(ob.ownSpeed, 0)) * (ob.ownSpeed / CRUISE_SPEED);
+      const rel = world - worldSpeedFor(Math.max(ob.ownSpeed, 0), this.spec) * (ob.ownSpeed / this.cruiseSpeed);
       ob.group.position.z += (ob.kind === 'traffic' ? world - 26 : world) * dt;
       if (ob.kind === 'traffic' && ob.group.userData.wheels) {
         for (const w of ob.group.userData.wheels) w.rotation.z -= dt * 9;
@@ -1728,9 +1756,10 @@ export class Race3D {
       if (!ob.passed && z > 1.5) {
         ob.passed = true;
         const lateral = Math.abs(ob.group.position.x - this.carX);
-        if (lateral > 1.6 && lateral < 4.4 && this.speed > 175 && !this.flight) {
+        if (lateral > 1.6 && lateral < 4.4 && speedT > 0.12 && !this.flight) {
           const bonus = ob.kind === 'traffic' ? 40 : 25;
           this.score += bonus;
+          if (typeof this.ctx.audio.raceNearMiss === 'function') this.ctx.audio.raceNearMiss();
           this.showBanner(`💨 贴身超车 +${bonus}`, 'good');
           this.updateHud();
         }
@@ -1742,7 +1771,7 @@ export class Race3D {
     });
 
     // 侧边斜坡：变道到坡道一侧 → 爬上倾斜坡面 → 出口起飞翻滚
-    const carZ = this.camera.aspect > 1.25 ? -3.6 : 0;
+    const carZ = this.camera.aspect > 1.25 ? -0.4 : 0;
     this.carZ = carZ;
     let rampTargetX = null;
     if (this.ramp) {
@@ -1799,6 +1828,9 @@ export class Race3D {
         this.landShake = 1;
         this.speed *= 0.985; // 触地轻微速度 scrub，随后自然回升
         this.spawnLandingSmoke(f.side);
+        if (typeof this.ctx.audio.raceLanding === 'function') {
+          this.ctx.audio.raceLanding(f.rolls >= 2 ? 1 : 0.75);
+        }
         this.inputHeld = false;
         const bonus = f.rolls >= 2 ? 220 : 120;
         this.score += bonus;
@@ -1923,10 +1955,12 @@ export class Race3D {
     }
 
     // 相机：追车 + FOV 拉伸 + 高速震动；位置/注视点指数平滑，落地无镜头突跳
+    // 宽屏答题面板占下半屏：镜头略高、注视点压低，把车抬到面板上方且更大
+    const wide = this.camera.aspect > 1.25;
     const camTarget = new THREE.Vector3(
-      this.carX * 0.62, 2.75 + this.carY * 0.42, 8.0 + speedT * 1.7);
+      this.carX * 0.62, (wide ? 2.34 : 2.12) + this.carY * 0.42, 6.1 + speedT * 1.25);
     const lookTarget = new THREE.Vector3(
-      this.carX * 0.85, 1.25 + this.carY * 0.55, -9);
+      this.carX * 0.85, (wide ? 0.3 : 1.02) + this.carY * 0.55, -8);
     if (!this.camPos) { this.camPos = camTarget.clone(); this.camLook = lookTarget.clone(); }
     const camK = 1 - Math.exp(-dt * 5.5);
     this.camPos.lerp(camTarget, camK);
@@ -1943,7 +1977,7 @@ export class Race3D {
       this.camPos.z,
     );
     this.camera.lookAt(this.camLook);
-    const targetFov = 62 + speedT * 17;
+    const targetFov = 60 + speedT * 16;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov = lerp(this.camera.fov, targetFov, 1 - Math.exp(-dt * 3.2));
       this.camera.updateProjectionMatrix();
@@ -1951,7 +1985,25 @@ export class Race3D {
 
     // HUD 速度
     this.dom.speed.textContent = Math.round(this.speed);
-    this.dom.gear.textContent = gearFor(this.speed);
+    this.dom.gear.textContent = gearFor(this.speed, this.spec);
+
+    // 引擎/漂移音效：转速随档位内速度爬升（换挡回落），负荷随加速/氮气，
+    // 漂移尖叫随横移速度与打滑强度
+    if (typeof this.ctx.audio.updateRaceEngine === 'function') {
+      const gear = gearFor(this.speed, this.spec);
+      const gearFrac = this.spec.gears <= 1
+        ? clamp(this.speed / this.spec.topSpeed, 0, 1)
+        : clamp((this.speed / this.spec.topSpeed) * this.spec.gears - (gear - 1), 0, 1);
+      const rpm01 = this.flight
+        ? 0.92
+        : clamp(0.34 + gearFrac * 0.62 + (this.nitroTime > 0 ? 0.08 : 0), 0, 1);
+      const load01 = clamp(0.45 + speedT * 0.4
+        + (this.targetSpeed > this.speed + 2 ? 0.25 : 0)
+        - (this.targetSpeed < this.speed - 8 ? 0.3 : 0), 0.08, 1);
+      const drift01 = this.flight ? 0 : clamp(
+        Math.abs(lateralVel) / 7.5 + (this.skidTime > 0 ? 0.75 : 0), 0, 1);
+      this.ctx.audio.updateRaceEngine(rpm01, load01, drift01);
+    }
   }
 
   exit() {
@@ -1962,6 +2014,7 @@ export class Race3D {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    if (typeof this.ctx.audio.stopRaceEngine === 'function') this.ctx.audio.stopRaceEngine(true);
     cancelAnimationFrame(this.raf);
     document.removeEventListener('keydown', this.onKey);
     if (this.onResize) window.removeEventListener('resize', this.onResize);

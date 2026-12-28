@@ -3492,3 +3492,9 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 .r3d-result-actions { flex-wrap: wrap; }
 .r3d-result-actions .ghost-btn { flex: 1; }
 .modal-card.mode-choice-modal { border-color: rgba(53, 214, 255, 0.55); border-top-color: #ff2b8a; }
+
+.badge-topspeed {
+  font: 800 11px/1 var(--display, sans-serif); letter-spacing: .5px;
+  color: #ffd54a; border: 1px solid rgba(255,213,74,.55);
+  padding: 3px 7px; border-radius: 4px; vertical-align: middle; white-space: nowrap;
+}
