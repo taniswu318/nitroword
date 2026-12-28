@@ -17,7 +17,7 @@ import {
 } from './scoring.js?v=13';
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=17';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
-import { audio } from './audio.js?v=4';
+import { audio } from './audio.js?v=5';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=23';
@@ -1473,7 +1473,7 @@ async function startRace3D(mode, stage, opts = {}) {
   const session = createRace3DSession(mode, stage);
   if (opts.trialEndless) session.title = '🏎️ 3D 无尽模式';
   try {
-    const { Race3D } = await import('./race-3d.js?v=5');
+    const { Race3D } = await import('./race-3d.js?v=6');
     if (race3dInstance) race3dInstance.dispose();
     showScreen('race3d');
     race3dInstance = new Race3D($('#race3d-mount'), {

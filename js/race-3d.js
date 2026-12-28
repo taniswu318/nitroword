@@ -364,23 +364,45 @@ function buildTrafficCar(kind, color) {
     group.add(wheel); wheels.push(wheel);
   }
 
-  // 贯穿式尾灯带（朝向玩家）+ 前大灯
+  // 轮廓约定：车头在 -X（低引擎盖→前挡风），车尾在 +X（后窗→行李厢）。
+  // 贯穿式尾灯带在车尾 +X（朝向后方追赶的玩家）+ 前大灯在车头 -X。
   const tailMat = new THREE.MeshStandardMaterial({
     color: 0x33060a, emissive: 0xff1e2e, emissiveIntensity: 2.6, roughness: 0.4,
   });
   const tail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 1.5), tailMat);
-  tail.position.set(-2.34, kind === 'suv' ? 1.02 : 0.8, 0);
+  tail.position.set(2.34, kind === 'suv' ? 1.02 : 0.8, 0);
   group.add(tail);
   const headMat = new THREE.MeshStandardMaterial({
     color: 0x222211, emissive: 0xfff2c4, emissiveIntensity: 2.2, roughness: 0.4,
   });
   for (const hz of [-0.58, 0.58]) {
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 0.42), headMat);
-    head.position.set(2.34, 0.74, hz);
+    head.position.set(-2.34, 0.74, hz);
     group.add(head);
   }
-  // 车尾在 -X，车头 +X；转到赛道朝向（车头 -Z）
-  group.rotation.y = Math.PI / 2;
+  // 车尾细节（玩家从后方看到）：车牌 + 双排气 + 扩散器
+  const plate = new THREE.Mesh(
+    new THREE.BoxGeometry(0.05, 0.2, 0.62),
+    new THREE.MeshStandardMaterial({ color: 0xe8ecf4, roughness: 0.5, emissive: 0x333a44 }),
+  );
+  plate.position.set(2.36, 0.55, 0);
+  group.add(plate);
+  const exhaustMat = new THREE.MeshStandardMaterial({ color: 0x9aa0ae, metalness: 0.95, roughness: 0.35 });
+  const exhaustGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.16, 14);
+  exhaustGeo.rotateZ(Math.PI / 2);
+  for (const ez of [-0.55, 0.55]) {
+    const exhaust = new THREE.Mesh(exhaustGeo, exhaustMat);
+    exhaust.position.set(2.34, 0.3, ez);
+    group.add(exhaust);
+  }
+  const diffuser = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, 0.16, 1.35),
+    new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.8 }),
+  );
+  diffuser.position.set(2.32, 0.22, 0);
+  group.add(diffuser);
+  // 车头 -X 转到赛道朝向（车头 -Z，与玩家同向；车尾 +X 朝向镜头）
+  group.rotation.y = -Math.PI / 2;
   const wrap = new THREE.Group();
   wrap.add(group);
   wrap.userData.wheels = wheels;
@@ -1731,7 +1753,7 @@ export class Race3D {
       const rel = world - worldSpeedFor(Math.max(ob.ownSpeed, 0), this.spec) * (ob.ownSpeed / this.cruiseSpeed);
       ob.group.position.z += (ob.kind === 'traffic' ? world - 26 : world) * dt;
       if (ob.kind === 'traffic' && ob.group.userData.wheels) {
-        for (const w of ob.group.userData.wheels) w.rotation.z -= dt * 9;
+        for (const w of ob.group.userData.wheels) w.rotation.z += dt * 9; // 车头 -X 向前滚
       }
       if (ob.kind === 'barrier' && ob.group.userData.lamps) {
         const on = Math.sin(tNow * 9) > 0;

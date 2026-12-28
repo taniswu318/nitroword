@@ -1090,6 +1090,8 @@ export class AudioEngine {
     const t = this.ctx.currentTime;
     const rpm = Math.max(0, Math.min(1, rpm01));
     const load = Math.max(0, Math.min(1, load01));
+    // 落地侧链闪避：触地瞬间压低引擎，让落地声穿透
+    const duck = (this._landingDuckUntil && t < this._landingDuckUntil) ? 0.3 : 1;
     if (e.electric) {
       const base = 260 + rpm * 1150;
       const mult = [1, 2, 4];
@@ -1097,7 +1099,7 @@ export class AudioEngine {
       e.filter.frequency.setTargetAtTime(2200 + rpm * 4200, t, 0.08);
       if (e.noiseFilter) e.noiseFilter.frequency.setTargetAtTime(1200 + rpm * 2600, t, 0.1);
       if (e.noiseGain) e.noiseGain.gain.setTargetAtTime(0.03 + rpm * 0.1, t, 0.1);
-      e.out.gain.setTargetAtTime(0.07 + load * 0.1, t, 0.09);
+      e.out.gain.setTargetAtTime((0.07 + load * 0.1) * duck, t, duck < 1 ? 0.012 : 0.09);
     } else {
       const base = (e.kind === 'rex' ? 40 : e.kind === 'v8' ? 48 : 62) + rpm * (e.kind === 'v8' ? 150 : 185);
       const mult = e.layers.length >= 5 ? [1, 2, 0.5, 3, 4] : [1, 2, 0.5, 3];
@@ -1105,7 +1107,7 @@ export class AudioEngine {
       e.filter.frequency.setTargetAtTime(520 + rpm * 3400 + load * 700, t, 0.06);
       if (e.noiseFilter) e.noiseFilter.frequency.setTargetAtTime(480 + rpm * 1500, t, 0.08);
       if (e.noiseGain) e.noiseGain.gain.setTargetAtTime(0.07 + load * 0.16, t, 0.08);
-      e.out.gain.setTargetAtTime(0.1 + load * 0.13, t, 0.07);
+      e.out.gain.setTargetAtTime((0.1 + load * 0.13) * duck, t, duck < 1 ? 0.012 : 0.07);
     }
     if (e.driftGain) {
       const d = Math.max(0, Math.min(1, drift01));
@@ -1130,23 +1132,48 @@ export class AudioEngine {
     } catch { /* 忽略 */ }
   }
 
-  /** 落地冲击：低频闷响 + 轮胎拍地噪声 + 悬挂吱呀，intensity 0~1 */
+  /**
+   * 落地冲击：深沉闷响 + 车身敲击中频 + 轮胎拍地 + 悬挂吱呀，
+   * 回弹压缩时再补小闷响（与 1.85Hz 悬挂振荡同步）。
+   * intensity 0~1（720° 翻滚=1，360°=0.75）。手机扬声器低频弱，
+   * 因此中频敲击层是主力，触地时引擎侧链闪避让它穿透。
+   */
   raceLanding(intensity = 0.7) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const k = Math.max(0.15, Math.min(1, intensity));
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(96, t);
-    osc.frequency.exponentialRampToValueAtTime(36, t + 0.22);
-    g.gain.setValueAtTime(0.65 * k, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
-    osc.connect(g); g.connect(this.sfxGain);
-    osc.start(t); osc.stop(t + 0.36);
-    this._noise(t, 0.16, 0.34 * k, 'lowpass', 900, this.sfxGain);
-    this._noise(t + 0.01, 0.3, 0.16 * k, 'bandpass', 340, this.sfxGain, 2.5);
-    // 悬挂回弹吱呀（短促下扫共振）
+    // 映射到 0.2~0.88，避免 720° 落地峰值削波
+    const k = 0.2 + 0.68 * Math.max(0, Math.min(1, intensity));
+    this._landingDuckUntil = t + 0.3;
+    const thump = (when, gain, f0, f1, dur) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, when);
+      osc.frequency.exponentialRampToValueAtTime(f1, when + dur * 0.7);
+      g.gain.setValueAtTime(gain, when);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      osc.connect(g); g.connect(this.sfxGain);
+      osc.start(when); osc.stop(when + dur + 0.02);
+    };
+    // 主闷响（比旧版 0.65 增益大幅提升）+ 车身敲击中频（手机可闻）
+    thump(t, 1.25 * k, 118, 42, 0.42);
+    const knock = this.ctx.createOscillator();
+    const kg = this.ctx.createGain();
+    knock.type = 'triangle';
+    knock.frequency.setValueAtTime(235, t);
+    knock.frequency.exponentialRampToValueAtTime(96, t + 0.16);
+    kg.gain.setValueAtTime(0.8 * k, t);
+    kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+    knock.connect(kg); kg.connect(this.sfxGain);
+    knock.start(t); knock.stop(t + 0.26);
+    // 轮胎拍地 + 路面摩擦
+    this._noise(t, 0.2, 0.7 * k, 'lowpass', 1500, this.sfxGain);
+    this._noise(t + 0.01, 0.34, 0.55 * k, 'bandpass', 650, this.sfxGain, 1.1);
+    this._noise(t, 0.07, 0.4 * k, 'highpass', 3200, this.sfxGain);
+    // 悬挂二次压缩小闷响（约 0.67s，与颠簸第二下同步）
+    thump(t + 0.67, 0.5 * k, 96, 48, 0.3);
+    this._noise(t + 0.67, 0.12, 0.28 * k, 'lowpass', 1100, this.sfxGain);
+    // 悬挂回弹吱呀（短促下扫共振，增益提升）
     if (this.noiseBuffer) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
@@ -1156,7 +1183,7 @@ export class AudioEngine {
       bp.frequency.exponentialRampToValueAtTime(290, t + 0.34);
       const cg = this.ctx.createGain();
       cg.gain.setValueAtTime(0.0001, t + 0.07);
-      cg.gain.exponentialRampToValueAtTime(0.07 * k, t + 0.13);
+      cg.gain.exponentialRampToValueAtTime(0.2 * k, t + 0.13);
       cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
       src.connect(bp); bp.connect(cg); cg.connect(this.sfxGain);
       src.start(t + 0.07); src.stop(t + 0.42);
