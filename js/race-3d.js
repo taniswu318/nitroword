@@ -1383,7 +1383,7 @@ export class Race3D {
 
   nextQuestion() {
     if (this.finished) return;
-    const item = this.ctx.session.nextItem();
+    const item = this.ctx.session.takeItem ? this.ctx.session.takeItem() : this.ctx.session.nextItem();
     if (!item) { this.finishRun(); return; }
     this.currentItem = item;
     this.waitingRescue = false;
@@ -1408,7 +1408,8 @@ export class Race3D {
       this.dom.options.appendChild(btn);
     });
     if (item.review) this.showBanner('🔁 错题复现 · 瞄准释义一次点对！', 'ramp');
-    this.ctx.audio.speak(word.en);
+    // 首题已在点击手势内预发音（解锁 iOS TTS），显示时不再重读
+    if (!item._preSpoken) this.ctx.audio.speak(word.en);
     this.updateHud();
   }
 

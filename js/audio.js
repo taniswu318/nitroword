@@ -139,6 +139,12 @@ export class AudioEngine {
       const loadVoices = () => { this._voices = window.speechSynthesis.getVoices() || []; };
       loadVoices();
       window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+      // iOS 已知坑：切后台/锁屏后 synthesis 可能卡在 paused，回来时恢复
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && window.speechSynthesis.paused) {
+          try { window.speechSynthesis.resume(); } catch { /* ignore */ }
+        }
+      });
     }
   }
 
@@ -149,14 +155,10 @@ export class AudioEngine {
    * 若不预先解锁，第一个单词就不发音（后续题目因已解锁而正常）。
    */
   primeSpeech() {
-    if (this._speechPrimed || !('speechSynthesis' in window)) return;
+    // 实测（iPhone Safari）：静音/空格 utterance 不能解锁 TTS，反而留在
+    // 队列里，害第一题走 cancel+延迟分支、脱离手势链被吞。
+    // 正确做法是首题在点击手势内用 speakNow() 真发音，见 speakNow。
     this._speechPrimed = true;
-    try {
-      const u = new SpeechSynthesisUtterance(' ');
-      u.volume = 0;
-      u.lang = 'en-US';
-      window.speechSynthesis.speak(u);
-    } catch { /* ignore */ }
   }
 
   /* -------------------------------------------------------------- */
@@ -997,7 +999,7 @@ export class AudioEngine {
   }
 
   /** 原生浏览器 speechSynthesis 朗读（苹果等平台首选；安卓离线/超时兜底） */
-  _speakTTS(text) {
+  _speakTTS(text, { immediate = false } = {}) {
     if (!this.voiceEnabled || !text || !('speechSynthesis' in window)) return;
     const seq = ++this._speakSeq;
     if (this._pendingSpeakTimer) {
@@ -1008,7 +1010,7 @@ export class AudioEngine {
     // 已知浏览器坑：cancel() 后同一 tick 立即 speak()，新 utterance 会被
     // 一并取消（iOS Safari / Chrome 均有此问题），第一题尤其容易中招
     // （预热的静音 utterance 还在队列里）。因此 cancel 后延迟一小段时间再发声。
-    const needCancel = synth.speaking || synth.pending;
+    const needCancel = !immediate && (synth.speaking || synth.pending);
     if (needCancel) {
       try { synth.cancel(); } catch { /* ignore */ }
     }
@@ -1278,6 +1280,21 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
     src.connect(bp); bp.connect(g); g.connect(this.sfxGain);
     src.start(t); src.stop(t + 0.46);
+  }
+
+  /**
+   * 在用户手势（click）同步调用栈内真发音，用于每局第一个单词。
+   * iOS Safari 只认手势内真实音量的 speak() 解锁 TTS；静音预热无效，
+   * 异步加载后（脱离手势）的首次发音会被静默丢弃。
+   * immediate 路径不 cancel、不延迟，保证 speak() 就在手势内执行。
+   */
+  speakNow(text) {
+    if (!this.voiceEnabled || !text) return;
+    if (this.useOnlineAudio) {
+      this.playWordAudio(text);
+      return;
+    }
+    this._speakTTS(text, { immediate: true });
   }
 
   speak(text) {

@@ -17,7 +17,7 @@ import {
 } from './scoring.js?v=13';
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=17';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
-import { audio } from './audio.js?v=6';
+import { audio } from './audio.js?v=7';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=23';
@@ -641,7 +641,7 @@ function init() {
     });
   });
 
-  document.addEventListener('pointerdown', () => { audio.resume(); audio.primeSpeech(); }, { once: true });
+  document.addEventListener('pointerdown', () => { audio.resume(); }, { once: true });
 
   dom.btnChampionship.addEventListener('click', () => {
     if (!isStageReady(S.selectedStage)) {
@@ -1310,6 +1310,7 @@ function createRace3DSession(mode, stage) {
     audio.preloadWords(S.queue.map((q) => q.word.en));
   }
   let finished = false;
+  let firstItem = null;
 
   return {
     mode,
@@ -1322,6 +1323,29 @@ function createRace3DSession(mode, stage) {
       return isChamp
         ? `${Math.min(S.primaryDone + 1, S.N)}/${S.N}`
         : `${S.totalAnswered % 10}/10 · Tier ${cat.tier}`;
+    },
+
+    /**
+     * 预抽首题并在点击手势内同步真发音（iOS TTS 解锁靠这个）。
+     * 必须在任何 await 之前调用；Race3D 显示首题时凭 _preSpoken 不再重读。
+     */
+    primeFirstQuestion() {
+      if (!firstItem) firstItem = this.nextItem();
+      if (firstItem && !firstItem._preSpoken) {
+        firstItem._preSpoken = true;
+        audio.speakNow(firstItem.word.en);
+      }
+      return firstItem;
+    },
+
+    /** 取题：首题返回预抽的那道（已发音），之后正常抽。 */
+    takeItem() {
+      if (firstItem) {
+        const item = firstItem;
+        firstItem = null;
+        return item;
+      }
+      return this.nextItem();
     },
 
     /** 下一题 item（{word, senseIndex, primary, review}），锦标赛答完返回 null。 */
@@ -1463,17 +1487,20 @@ async function startRace3D(mode, stage, opts = {}) {
     return;
   }
   audio.stopMusic();
-  if (mode === 'endless' && !isExtendedVocabLoaded()) {
-    toast('正在加载 14,000 词精选扩展词库…');
-    await loadExtendedVocab();
-  }
+  // 同步段（仍在点击手势内）：先备局、预抽首题并真发音解锁 iOS TTS，
+  // 再做任何 await（扩展词库/模型加载都在手势之外，首题发音不能等它们）。
   prepareRun();
   S.mode = mode;
   S.stage = stage || S.stage;
   const session = createRace3DSession(mode, stage);
   if (opts.trialEndless) session.title = '🏎️ 3D 无尽模式';
+  session.primeFirstQuestion();
+  if (mode === 'endless' && !isExtendedVocabLoaded()) {
+    toast('正在加载 14,000 词精选扩展词库…');
+    await loadExtendedVocab();
+  }
   try {
-    const { Race3D } = await import('./race-3d.js?v=7');
+    const { Race3D } = await import('./race-3d.js?v=8');
     if (race3dInstance) race3dInstance.dispose();
     showScreen('race3d');
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -1552,9 +1579,10 @@ async function startEndless() {
   prepareRun();
   S.mode = 'endless';
   S.N = 0;
+  // 扩展词库后台加载，不阻塞首题：首题发音必须留在点击手势同步段内
+  // （iOS TTS 解锁），await 之后再发音第一个单词会被静默丢弃。
   if (!isExtendedVocabLoaded()) {
-    toast('正在加载 14,000 词精选扩展词库…');
-    await loadExtendedVocab();
+    loadExtendedVocab().catch(() => { /* 基础词库足够起步，失败静默 */ });
   }
   bg.setZone(1);
   dom.pitBtn.classList.remove('hidden');
