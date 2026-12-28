@@ -130,6 +130,33 @@ export class AudioEngine {
     this._wordAudioTimer = null;
     this._preloadTimers = [];
     this._speakSeq = 0;
+    this._speechPrimed = false;
+    this._pendingSpeakTimer = null;
+    // 预热 voices 列表：首次 getVoices() 常为空，等 voiceschanged 后缓存，
+    // 避免第一题发音时选不到英文嗓音甚至被浏览器丢弃。
+    this._voices = [];
+    if ('speechSynthesis' in window) {
+      const loadVoices = () => { this._voices = window.speechSynthesis.getVoices() || []; };
+      loadVoices();
+      window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+    }
+  }
+
+  /**
+   * 在用户手势（pointerdown/click）内调用一次，解锁 speechSynthesis。
+   * iOS Safari 要求首次 speak() 必须源于用户手势，否则会被静默丢弃；
+   * 3D 模式第一题是在模型异步加载后才发音的，脱离了手势链，
+   * 若不预先解锁，第一个单词就不发音（后续题目因已解锁而正常）。
+   */
+  primeSpeech() {
+    if (this._speechPrimed || !('speechSynthesis' in window)) return;
+    this._speechPrimed = true;
+    try {
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      u.lang = 'en-US';
+      window.speechSynthesis.speak(u);
+    } catch { /* ignore */ }
   }
 
   /* -------------------------------------------------------------- */
@@ -785,6 +812,10 @@ export class AudioEngine {
   /** 停止当前正在播放的单词发音（兼容在线 Audio 与原生 TTS） */
   stopSpeech() {
     this._speakSeq++;
+    if (this._pendingSpeakTimer) {
+      clearTimeout(this._pendingSpeakTimer);
+      this._pendingSpeakTimer = null;
+    }
     if (this._wordAudioTimer) {
       clearTimeout(this._wordAudioTimer);
       this._wordAudioTimer = null;
@@ -968,32 +999,54 @@ export class AudioEngine {
   /** 原生浏览器 speechSynthesis 朗读（苹果等平台首选；安卓离线/超时兜底） */
   _speakTTS(text) {
     if (!this.voiceEnabled || !text || !('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-US';
-      u.rate = 0.9;
-      u.pitch = 1.04;
-      u.volume = 1;
+    const seq = ++this._speakSeq;
+    if (this._pendingSpeakTimer) {
+      clearTimeout(this._pendingSpeakTimer);
+      this._pendingSpeakTimer = null;
+    }
+    const synth = window.speechSynthesis;
+    // 已知浏览器坑：cancel() 后同一 tick 立即 speak()，新 utterance 会被
+    // 一并取消（iOS Safari / Chrome 均有此问题），第一题尤其容易中招
+    // （预热的静音 utterance 还在队列里）。因此 cancel 后延迟一小段时间再发声。
+    const needCancel = synth.speaking || synth.pending;
+    if (needCancel) {
+      try { synth.cancel(); } catch { /* ignore */ }
+    }
+    const doSpeak = () => {
+      this._pendingSpeakTimer = null;
+      if (seq !== this._speakSeq || !this.voiceEnabled) return;
+      try {
+        if (synth.paused) synth.resume();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'en-US';
+        u.rate = 0.9;
+        u.pitch = 1.04;
+        u.volume = 1;
 
-      const voices = window.speechSynthesis.getVoices();
-      const preferred =
-        voices.find((v) => /google\s*us\s*english/i.test(v.name))
-        || voices.find((v) => /en-(US|GB)/i.test(v.lang) && /natural|enhanced|premium|samantha|alex|google|daniel/i.test(v.name))
-        || voices.find((v) => /^en-(US|GB)/i.test(v.lang))
-        || voices.find((v) => /^en/i.test(v.lang));
-      if (preferred) u.voice = preferred;
+        const voices = (this._voices && this._voices.length) ? this._voices : synth.getVoices();
+        const preferred =
+          voices.find((v) => /google\s*us\s*english/i.test(v.name))
+          || voices.find((v) => /en-(US|GB)/i.test(v.lang) && /natural|enhanced|premium|samantha|alex|google|daniel/i.test(v.name))
+          || voices.find((v) => /^en-(US|GB)/i.test(v.lang))
+          || voices.find((v) => /^en/i.test(v.lang));
+        if (preferred) u.voice = preferred;
 
-      // 立即触发 Ducking（压低 30%），并在朗读结束事件时平滑恢复
-      const estimatedMs = Math.max(450, Math.min(2600, text.length * 85));
-      this.duck(estimatedMs, 0.7);
-      u.onstart = () => this.duck(estimatedMs, 0.7);
-      u.onend = () => this.restoreDuck();
-      u.onerror = () => this.restoreDuck();
+        // 立即触发 Ducking（压低 30%），并在朗读结束事件时平滑恢复
+        const estimatedMs = Math.max(450, Math.min(2600, text.length * 85));
+        this.duck(estimatedMs, 0.7);
+        u.onstart = () => this.duck(estimatedMs, 0.7);
+        u.onend = () => this.restoreDuck();
+        u.onerror = () => this.restoreDuck();
 
-      window.speechSynthesis.speak(u);
-    } catch (err) {
-      console.warn('[Audio] 发音失败：', err);
+        synth.speak(u);
+      } catch (err) {
+        console.warn('[Audio] 发音失败：', err);
+      }
+    };
+    if (needCancel) {
+      this._pendingSpeakTimer = setTimeout(doSpeak, 70);
+    } else {
+      doSpeak();
     }
   }
 

@@ -17,7 +17,7 @@ import {
 } from './scoring.js?v=13';
 import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=17';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
-import { audio } from './audio.js?v=5';
+import { audio } from './audio.js?v=6';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=23';
@@ -641,7 +641,7 @@ function init() {
     });
   });
 
-  document.addEventListener('pointerdown', () => { audio.resume(); }, { once: true });
+  document.addEventListener('pointerdown', () => { audio.resume(); audio.primeSpeech(); }, { once: true });
 
   dom.btnChampionship.addEventListener('click', () => {
     if (!isStageReady(S.selectedStage)) {
