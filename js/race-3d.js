@@ -2,7 +2,7 @@
  * race-3d.js — NitroWord 3D 极速模式
  *
  * 第三人称追车视角 · 霓虹夜赛道 · 答对加速 / 答错减半
- * 慢车与路障避让漂移 · 连对里程碑斜坡飞跃 + 空中翻滚
+ * 慢车与路障避让漂移 · 连对里程碑侧边倾斜斜坡飞跃 + 空中翻滚（狂野飙车9式）
  *
  * 座驾：Pagani Zonda R（assets/models/pagani_zonda_r.glb）
  * 模型作者：GT Cars: Hyperspeed（Sketchfab），CC-BY 4.0。
@@ -98,20 +98,57 @@ function buildingTexture(hue) {
   });
 }
 
-function chevronTexture() {
-  const tex = makeCanvas(256, 256, (g, w, h) => {
-    g.fillStyle = '#1a1c26'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffd54a';
-    for (let i = 0; i < 4; i++) {
-      const y = i * 64;
-      g.beginPath();
-      g.moveTo(18, y + 52); g.lineTo(w / 2, y + 8); g.lineTo(w - 18, y + 52);
-      g.lineTo(w - 18, y + 64); g.lineTo(w / 2, y + 24); g.lineTo(18, y + 64);
-      g.closePath(); g.fill();
+/**
+ * 《狂野飙车9》式侧边斜坡贴图：深色金属面板 + 品红发光条纹与上指箭头。
+ * 返回 { map, emissiveMap }，箭头朝画布上方 = 坡道出口方向。
+ */
+function rampTextures() {
+  const draw = (g, w, h, emissiveOnly) => {
+    g.fillStyle = emissiveOnly ? '#000000' : '#262233';
+    g.fillRect(0, 0, w, h);
+    if (!emissiveOnly) {
+      // 金属面板拼接缝与磨损噪点
+      g.strokeStyle = 'rgba(10,10,18,0.85)'; g.lineWidth = 3;
+      for (let x = 0; x <= w; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+      for (let y = 0; y <= h; y += 128) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+      for (let i = 0; i < 2600; i++) {
+        const v = 30 + Math.random() * 46;
+        g.fillStyle = `rgba(${v},${v * 0.92 | 0},${v * 1.25 | 0},0.5)`;
+        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      // 轮胎磨痕（沿行驶方向两道暗带）
+      g.fillStyle = 'rgba(8,8,12,0.35)';
+      g.fillRect(w * 0.3, 0, w * 0.13, h);
+      g.fillRect(w * 0.57, 0, w * 0.13, h);
     }
-  });
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+    // 两侧品红发光纵条
+    g.fillStyle = '#ff2b8a';
+    g.fillRect(w * 0.035, 0, w * 0.045, h);
+    g.fillRect(w * 0.92, 0, w * 0.045, h);
+    g.fillStyle = emissiveOnly ? '#ff77bb' : '#ffd7ec';
+    g.fillRect(w * 0.05, 0, w * 0.015, h);
+    g.fillRect(w * 0.935, 0, w * 0.015, h);
+    // 中央上指箭头（chevron）
+    for (let i = 0; i < 2; i++) {
+      const cy = h * (0.28 + i * 0.5);
+      g.fillStyle = '#ff2b8a';
+      g.beginPath();
+      g.moveTo(w * 0.3, cy + h * 0.13);
+      g.lineTo(w * 0.5, cy - h * 0.13);
+      g.lineTo(w * 0.7, cy + h * 0.13);
+      g.lineTo(w * 0.7, cy + h * 0.2);
+      g.lineTo(w * 0.5, cy - h * 0.055);
+      g.lineTo(w * 0.3, cy + h * 0.2);
+      g.closePath(); g.fill();
+      if (!emissiveOnly) {
+        g.strokeStyle = 'rgba(255,215,236,0.9)'; g.lineWidth = 4; g.stroke();
+      }
+    }
+  };
+  const map = makeCanvas(512, 512, (g, w, h) => draw(g, w, h, false));
+  const emissiveMap = makeCanvas(512, 512, (g, w, h) => draw(g, w, h, true));
+  for (const tex of [map, emissiveMap]) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return { map, emissiveMap };
 }
 
 function glowSpriteTexture() {
@@ -291,48 +328,196 @@ function buildBarrier(glowTex) {
   return group;
 }
 
-function buildRamp() {
+/* ------------------------------------------------------------------ */
+/* 侧边倾斜斜坡（《狂野飙车9》式 barrel-roll ramp）                    */
+/* 坡道位于赛道一侧，表面横向倾斜扭曲：外侧边缘高、内侧低，            */
+/* 纵向为四分之一管曲面，车爬坡时已被坡面拧倾，起飞后顺势翻滚。        */
+/* ------------------------------------------------------------------ */
+
+const RAMP_INNER_X = 2.9;   // 坡道内侧边缘 |x|
+const RAMP_WIDTH = 4.1;     // 坡道宽度（外侧边缘 |x| = 7.0，贴护栏）
+const RAMP_LENGTH = 30;     // 坡道纵向长度
+const RAMP_INNER_H = 0.55;  // 出口内侧高度
+const RAMP_OUTER_H = 3.0;   // 出口外侧高度
+const RAMP_CAR_X = 4.75;    // 车爬坡时中心 |x|
+const RAMP_CAR_U = (RAMP_CAR_X - RAMP_INNER_X) / RAMP_WIDTH; // 车在坡面横向位置 0..1
+
+/** 坡面高度：t 纵向 0 入口→1 出口，u 横向 0 内侧→1 外侧。 */
+function rampHeight(t, u) {
+  const lipH = lerp(RAMP_INNER_H, RAMP_OUTER_H, Math.pow(u, 1.25));
+  return lipH * Math.pow(t, 2.8);
+}
+/** 坡面横向坡度 dy/dx（决定车身倾斜角）。 */
+function rampBankSlope(t, u) {
+  return (RAMP_OUTER_H - RAMP_INNER_H) * 1.25 * Math.pow(Math.max(u, 0.001), 0.25)
+    / RAMP_WIDTH * Math.pow(t, 2.8);
+}
+/** 坡面纵向坡度 dy/d(前进距离)（决定车头上扬角）。 */
+function rampPitchSlope(t, u) {
+  const lipH = lerp(RAMP_INNER_H, RAMP_OUTER_H, Math.pow(u, 1.25));
+  return lipH * 2.8 * Math.pow(t, 1.8) / RAMP_LENGTH;
+}
+
+/** 两点之间的圆柱梁（桁架用）。 */
+function beamBetween(p1, p2, radius, material) {
+  const dir = new THREE.Vector3().subVectors(p2, p1);
+  const len = dir.length();
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 8), material);
+  mesh.position.copy(p1).addScaledVector(dir, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/**
+ * 构建一侧的倾斜斜坡。side: -1 左 / +1 右。
+ * 局部坐标：入口在 z=0，出口在 z=-RAMP_LENGTH，x 已含左右侧符号，
+ * 因此 group 只需沿 z 移动即可与赛道对齐。
+ */
+function buildSlantRamp(side, glowTex) {
   const group = new THREE.Group();
-  const W = 3.1, L = 7.5, H = 1.55;
-  // 楔形坡面（自定义几何）
-  const geo = new THREE.BufferGeometry();
-  const hw = W / 2;
-  const verts = new Float32Array([
-    // 坡面
-    -hw, 0, 0, hw, 0, 0, hw, H, -L, -hw, 0, 0, hw, H, -L, -hw, H, -L,
-    // 背面
-    -hw, H, -L, hw, H, -L, hw, 0, -L, -hw, H, -L, hw, 0, -L, -hw, 0, -L,
-    // 左侧
-    -hw, 0, 0, -hw, H, -L, -hw, 0, -L,
-    // 右侧
-    hw, 0, 0, hw, 0, -L, hw, H, -L,
-  ]);
-  const uvs = new Float32Array([
-    0, 0, 1, 0, 1, 2.4, 0, 0, 1, 2.4, 0, 2.4,
-    0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0,
-    0, 0, 1, 1, 1, 0,
-    0, 0, 1, 0, 1, 1,
-  ]);
-  geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.computeVertexNormals();
-  const ramp = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    map: chevronTexture(), roughness: 0.5, metalness: 0.25,
-    emissive: 0x332200, side: THREE.DoubleSide,
-  }));
-  ramp.castShadow = true; ramp.receiveShadow = true;
-  group.add(ramp);
-  // 两侧发光边条
-  const edgeMat = new THREE.MeshStandardMaterial({
-    color: 0x111111, emissive: 0x35d6ff, emissiveIntensity: 3.2,
-  });
-  const slopeLen = Math.hypot(L, H);
-  for (const sx of [-hw - 0.04, hw + 0.04]) {
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, slopeLen), edgeMat);
-    edge.position.set(sx, H / 2 + 0.03, -L / 2);
-    edge.rotation.x = Math.atan2(H, L);
-    group.add(edge);
+  const xAt = (u) => side * (RAMP_INNER_X + u * RAMP_WIDTH);
+  const pointAt = (t, u, lift = 0) => new THREE.Vector3(
+    xAt(u), rampHeight(t, u) + lift, -t * RAMP_LENGTH,
+  );
+
+  // ---- 扭曲坡面（自定义网格：纵向四分管曲面 × 横向倾斜） ----
+  const NZ = 40, NX = 16;
+  const positions = [], uvs = [], indices = [];
+  for (let iz = 0; iz <= NZ; iz++) {
+    const t = iz / NZ;
+    for (let ix = 0; ix <= NX; ix++) {
+      const u = ix / NX;
+      const p = pointAt(t, u);
+      positions.push(p.x, p.y, p.z);
+      uvs.push(u, t * 3);
+    }
   }
+  for (let iz = 0; iz < NZ; iz++) {
+    for (let ix = 0; ix < NX; ix++) {
+      const a = iz * (NX + 1) + ix, b = a + 1, c = a + NX + 1, d = c + 1;
+      if (side > 0) indices.push(a, c, b, b, c, d);
+      else indices.push(a, b, c, b, d, c);
+    }
+  }
+  const surfGeo = new THREE.BufferGeometry();
+  surfGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  surfGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  surfGeo.setIndex(indices);
+  surfGeo.computeVertexNormals();
+  const { map, emissiveMap } = rampTextures();
+  const surface = new THREE.Mesh(surfGeo, new THREE.MeshStandardMaterial({
+    map, emissiveMap, emissive: 0xffffff, emissiveIntensity: 0.85,
+    roughness: 0.42, metalness: 0.55, side: THREE.DoubleSide,
+  }));
+  surface.castShadow = true; surface.receiveShadow = true;
+  group.add(surface);
+
+  // ---- 侧裙 / 出口背板（坡面边缘垂到地面，遮住内部空腔） ----
+  const skirtMat = new THREE.MeshStandardMaterial({
+    color: 0x1d1a2b, roughness: 0.6, metalness: 0.6, side: THREE.DoubleSide,
+  });
+  const addSkirt = (edgePoints) => {
+    const pos = [], idx = [];
+    edgePoints.forEach((p, i) => {
+      pos.push(p.x, p.y, p.z, p.x, -0.05, p.z);
+      if (i > 0) {
+        const a = (i - 1) * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const skirt = new THREE.Mesh(geo, skirtMat);
+    skirt.castShadow = true; skirt.receiveShadow = true;
+    group.add(skirt);
+  };
+  const along = (u) => Array.from({ length: 25 }, (_, i) => pointAt(i / 24, u));
+  addSkirt(along(1)); // 外侧裙（高）
+  addSkirt(along(0)); // 内侧裙（低）
+  addSkirt(Array.from({ length: 17 }, (_, i) => pointAt(1, i / 16))); // 出口背板
+
+  // ---- 发光边缘管：外侧品红粗管、内侧粉白细管、出口唇边高亮 ----
+  const glowTube = (points, radius, color, intensity) => {
+    const curve = new THREE.CatmullRomCurve3(points);
+    const tube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 48, radius, 8, false),
+      new THREE.MeshStandardMaterial({
+        color: 0x14060e, emissive: color, emissiveIntensity: intensity, roughness: 0.4,
+      }),
+    );
+    group.add(tube);
+    return tube;
+  };
+  glowTube(along(1).map((p) => p.clone().add(new THREE.Vector3(0, 0.05, 0))), 0.085, 0xff2b8a, 3.6);
+  glowTube(along(0).map((p) => p.clone().add(new THREE.Vector3(0, 0.04, 0))), 0.05, 0xff9fd0, 2.4);
+  glowTube(
+    Array.from({ length: 17 }, (_, i) => pointAt(1, i / 16, 0.05)),
+    0.09, 0xff2b8a, 4.0,
+  );
+
+  // ---- 金属桁架支撑（外侧立柱 + 斜撑 + 地面纵梁，坡下可见结构） ----
+  const trussMat = new THREE.MeshStandardMaterial({
+    color: 0x3d4356, metalness: 0.85, roughness: 0.38,
+  });
+  const trussGlowMat = new THREE.MeshStandardMaterial({
+    color: 0x14060e, emissive: 0xff2b8a, emissiveIntensity: 1.6, roughness: 0.4,
+  });
+  const postT = [0.32, 0.52, 0.7, 0.86, 1.0];
+  const outerBase = [], outerTop = [];
+  for (const t of postT) {
+    const top = pointAt(t, 0.97, -0.12);
+    const base = new THREE.Vector3(top.x, 0, top.z);
+    group.add(beamBetween(base, top, 0.09, trussMat));
+    outerBase.push(base); outerTop.push(top);
+    // 横向斜撑：外侧柱顶 → 坡面中部下方
+    const mid = pointAt(t, 0.45, -0.18);
+    group.add(beamBetween(new THREE.Vector3(mid.x, 0, mid.z), mid, 0.07, trussMat));
+    group.add(beamBetween(base, mid, 0.055, trussMat));
+  }
+  for (let i = 0; i < postT.length - 1; i++) {
+    group.add(beamBetween(outerBase[i], outerTop[i + 1], 0.055, trussMat));
+    group.add(beamBetween(outerTop[i], outerBase[i + 1], 0.055, trussMat));
+  }
+  group.add(beamBetween(
+    new THREE.Vector3(xAt(0.97), 0.12, -0.3),
+    new THREE.Vector3(xAt(0.97), 0.12, -RAMP_LENGTH),
+    0.08, trussGlowMat,
+  ));
+
+  // ---- 入口导流板：与路面平顺衔接，两侧发光线引导车驶入 ----
+  const apron = new THREE.Mesh(
+    new THREE.BoxGeometry(RAMP_WIDTH, 0.05, 5.2),
+    new THREE.MeshStandardMaterial({ color: 0x211d30, roughness: 0.5, metalness: 0.5 }),
+  );
+  apron.position.set(side * (RAMP_INNER_X + RAMP_WIDTH / 2), 0.025, 2.6);
+  apron.receiveShadow = true;
+  group.add(apron);
+  for (const u of [0.02, 0.98]) {
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.06, 5.2),
+      new THREE.MeshStandardMaterial({
+        color: 0x14060e, emissive: 0xff2b8a, emissiveIntensity: 2.6,
+      }),
+    );
+    strip.position.set(xAt(u), 0.06, 2.6);
+    group.add(strip);
+  }
+
+  // ---- 出口光晕（远处即可辨认坡道位置） ----
+  if (glowTex) {
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, color: 0xff2b8a, transparent: true, opacity: 0.4,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    halo.scale.set(11, 6, 1);
+    halo.position.set(side * (RAMP_INNER_X + RAMP_WIDTH / 2), 2.4, -RAMP_LENGTH);
+    group.add(halo);
+  }
+
+  group.userData.side = side;
   return group;
 }
 
@@ -566,14 +751,18 @@ export class Race3D {
     const SEG = 10, COUNT = 34;
     for (let i = 0; i < COUNT; i++) {
       const seg = new THREE.Group();
-      for (const [sx, mat] of [[-6.9, railMatL], [6.9, railMatR]]) {
+      seg.userData = {};
+      for (const [sx, mat, key] of [[-6.9, railMatL, 'left'], [6.9, railMatR, 'right']]) {
+        const sideGroup = new THREE.Group();
         const strip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, SEG), mat);
         strip.position.set(sx, 0.78, 0);
         const strip2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, SEG), mat);
         strip2.position.set(sx, 0.42, 0);
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.85, 0.16), postMat);
         post.position.set(sx, 0.42, -SEG / 2 + 0.4);
-        seg.add(strip, strip2, post);
+        sideGroup.add(strip, strip2, post);
+        seg.add(sideGroup);
+        seg.userData[key] = sideGroup; // 斜坡经过时隐藏该侧护栏，避免穿模
       }
       seg.position.z = 14 - i * SEG;
       scene.add(seg);
@@ -682,6 +871,10 @@ export class Race3D {
     this.spawnTimer = 2.2;
     this.ramp = null;
     this.rampPending = 0; // 待触发的翻滚圈数
+    this.rampPendingSide = 1; // 待触发斜坡所在侧（-1 左 / +1 右）
+    this.rampSideNext = 1; // 斜坡左右交替出现
+    this.landBounce = 0;
+    this.carZ = 0;
   }
 
   async loadCar() {
@@ -753,6 +946,8 @@ export class Race3D {
     this.nitroTime = 0;
     this.flight = null;
     this.rampPending = 0;
+    this.rampSideNext = 1;
+    this.landBounce = 0;
     this.rampMilestonesHit = new Set();
     this.inputHeld = false;
     this.finished = false;
@@ -825,7 +1020,11 @@ export class Race3D {
         if (this.combo === m && !this.rampMilestonesHit.has(m)) {
           this.rampMilestonesHit.add(m);
           this.rampPending = this.combo >= 9 ? 2 : 1;
-          this.showBanner('🛫 前方斜坡！准备起飞翻滚！', 'ramp');
+          this.rampPendingSide = this.rampSideNext;
+          this.rampSideNext *= -1; // 下一座斜坡换另一侧
+          this.showBanner(
+            `🛫 前方${this.rampPendingSide < 0 ? '左侧' : '右侧'}斜坡！变道上坡翻滚！`, 'ramp',
+          );
         }
       }
     } else {
@@ -930,19 +1129,28 @@ export class Race3D {
   }
 
   spawnRamp() {
-    const group = buildRamp();
-    group.position.set(0, 0, -165);
+    // 清掉场上障碍，保证变道上坡的路线干净
+    for (const ob of this.obstacles) this.scene.remove(ob.group);
+    this.obstacles = [];
+    const side = this.rampPendingSide;
+    const group = buildSlantRamp(side, this.glowTex);
+    group.position.set(0, 0, -200);
     this.scene.add(group);
-    this.ramp = { group, rolls: this.rampPending, triggered: false };
+    this.ramp = { group, rolls: this.rampPending, side, triggered: false, climbP: 0 };
     this.rampPending = 0;
   }
 
-  startFlight(rolls) {
+  startFlight(rolls, side) {
     this.flight = {
       t: 0,
       duration: rolls >= 2 ? 2.05 : 1.55,
       rolls,
-      peak: rolls >= 2 ? 5.6 : 4.4,
+      side,
+      peak: rolls >= 2 ? 6.4 : 5.2,
+      startX: side * RAMP_CAR_X,
+      endX: side * 1.5, // 落回赛道内侧，随后回正中道
+      launchY: rampHeight(1, RAMP_CAR_U),
+      bank: Math.atan(rampBankSlope(1, RAMP_CAR_U)), // 起飞时已被坡面拧倾的角度
     };
     this.inputHeld = true;
     this.nitroTime = Math.max(this.nitroTime, 0.8);
@@ -1050,25 +1258,51 @@ export class Race3D {
       return true;
     });
 
-    // 斜坡接近：先回正到中道对准坡道
+    // 侧边斜坡：变道到坡道一侧 → 爬上倾斜坡面 → 出口起飞翻滚
+    const carZ = this.camera.aspect > 1.25 ? -3.6 : 0;
+    this.carZ = carZ;
+    let rampTargetX = null;
     if (this.ramp) {
-      this.ramp.group.position.z += world * dt;
-      if (!this.flight) desiredLane = 1;
-      if (!this.ramp.triggered && this.ramp.group.position.z >= 7) {
-        this.ramp.triggered = true;
-        this.startFlight(this.ramp.rolls);
+      const ramp = this.ramp;
+      ramp.group.position.z += world * dt;
+      const rz = ramp.group.position.z; // 坡道入口 z；出口在 rz - RAMP_LENGTH
+      if (!this.flight && !ramp.triggered) {
+        desiredLane = ramp.side < 0 ? 0 : 2;
+        // 接近时从外侧车道平滑压到坡面中心线
+        const approach = clamp((rz + 110) / 110, 0, 1);
+        const eased = approach * approach * (3 - 2 * approach);
+        rampTargetX = lerp(LANES[desiredLane], ramp.side * RAMP_CAR_X, eased);
       }
-      if (this.ramp.group.position.z > 42) {
-        this.scene.remove(this.ramp.group);
+      // 爬坡进度：入口到达车头 → 出口到达车头
+      ramp.climbP = clamp((rz - carZ) / RAMP_LENGTH, 0, 1);
+      if (!ramp.triggered && ramp.climbP >= 1) {
+        ramp.triggered = true;
+        this.startFlight(ramp.rolls, ramp.side);
+      }
+      // 护栏在坡道区段开缺口，避免与坡体/车身穿模
+      const gapKey = ramp.side < 0 ? 'left' : 'right';
+      for (const seg of this.railSegments) {
+        const inSpan = seg.position.z > rz - RAMP_LENGTH - 8 && seg.position.z < rz + 10;
+        seg.userData[gapKey].visible = !inSpan;
+      }
+      if (rz > 85) {
+        this.scene.remove(ramp.group);
         this.ramp = null;
+        for (const seg of this.railSegments) {
+          seg.userData.left.visible = true;
+          seg.userData.right.visible = true;
+        }
       }
     }
     this.lane = desiredLane;
 
-    // 车道横移（漂移姿态）
-    const targetX = LANES[this.lane];
+    // 车道横移（漂移姿态）；飞行中横移由飞行轨迹接管（见下方姿态段）
+    let targetX = LANES[this.lane];
+    if (rampTargetX !== null) targetX = rampTargetX;
     const prevX = this.carX;
-    this.carX = lerp(this.carX, targetX, 1 - Math.exp(-dt * 2.6));
+    if (!this.flight) {
+      this.carX = lerp(this.carX, targetX, 1 - Math.exp(-dt * 2.6));
+    }
     const lateralVel = dt > 0 ? (this.carX - prevX) / dt : 0;
 
     // 飞行 / 打滑 / 姿态
@@ -1087,6 +1321,8 @@ export class Race3D {
       if (f.t >= 1) {
         this.flight = null;
         this.carY = 0;
+        this.carX = f.endX;
+        this.lane = 1; // 落地后回正中道
         this.inputHeld = false;
         this.landBounce = 0.32;
         const bonus = f.rolls >= 2 ? 220 : 120;
@@ -1095,13 +1331,22 @@ export class Race3D {
         this.updateHud();
       } else {
         const t = f.t;
-        this.carY = Math.sin(t * Math.PI) * f.peak;
-        rollZ = -t * Math.PI * 2 * f.rolls;
-        pitchX = Math.sin(t * Math.PI * 2) * 0.16 - 0.1;
+        // 从坡道出口高度抛起，落回路面；横向从坡道侧滑回赛道内侧
+        this.carY = lerp(f.launchY, 0, t) + Math.sin(t * Math.PI) * (f.peak - f.launchY * 0.4);
+        const slide = t * t * (3 - 2 * t);
+        this.carX = lerp(f.startX, f.endX, slide);
+        // 翻滚从坡面拧倾角顺势继续，方向由坡道所在侧决定，落地恰好回正
+        const rollEase = t - Math.sin(t * Math.PI * 2) * 0.035;
+        rollZ = f.side * (f.bank + (Math.PI * 2 * f.rolls - f.bank) * rollEase);
+        pitchX = Math.sin(t * Math.PI * 2) * 0.14 - 0.08;
+        yawY = 0;
       }
-    } else if (this.ramp && !this.ramp.triggered && this.ramp.group.position.z > 0) {
-      this.carY = clamp(this.ramp.group.position.z / 7, 0, 1) * 1.5;
-      pitchX = -0.18;
+    } else if (this.ramp && !this.ramp.triggered && this.ramp.climbP > 0) {
+      // 爬上倾斜坡面：车身高度、横倾、俯仰全部跟随坡面形状
+      const p = this.ramp.climbP;
+      this.carY = rampHeight(p, RAMP_CAR_U);
+      rollZ += this.ramp.side * Math.atan(rampBankSlope(p, RAMP_CAR_U));
+      pitchX = -Math.atan(rampPitchSlope(p, RAMP_CAR_U));
     } else if (this.landBounce > 0) {
       this.landBounce -= dt;
       this.carY = -Math.sin(clamp(this.landBounce / 0.32, 0, 1) * Math.PI) * 0.09;
@@ -1109,7 +1354,6 @@ export class Race3D {
       this.carY = Math.sin(tNow * 31) * 0.008 * (0.4 + speedT);
     }
 
-    const carZ = this.camera.aspect > 1.25 ? -3.6 : 0;
     this.car.position.set(this.carX, this.carY, carZ);
     this.carRoll.rotation.set(pitchX, yawY, rollZ);
     this.carBlob.position.x = this.carX;
