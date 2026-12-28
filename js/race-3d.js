@@ -29,6 +29,14 @@ const RAMP_COMBO_MILESTONES = [3, 6, 9];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
+/** smootherstep：两端一阶导数均为 0，起止无速度突跳。 */
+const smootherstep = (t) => { const x = clamp(t, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); };
+/** 三次 Hermite 样条：给定两端位置与速度（对归一化 t 的导数），保证轨迹速度连续。 */
+function hermite(t, p0, m0, p1, m1) {
+  const t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * m0
+    + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * m1;
+}
 
 /** 表显速度 → 世界滚动速度（单位/秒）。322 时体感为巡航两倍。 */
 function worldSpeedFor(kmh) {
@@ -874,6 +882,11 @@ export class Race3D {
     this.rampPendingSide = 1; // 待触发斜坡所在侧（-1 左 / +1 右）
     this.rampSideNext = 1; // 斜坡左右交替出现
     this.landBounce = 0;
+    this.recovery = null; // 落地恢复（悬挂回弹 + 渐进回正车道）
+    this.landShake = 0;
+    this.smoke = [];
+    this.camPos = null;
+    this.camLook = null;
     this.carZ = 0;
   }
 
@@ -894,6 +907,7 @@ export class Race3D {
     const model = await loadPaganiZondaRModel({ flameOuter, flameInner, flameShock });
     this.dom.loadingFill.style.width = '85%';
     this.carModel = model;
+    this.wheelBaseY = model.wheelSpinGroups.map((w) => w.position.y);
 
     // 车头 +X → 转向 -Z（赛道前方）
     this.carYaw = new THREE.Group();
@@ -948,6 +962,10 @@ export class Race3D {
     this.rampPending = 0;
     this.rampSideNext = 1;
     this.landBounce = 0;
+    this.recovery = null;
+    this.landShake = 0;
+    for (const p of this.smoke) this.scene.remove(p.sprite);
+    this.smoke = [];
     this.rampMilestonesHit = new Set();
     this.inputHeld = false;
     this.finished = false;
@@ -1148,14 +1166,38 @@ export class Race3D {
       side,
       peak: rolls >= 2 ? 6.4 : 5.2,
       startX: side * RAMP_CAR_X,
-      endX: side * 1.5, // 落回赛道内侧，随后回正中道
+      endX: side * 2.6, // 落在外侧车道内缘，落地后再渐进回正中道（不瞬移）
       launchY: rampHeight(1, RAMP_CAR_U),
       bank: Math.atan(rampBankSlope(1, RAMP_CAR_U)), // 起飞时已被坡面拧倾的角度
+      launchPitch: -Math.atan(rampPitchSlope(1, RAMP_CAR_U)), // 起飞俯仰与坡面出口一致
     };
     this.inputHeld = true;
     this.nitroTime = Math.max(this.nitroTime, 0.8);
     this.showBanner(rolls >= 2 ? '🌪️ 空中 720° 双翻滚！！' : '🌀 空中 360° 翻滚！', 'ramp');
     if (typeof this.ctx.audio.nitro === 'function') this.ctx.audio.nitro();
+  }
+
+  /** 落地轮胎烟尘：四轮位置喷出灰白烟团，向后扩散衰减。 */
+  spawnLandingSmoke(side) {
+    if (!this.glowTex) return;
+    for (let i = 0; i < 16; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.glowTex, color: 0xcfd4e2, transparent: true,
+        opacity: 0.55, depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      const wheelX = this.carX + (i % 2 === 0 ? -0.85 : 0.85);
+      const wheelZ = (this.carZ || 0) + (i % 4 < 2 ? -1.55 : 1.55);
+      sprite.position.set(wheelX + (Math.random() - 0.5) * 0.5, 0.28, wheelZ);
+      sprite.scale.setScalar(1.0 + Math.random() * 0.9);
+      this.scene.add(sprite);
+      this.smoke.push({
+        sprite, life: 0, ttl: 0.55 + Math.random() * 0.45,
+        vx: side * (0.6 + Math.random() * 1.6) + (Math.random() - 0.5),
+        vy: 0.7 + Math.random() * 1.1,
+        vz: 7 + Math.random() * 6, // 相对路面后掠
+      });
+    }
   }
 
   /* ---------------- 每帧更新 ---------------- */
@@ -1296,16 +1338,68 @@ export class Race3D {
     }
     this.lane = desiredLane;
 
-    // 车道横移（漂移姿态）；飞行中横移由飞行轨迹接管（见下方姿态段）
+    // 横移：飞行轨迹 / 落地恢复 / 普通变道 三者接管 carX，速度全程连续
     let targetX = LANES[this.lane];
     if (rampTargetX !== null) targetX = rampTargetX;
+    // 恢复中若需避让障碍，交还普通变道逻辑
+    if (this.recovery && this.lane !== 1 && !this.flight) this.recovery = null;
     const prevX = this.carX;
-    if (!this.flight) {
+    let flightPose = null;
+    if (this.flight) {
+      const f = this.flight;
+      f.t += dt / f.duration;
+      if (f.t >= 1) {
+        // 触地：不瞬移、不清零角度；以当前落点进入恢复阶段
+        this.flight = null;
+        this.carX = f.endX;
+        this.carY = 0;
+        this.lane = 1;
+        this.recovery = { t: 0, duration: 1.45, side: f.side, startX: f.endX, rolls: f.rolls };
+        this.landShake = 1;
+        this.speed *= 0.985; // 触地轻微速度 scrub，随后自然回升
+        this.spawnLandingSmoke(f.side);
+        this.inputHeld = false;
+        const bonus = f.rolls >= 2 ? 220 : 120;
+        this.score += bonus;
+        this.showBanner(`🎯 完美落地 +${bonus}！`, 'ramp');
+        this.updateHud();
+      } else {
+        const t = f.t;
+        // 高度：Hermite 样条（起飞上扬 → 峰值 → 下降 → 以约 -4.2m/s 触地，悬挂吸收）
+        const peakT = 0.45;
+        if (t < peakT) {
+          this.carY = hermite(t / peakT, f.launchY, 5.6 * peakT, f.peak, 0);
+        } else {
+          const u = (t - peakT) / (1 - peakT);
+          this.carY = hermite(u, f.peak, 0, 0, -4.2 * f.duration * (1 - peakT));
+        }
+        // 横向：延迟后平滑滑向落点，两端横移速度为 0
+        const slide = smootherstep((t - 0.12) / 0.88);
+        this.carX = lerp(f.startX, f.endX, slide);
+        // 翻滚：smootherstep 使角速度在触地时衰减到 0，不硬停
+        const rollEase = smootherstep(t);
+        const rollZ = f.side * (f.bank + (Math.PI * 2 * f.rolls - f.bank) * rollEase);
+        // 俯仰：起飞上扬 → 下降低头 → 触地前拉平（flare），触地保留小角度交给悬挂振荡
+        const pitchX = f.launchPitch * (1 - smootherstep(t / 0.4))
+          + 0.17 * smootherstep((t - 0.5) / 0.42)
+          - 0.12 * smootherstep((t - 0.88) / 0.12);
+        // 横摆：朝落点方向轻微指向，触地时回正
+        const yawY = -f.side * 0.11 * Math.sin(Math.PI * clamp(slide, 0, 1));
+        flightPose = { rollZ, pitchX, yawY };
+      }
+    } else if (this.recovery) {
+      const r = this.recovery;
+      r.t += dt;
+      // 先直行稳住车身（0.18s），再用 smootherstep 渐进回正中道
+      const k = smootherstep((r.t - 0.18) / (r.duration - 0.18));
+      this.carX = lerp(r.startX, LANES[1], k);
+      if (r.t >= r.duration) this.recovery = null;
+    } else {
       this.carX = lerp(this.carX, targetX, 1 - Math.exp(-dt * 2.6));
     }
     const lateralVel = dt > 0 ? (this.carX - prevX) / dt : 0;
 
-    // 飞行 / 打滑 / 姿态
+    // 姿态：基础漂移倾斜/横摆由真实横移速度驱动（恢复回正时自然产生）
     let rollZ = clamp(-lateralVel * 0.045, -0.22, 0.22);
     let yawY = clamp(lateralVel * 0.05, -0.3, 0.3);
     let pitchX = 0;
@@ -1315,43 +1409,48 @@ export class Race3D {
       yawY += Math.sin(tNow * 17) * 0.34 * k;
       rollZ += Math.sin(tNow * 13) * 0.1 * k;
     }
-    if (this.flight) {
-      const f = this.flight;
-      f.t += dt / f.duration;
-      if (f.t >= 1) {
-        this.flight = null;
-        this.carY = 0;
-        this.carX = f.endX;
-        this.lane = 1; // 落地后回正中道
-        this.inputHeld = false;
-        this.landBounce = 0.32;
-        const bonus = f.rolls >= 2 ? 220 : 120;
-        this.score += bonus;
-        this.showBanner(`🎯 完美落地 +${bonus}！`, 'ramp');
-        this.updateHud();
-      } else {
-        const t = f.t;
-        // 从坡道出口高度抛起，落回路面；横向从坡道侧滑回赛道内侧
-        this.carY = lerp(f.launchY, 0, t) + Math.sin(t * Math.PI) * (f.peak - f.launchY * 0.4);
-        const slide = t * t * (3 - 2 * t);
-        this.carX = lerp(f.startX, f.endX, slide);
-        // 翻滚从坡面拧倾角顺势继续，方向由坡道所在侧决定，落地恰好回正
-        const rollEase = t - Math.sin(t * Math.PI * 2) * 0.035;
-        rollZ = f.side * (f.bank + (Math.PI * 2 * f.rolls - f.bank) * rollEase);
-        pitchX = Math.sin(t * Math.PI * 2) * 0.14 - 0.08;
-        yawY = 0;
-      }
+    if (flightPose) {
+      ({ rollZ, pitchX, yawY } = flightPose);
+    } else if (this.recovery) {
+      // 落地恢复：悬挂压缩→回弹（阻尼）、横倾/俯仰衰减振荡，与飞行末端角度衔接
+      const r = this.recovery;
+      const t = r.t;
+      // 真车悬挂：触地压缩下沉 → 回弹过冲 → 2~3 次衰减振荡（阻尼弹簧，约 1.1s）
+      const bounce = -0.23 * Math.exp(-3.1 * t) * Math.sin(Math.PI * 2 * 1.85 * t);
+      this.carY = bounce;
+      rollZ += r.side * 0.05 * Math.exp(-3.1 * t) * Math.sin(Math.PI * 2 * 1.55 * t);
+      // 俯仰与悬挂联动：压缩时低头、回弹时抬头；另加飞行末端角度的衰减衔接
+      pitchX += 0.05 * Math.exp(-3.0 * t) * Math.cos(Math.PI * 2 * 1.35 * t)
+        - bounce * 0.42;
     } else if (this.ramp && !this.ramp.triggered && this.ramp.climbP > 0) {
       // 爬上倾斜坡面：车身高度、横倾、俯仰全部跟随坡面形状
       const p = this.ramp.climbP;
       this.carY = rampHeight(p, RAMP_CAR_U);
       rollZ += this.ramp.side * Math.atan(rampBankSlope(p, RAMP_CAR_U));
       pitchX = -Math.atan(rampPitchSlope(p, RAMP_CAR_U));
-    } else if (this.landBounce > 0) {
-      this.landBounce -= dt;
-      this.carY = -Math.sin(clamp(this.landBounce / 0.32, 0, 1) * Math.PI) * 0.09;
     } else {
       this.carY = Math.sin(tNow * 31) * 0.008 * (0.4 + speedT);
+    }
+    // 探针/验收用姿态快照
+    this.pose = { rollZ, pitchX, yawY, lateralVel };
+
+    // 落地烟尘更新
+    if (this.smoke.length) {
+      this.smoke = this.smoke.filter((p) => {
+        p.life += dt;
+        if (p.life >= p.ttl) {
+          this.scene.remove(p.sprite);
+          p.sprite.material.dispose();
+          return false;
+        }
+        const k = p.life / p.ttl;
+        p.sprite.position.x += p.vx * dt;
+        p.sprite.position.y += p.vy * dt;
+        p.sprite.position.z += p.vz * dt;
+        p.sprite.scale.addScalar(dt * 3.2);
+        p.sprite.material.opacity = 0.55 * (1 - k) * (1 - k);
+        return true;
+      });
     }
 
     this.car.position.set(this.carX, this.carY, carZ);
@@ -1364,7 +1463,12 @@ export class Race3D {
 
     // 车轮与尾焰
     if (this.carModel) {
-      for (const w of this.carModel.wheelSpinGroups) w.rotation.z -= world * dt * 2.4;
+      // 悬挂行程：车身上下颠簸时车轮反向补偿，保持轮胎贴地
+      const bounceY = this.recovery ? this.carY : 0;
+      this.carModel.wheelSpinGroups.forEach((w, i) => {
+        w.rotation.z -= world * dt * 2.4;
+        if (this.wheelBaseY) w.position.y = this.wheelBaseY[i] - bounceY;
+      });
       const nitro = this.nitroTime > 0 || speedT > 0.55;
       if (this.nitroTime > 0) this.nitroTime -= dt;
       this.carModel.flamesGroup.visible = nitro;
@@ -1377,17 +1481,27 @@ export class Race3D {
       }
     }
 
-    // 相机：追车 + FOV 拉伸 + 高速震动
-    const camX = this.carX * 0.62;
-    const camY = 2.75 + this.carY * 0.42;
-    const camZ = 8.0 + speedT * 1.7;
+    // 相机：追车 + FOV 拉伸 + 高速震动；位置/注视点指数平滑，落地无镜头突跳
+    const camTarget = new THREE.Vector3(
+      this.carX * 0.62, 2.75 + this.carY * 0.42, 8.0 + speedT * 1.7);
+    const lookTarget = new THREE.Vector3(
+      this.carX * 0.85, 1.25 + this.carY * 0.55, -9);
+    if (!this.camPos) { this.camPos = camTarget.clone(); this.camLook = lookTarget.clone(); }
+    const camK = 1 - Math.exp(-dt * 5.5);
+    this.camPos.lerp(camTarget, camK);
+    this.camLook.lerp(lookTarget, 1 - Math.exp(-dt * 7));
     const shake = speedT > 0.6 ? (speedT - 0.6) * 0.05 : 0;
+    // 落地冲击抖动：触地瞬间最强，随后指数衰减
+    if (this.landShake > 0) this.landShake = Math.max(0, this.landShake - dt * 2.6);
+    const landShakeAmp = 0.055 * this.landShake * this.landShake;
     this.camera.position.set(
-      camX + (Math.random() - 0.5) * shake,
-      camY + (Math.random() - 0.5) * shake,
-      camZ,
+      this.camPos.x + (Math.random() - 0.5) * shake
+        + Math.sin(tNow * 61) * landShakeAmp,
+      this.camPos.y + (Math.random() - 0.5) * shake
+        + Math.cos(tNow * 53) * landShakeAmp * 0.8,
+      this.camPos.z,
     );
-    this.camera.lookAt(this.carX * 0.85, 1.25 + this.carY * 0.55, -9);
+    this.camera.lookAt(this.camLook);
     const targetFov = 62 + speedT * 17;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov = lerp(this.camera.fov, targetFov, 1 - Math.exp(-dt * 3.2));

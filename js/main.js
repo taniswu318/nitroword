@@ -656,7 +656,7 @@ function init() {
     btnRace3d.addEventListener('click', async () => {
       btnRace3d.disabled = true;
       try {
-        const { Race3D } = await import('./race-3d.js?v=2');
+        const { Race3D } = await import('./race-3d.js?v=3');
         showScreen('race3d');
         const race3d = new Race3D($('#race3d-mount'), {
           store,
