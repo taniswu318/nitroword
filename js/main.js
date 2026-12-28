@@ -9,7 +9,7 @@ import {
 import {
   ZONES, TOTAL_STAGES, MAX_TIER, getStageMeta, isStageReady, getWordsByStage,
   getWordsByTier, makeQuestion, loadExtendedVocab, isExtendedVocabLoaded,
-} from './vocab.js?v=12';
+} from './vocab.js?v=13';
 import {
   championshipE, overdriveE, endlessE, gearFromE,
   HPState, ComboWindow, CAT,
@@ -1255,7 +1255,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=9'),
+    import('./race-3d.js?v=10'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1374,6 +1374,7 @@ function createRace3DSession(mode, stage) {
         if (firstItem) {
           firstItem._question = makeQuestion(firstItem.word, {
             senseIndex: typeof firstItem.senseIndex === 'number' ? firstItem.senseIndex : undefined,
+            targetZh: firstItem.targetZh,
           });
         }
       }
@@ -1405,7 +1406,7 @@ function createRace3DSession(mode, stage) {
      * 记录一题结果（答对或救车后调用，与 2D advance 同口径）。
      * @returns {{messages: string[], energy: number}}
      */
-    record(item, { firstTryCorrect, dontKnow = false, senseIndex, combo = 0 }) {
+    record(item, { firstTryCorrect, dontKnow = false, senseIndex, targetZh, combo = 0 }) {
       S.question = { word: item.word }; // collectDueReviews 据此避免错题立刻复现
       const messages = [];
       let energy = 0;
@@ -1423,7 +1424,7 @@ function createRace3DSession(mode, stage) {
           : S.totalAnswered + randInt(3, 6);
         // 错题复现题再答错：先解除旧登记再重新排队，避免 reviewActive 卡死
         if (item.review) S.reviewActive.delete(item.word.id);
-        addReview(item.word, senseIndex, due);
+        addReview(item.word, senseIndex, due, targetZh);
       }
       if (item.primary) {
         S.primaryDone++;
@@ -1605,7 +1606,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=9');
+    const { Race3D } = await import('./race-3d.js?v=10');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -1733,10 +1734,12 @@ function reviewIndex() {
   return S.mode === 'championship' ? S.primaryDone : S.totalAnswered;
 }
 
-function addReview(word, senseIndex, dueAt) {
+function addReview(word, senseIndex, dueAt, targetZh) {
   if (S.reviewActive.has(word.id)) return;
   S.reviewActive.add(word.id);
-  S.pendingReviews.push({ word, senseIndex, dueAt });
+  // targetZh = 救援时提示过的确切释义文本，复现时正确选项必须用它，
+  // 不能换成同一义项的另一个子释义或一词多义的另一义项。
+  S.pendingReviews.push({ word, senseIndex, targetZh, dueAt });
   store.addWrong(word.id, dueAt);
 }
 
@@ -1747,7 +1750,7 @@ function collectDueReviews() {
   S.pendingReviews = S.pendingReviews.filter((r) => r.dueAt > idx);
   due.reverse().forEach((r) => {
     S.reviewActive.delete(r.word.id);
-    S.queue.unshift({ word: r.word, senseIndex: r.senseIndex, primary: false, review: true });
+    S.queue.unshift({ word: r.word, senseIndex: r.senseIndex, targetZh: r.targetZh, primary: false, review: true });
   });
 }
 
@@ -1809,6 +1812,7 @@ function nextQuestion() {
 
   S.question = makeQuestion(item.word, {
     senseIndex: typeof item.senseIndex === 'number' ? item.senseIndex : undefined,
+    targetZh: item.targetZh,
   });
   S.question.item = item;
   S.answered = false;
@@ -1954,7 +1958,7 @@ function onDontKnowClick() {
   const answerWord = S.question.item.word;
   const targetSense = S.question.targetSense;
   const due = S.totalAnswered + randInt(3, 6);
-  addReview(answerWord, S.question.senseIndex, due);
+  addReview(answerWord, S.question.senseIndex, due, targetSense.zh);
 
   dom.feedback.classList.remove('is-poly');
   dom.feedback.textContent = `${targetSense.emoji} [${targetSense.pos}] ${targetSense.zh} — 已记为不认识，点击亮起卡片学习并继续`;
@@ -2024,7 +2028,7 @@ function handleWrong(btn) {
   const due = S.mode === 'championship'
     ? Math.min(S.N - 1, S.primaryDone + randInt(3, 5))
     : S.totalAnswered + randInt(3, 6);
-  addReview(answerWord, S.question.senseIndex, due);
+  addReview(answerWord, S.question.senseIndex, due, targetSense.zh);
 
   dom.feedback.classList.remove('is-poly');
   dom.feedback.textContent = `${targetSense.emoji} [${targetSense.pos}] ${targetSense.zh} — 点亮的卡片，点击救车回正！`;

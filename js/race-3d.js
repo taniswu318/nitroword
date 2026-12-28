@@ -1403,6 +1403,7 @@ export class Race3D {
     this.answeredCurrent = false;
     this.question = item._question || this.ctx.makeQuestion(item.word, {
       senseIndex: typeof item.senseIndex === 'number' ? item.senseIndex : undefined,
+      targetZh: item.targetZh,
     });
     this.dom.quiz.classList.remove('is-loading');
     const word = item.word;
@@ -1538,6 +1539,7 @@ export class Race3D {
       firstTryCorrect,
       dontKnow,
       senseIndex: this.question.senseIndex,
+      targetZh: this.question.targetSense.zh,
       combo: this.combo,
     });
     for (const msg of messages) this.showBanner(msg, 'good');

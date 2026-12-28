@@ -545,7 +545,12 @@ export function makeQuestion(word, opts = {}) {
     for (const tk of splitGlossTokens(s.zh)) forbiddenTokens.add(tk);
   }
 
-  const targetDisplayZh = pickSingleGloss(targetSense.zh);
+  // 错题复现时传入上次提示过的确切释义（targetZh），必须原样用作正确选项，
+  // 不能再随机抽同一义项的另一个子释义（如「观看；注视」提示观看、复现却考注视）。
+  const glossParts = splitGlossParts(targetSense.zh);
+  const targetDisplayZh = (typeof opts.targetZh === 'string' && glossParts.includes(opts.targetZh))
+    ? opts.targetZh
+    : pickSingleGloss(targetSense.zh);
   const usedZh = new Set(forbiddenZh);
   usedZh.add(targetDisplayZh);
   const targetEnLower = word.en.toLowerCase();
