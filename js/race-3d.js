@@ -686,6 +686,9 @@ export class Race3D {
   /* ---------------- DOM ---------------- */
 
   buildDom() {
+    // 接管 main.js 预渲染的 DOM（首题面板已在点击手势内显示并发音），
+    // 不重建节点，面板位置在场景揭晓时不跳。
+    if (!this.container.querySelector('[data-r3d-preload]')) {
     this.container.innerHTML = `
       <div class="r3d-wrap">
         <canvas class="r3d-canvas" aria-hidden="true"></canvas>
@@ -722,6 +725,7 @@ export class Race3D {
         <div class="r3d-result hidden" id="r3d-result"></div>
         <div class="r3d-credit">${this.ctx.car.credit || ''}</div>
       </div>`;
+    }
     const $ = (id) => this.container.querySelector(id);
     this.dom = {
       canvas: $('.r3d-canvas'), score: $('#r3d-score'), combo: $('#r3d-combo'),
@@ -732,9 +736,18 @@ export class Race3D {
       loadingFill: $('#r3d-loading-fill'), result: $('#r3d-result'),
       dontKnow: $('#r3d-dontknow'),
     };
-    $('#r3d-exit').addEventListener('click', () => this.requestExit());
+    const exitBtn = $('#r3d-exit');
+    const freshExit = exitBtn.cloneNode(true);
+    exitBtn.replaceWith(freshExit);
+    freshExit.addEventListener('click', () => this.requestExit());
     this.dom.dontKnow.addEventListener('click', () => this.dontKnow());
-    $('#r3d-speak').addEventListener('click', () => {
+    const speedLabel = this.container.querySelector('.r3d-speed span');
+    if (speedLabel) speedLabel.innerHTML = `KM/H · <em id="r3d-gear">1</em> 档 · 极速 ${this.spec.topSpeed}`;
+    this.dom.gear = $('#r3d-gear');
+    const speakBtn = $('#r3d-speak');
+    const freshSpeak = speakBtn.cloneNode(true);
+    speakBtn.replaceWith(freshSpeak);
+    freshSpeak.addEventListener('click', () => {
       if (this.question) this.ctx.audio.speak(this.question.word.en);
     });
     this.onKey = (e) => {
@@ -1388,9 +1401,10 @@ export class Race3D {
     this.currentItem = item;
     this.waitingRescue = false;
     this.answeredCurrent = false;
-    this.question = this.ctx.makeQuestion(item.word, {
+    this.question = item._question || this.ctx.makeQuestion(item.word, {
       senseIndex: typeof item.senseIndex === 'number' ? item.senseIndex : undefined,
     });
+    this.dom.quiz.classList.remove('is-loading');
     const word = item.word;
     this.dom.word.textContent = word.en;
     this.dom.ipa.textContent = this.question.targetSense.ipa || word.ipa || '';

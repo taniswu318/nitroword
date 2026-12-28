@@ -654,6 +654,12 @@ function init() {
   initModeChoiceDialog();
   const btnRace3d = $('#btn-race3d');
   if (btnRace3d) btnRace3d.addEventListener('click', () => startRace3DEndless());
+  // 主页空闲时后台预加载 3D 引擎 + 当前座驾模型（首次进 3D 不再等模型加载）
+  scheduleRace3DPreload();
+  [btnRace3d, dom.btnChampionship, $('#btn-endless')].forEach((el) => {
+    el?.addEventListener('pointerenter', preloadRace3D, { once: true });
+    el?.addEventListener('touchstart', preloadRace3D, { once: true, passive: true });
+  });
   const openGarage = () => showScreen('garage');
   dom.titleCarBtn.addEventListener('click', openGarage);
   dom.titleCarBtn.addEventListener('keydown', (e) => {
@@ -1229,6 +1235,37 @@ const CAR_3D_MODELS = {
 let pendingStart = null; // { mode, stage } 等待 2D/3D 选择
 let race3dInstance = null;
 
+const CAR_3D_MODEL_FILES = {
+  'pagani-zonda-r': './assets/models/pagani_zonda_r.glb',
+  'nio-ep9': './assets/models/nio_ep9.glb',
+  'koenigsegg-jesko-attack': './assets/models/koenigsegg_jesko_attack.glb',
+  'lego-ferrari-fxxk': './assets/models/lego_technic_ferrari_fxx_k_42212.glb',
+  'lego-mclaren-senna-gtr': './assets/models/lego_technic_mclaren_senna_gtr_42123.glb',
+  'tesla-cybertruck': './assets/models/tesla_cybertruck.glb',
+};
+let race3dPreloadStarted = false;
+/** 后台预加载 race-3d 模块（含 Three.js）与当前座驾 GLB 进 HTTP 缓存。
+ *  模型 6~13MB，只预加载一辆；省流量/慢网时跳过，不阻塞主页。 */
+function preloadRace3D() {
+  if (race3dPreloadStarted) return;
+  const conn = navigator.connection;
+  if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''))) return;
+  race3dPreloadStarted = true;
+  const t0 = performance.now();
+  const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
+  const file = CAR_3D_MODEL_FILES[modelId];
+  Promise.allSettled([
+    import('./race-3d.js?v=9'),
+    file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
+  ]).then(() => {
+    window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
+  });
+}
+function scheduleRace3DPreload() {
+  if ('requestIdleCallback' in window) requestIdleCallback(preloadRace3D, { timeout: 4000 });
+  else setTimeout(preloadRace3D, 2500);
+}
+
 function equippedCar3D() {
   const car = CARS.find((c) => c.id === store.equipped.car) || CARS[0];
   const model = CAR_3D_MODELS[car.id];
@@ -1326,14 +1363,19 @@ function createRace3DSession(mode, stage) {
     },
 
     /**
-     * 预抽首题并在点击手势内同步真发音（iOS TTS 解锁靠这个）。
-     * 必须在任何 await 之前调用；Race3D 显示首题时凭 _preSpoken 不再重读。
+     * 预抽首题并生成选项（不发音）。调用方须在点击手势同步段内
+     * 先把首题面板渲染出来、再 speakNow 真发音（iOS TTS 解锁靠这个），
+     * 这样玩家看到词的同时听到词；Race3D 显示首题时凭 _preSpoken 不再重读，
+     * 且复用 _question 保证选项与预渲染面板完全一致、位置不跳。
      */
     primeFirstQuestion() {
-      if (!firstItem) firstItem = this.nextItem();
-      if (firstItem && !firstItem._preSpoken) {
-        firstItem._preSpoken = true;
-        audio.speakNow(firstItem.word.en);
+      if (!firstItem) {
+        firstItem = this.nextItem();
+        if (firstItem) {
+          firstItem._question = makeQuestion(firstItem.word, {
+            senseIndex: typeof firstItem.senseIndex === 'number' ? firstItem.senseIndex : undefined,
+          });
+        }
       }
       return firstItem;
     },
@@ -1471,6 +1513,57 @@ function themeZoneForStage(stage) {
   return { 6: 3, 7: 2, 8: 4 }[zone] || Math.min(5, Math.max(1, zone));
 }
 
+/** 3D 加载期间的预渲染：与 Race3D 完全相同的 DOM 结构先把首题面板摆出来，
+ *  选项禁用（赛道加载中），场景就绪后 Race3D 直接接管这棵 DOM，面板位置不跳。 */
+function renderRace3DPreload(session, car3d, firstItem, onCancel) {
+  const mount = $('#race3d-mount');
+  const q = firstItem?._question;
+  const word = firstItem?.word;
+  const options = q ? q.options.map((opt, i) => `
+          <button type="button" class="r3d-option" disabled><span class="r3d-opt-key">${i + 1}</span><span class="r3d-opt-emoji">${escapeHtml(opt.emoji || '')}</span><span>${escapeHtml(opt.zh)}</span></button>`).join('') : '';
+  mount.innerHTML = `
+      <div class="r3d-wrap" data-r3d-preload="1">
+        <canvas class="r3d-canvas" aria-hidden="true"></canvas>
+        <div class="r3d-vignette" aria-hidden="true"></div>
+        <div class="r3d-hud">
+          <div class="r3d-hud-left">
+            <div class="r3d-chip"><span>分数</span><strong id="r3d-score">0</strong></div>
+            <div class="r3d-chip"><span>连对</span><strong id="r3d-combo">×0</strong></div>
+            <div class="r3d-chip"><span>题目</span><strong id="r3d-progress">${escapeHtml(session.progressText())}</strong></div>
+          </div>
+          <div class="r3d-hud-right">
+            <button type="button" class="r3d-exit" id="r3d-exit">${escapeHtml(session.exitLabel || '✕ 退出')}</button>
+            <div class="r3d-speed"><strong id="r3d-speed">--</strong><span>KM/H · <em id="r3d-gear">1</em> 档</span></div>
+          </div>
+        </div>
+        <div class="r3d-mode-tag" id="r3d-mode-tag">${escapeHtml(session.title || '3D 极速模式')}</div>
+        <div class="r3d-banner hidden" id="r3d-banner" aria-live="polite"></div>
+        <div class="r3d-quiz is-loading" id="r3d-quiz">
+          <div class="r3d-word-card">
+            <button type="button" class="r3d-speak" id="r3d-speak" aria-label="重听发音">🔊</button>
+            <div class="r3d-word" id="r3d-word">${escapeHtml(word?.en || 'READY')}</div>
+            <div class="r3d-word-meta"><span id="r3d-ipa">${escapeHtml(q?.targetSense?.ipa || word?.ipa || '')}</span><span class="r3d-pos" id="r3d-pos">${escapeHtml(q?.targetSense?.pos || '')}</span></div>
+          </div>
+          <div class="r3d-options" id="r3d-options">${options}
+          </div>
+          <button type="button" class="r3d-dontknow${session.mode !== 'endless' ? ' hidden' : ''}" id="r3d-dontknow" disabled>🤷 不认识（0）</button>
+        </div>
+        <div class="r3d-loading" id="r3d-loading">
+          <div class="r3d-loading-inner">
+            <div class="r3d-loading-title">🏎️ ${escapeHtml(session.title || '3D 极速模式')}</div>
+            <div class="r3d-loading-sub" id="r3d-loading-sub">赛道加载中，正在把${escapeHtml(car3d.car.name)}开上赛道…先看看第一个单词 👀</div>
+            <div class="r3d-loading-bar"><div id="r3d-loading-fill"></div></div>
+          </div>
+        </div>
+        <div class="r3d-result hidden" id="r3d-result"></div>
+        <div class="r3d-credit">${escapeHtml(car3d.credit || '')}</div>
+      </div>`;
+  mount.querySelector('#r3d-exit')?.addEventListener('click', onCancel, { once: true });
+  mount.querySelector('#r3d-speak')?.addEventListener('click', () => {
+    if (word) audio.speak(word.en);
+  });
+}
+
 /**
  * @param {object} [opts] trialEndless: 主页「3D 无尽模式」卡入口——
  *   没解锁模型车也能玩（默认试驾 Zonda R），有模型车则用自己的座驾。
@@ -1487,22 +1580,34 @@ async function startRace3D(mode, stage, opts = {}) {
     return;
   }
   audio.stopMusic();
-  // 同步段（仍在点击手势内）：先备局、预抽首题并真发音解锁 iOS TTS，
-  // 再做任何 await（扩展词库/模型加载都在手势之外，首题发音不能等它们）。
+  // 同步段（仍在点击手势内）：备局、预抽首题、先把首题面板渲染出来，
+  // 再真发音解锁 iOS TTS——看到词的同时听到词，不再是点击后凭空出声。
+  // 程序化 .click() 🔊 不算真实手势（isTrusted=false），进场后自动调用解锁不了，
+  // 所以首题必须在真实点击的同步段内既显示又发音，3D 场景随后在面板后加载。
   prepareRun();
   S.mode = mode;
   S.stage = stage || S.stage;
   const session = createRace3DSession(mode, stage);
   if (opts.trialEndless) session.title = '🏎️ 3D 无尽模式';
-  session.primeFirstQuestion();
+  const firstItem = session.primeFirstQuestion();
+  let loadCancelled = false;
+  showScreen('race3d');
+  renderRace3DPreload(session, car3d, firstItem, () => {
+    loadCancelled = true;
+    showScreen('title');
+  });
+  if (firstItem && !firstItem._preSpoken) {
+    firstItem._preSpoken = true;
+    audio.speakNow(firstItem.word.en);
+  }
   if (mode === 'endless' && !isExtendedVocabLoaded()) {
-    toast('正在加载 14,000 词精选扩展词库…');
     await loadExtendedVocab();
   }
+  if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=8');
+    const { Race3D } = await import('./race-3d.js?v=9');
+    if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
-    showScreen('race3d');
     race3dInstance = new Race3D($('#race3d-mount'), {
       store,
       audio,
