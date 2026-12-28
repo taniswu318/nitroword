@@ -653,7 +653,7 @@ function init() {
   $('#btn-endless').addEventListener('click', () => requestStart('endless'));
   initModeChoiceDialog();
   const btnRace3d = $('#btn-race3d');
-  if (btnRace3d) btnRace3d.addEventListener('click', () => startRace3DTrial());
+  if (btnRace3d) btnRace3d.addEventListener('click', () => startRace3DEndless());
   const openGarage = () => showScreen('garage');
   dom.titleCarBtn.addEventListener('click', openGarage);
   dom.titleCarBtn.addEventListener('keydown', (e) => {
@@ -1447,8 +1447,16 @@ function themeZoneForStage(stage) {
   return { 6: 3, 7: 2, 8: 4 }[zone] || Math.min(5, Math.max(1, zone));
 }
 
-async function startRace3D(mode, stage) {
-  const car3d = equippedCar3D();
+/**
+ * @param {object} [opts] trialEndless: 主页「3D 无尽模式」卡入口——
+ *   没解锁模型车也能玩（默认试驾 Zonda R），有模型车则用自己的座驾。
+ */
+async function startRace3D(mode, stage, opts = {}) {
+  const car3d = equippedCar3D() || (opts.trialEndless ? {
+    car: { name: '帕加尼 Zonda R（试驾）' },
+    modelId: 'pagani-zonda-r',
+    credit: CAR_3D_MODELS['pagani-zonda-r'].credit,
+  } : null);
   if (!car3d) { // 理论上不会发生，兜底回 2D
     if (mode === 'championship') startChampionship(stage);
     else startEndless();
@@ -1463,6 +1471,7 @@ async function startRace3D(mode, stage) {
   S.mode = mode;
   S.stage = stage || S.stage;
   const session = createRace3DSession(mode, stage);
+  if (opts.trialEndless) session.title = '🏎️ 3D 无尽模式';
   try {
     const { Race3D } = await import('./race-3d.js?v=4');
     if (race3dInstance) race3dInstance.dispose();
@@ -1476,7 +1485,7 @@ async function startRace3D(mode, stage) {
       themeZone: themeZoneForStage(mode === 'championship' ? stage : S.selectedStage),
       car: { name: car3d.car.name, modelId: car3d.modelId, credit: car3d.credit },
       onExit: () => { race3dInstance = null; showScreen('title'); },
-      onRetry: () => startRace3D(mode, stage),
+      onRetry: () => startRace3D(mode, stage, opts),
       onNextStage: (next) => {
         S.selectedStage = next;
         S.selectedZone = Math.ceil(next / 10);
@@ -1500,122 +1509,12 @@ async function startRace3D(mode, stage) {
 
 
 /**
- * 试玩词组：不再只抽当前关卡的 ~12 词（重复度太高）。
- * 混合多赛区分层抽 10 题：新手区 5 + 峡谷区 3 + 湾岸区 1 + 高频短语 1，
- * 候选池共 455 词（120+130+130+75），难度由易到难递进。
- * 本局内绝不重复；跨局避开最近用过的 120 词（localStorage 记录），
- * 池子被近期记录占满时优先复用最久未见的词。
+ * 主页「3D 无尽模式」卡：与无尽测速台选 3D 时完全同一套玩法
+ * （CAT 自适应、🤷不认识、错题复现、每 10 题 LAP EP、进站结算），
+ * 区别只是入口不提问、没解锁模型车也能开试驾 Zonda R 直接进 3D。
  */
-const TRIAL_RECENT_KEY = 'nitroword.trial3d.recentWordIds';
-const TRIAL_RECENT_CAP = 120;
-const TRIAL_STRATA = [
-  { stages: [1, 10], count: 5 },    // 新手起步区
-  { stages: [11, 20], count: 3 },   // 峡谷漂移区
-  { stages: [21, 30], count: 1 },   // 湾岸高速区
-  { stages: [51, 55], count: 1 },   // 短语狂飙区前半（高频搭配）
-];
-
-function buildTrialDeck() {
-  let recent = [];
-  try {
-    const raw = JSON.parse(localStorage.getItem(TRIAL_RECENT_KEY) || '[]');
-    if (Array.isArray(raw)) recent = raw.filter((id) => typeof id === 'string');
-  } catch { /* ignore */ }
-  const recentRank = new Map(recent.map((id, i) => [id, i])); // 越大越新
-  const deck = [];
-  const used = new Set();
-  for (const { stages, count } of TRIAL_STRATA) {
-    const pool = [];
-    for (let st = stages[0]; st <= stages[1]; st++) pool.push(...getWordsByStage(st));
-    const fresh = shuffle(pool.filter((w) => !recentRank.has(w.id) && !used.has(w.id)));
-    const stale = pool
-      .filter((w) => recentRank.has(w.id) && !used.has(w.id))
-      .sort((a, b) => recentRank.get(a.id) - recentRank.get(b.id)); // 最久未见优先
-    for (const w of [...fresh, ...stale].slice(0, count)) {
-      deck.push(w);
-      used.add(w.id);
-    }
-  }
-  // 记录本局词到近期历史（新词排最后），超上限淘汰最旧的
-  try {
-    const next = [...recent.filter((id) => !used.has(id)), ...deck.map((w) => w.id)]
-      .slice(-TRIAL_RECENT_CAP);
-    localStorage.setItem(TRIAL_RECENT_KEY, JSON.stringify(next));
-  } catch { /* ignore */ }
-  return deck;
-}
-
-/**
- * 主页「3D 极速模式」试玩：没解锁模型车也能体验，默认 Zonda R、10 题。
- * 规则与原独立模式一致（答对标记已认识、结算 EP 公式不变）。
- */
-async function startRace3DTrial() {
-  audio.stopMusic();
-  prepareRun();
-  S.mode = 'trial3d';
-  const stage = S.selectedStage;
-  const deck = buildTrialDeck();
-  let answered = 0;
-  let finished = false;
-  const session = {
-    mode: 'trial',
-    stage,
-    N: 10,
-    title: '🏎️ 3D 极速模式 · 试玩',
-    exitLabel: '✕ 退出',
-    progressText: () => `${Math.min(answered + 1, 10)}/10`,
-    nextItem() {
-      if (answered >= deck.length) return null;
-      return { word: deck[answered], primary: true, review: false };
-    },
-    record(item, { firstTryCorrect }) {
-      answered++;
-      if (firstTryCorrect) store.markKnownWord(item.word.en);
-      return { messages: [], energy: 0 };
-    },
-    finish(stats) {
-      if (finished) return null;
-      finished = true;
-      const accuracy = stats.answered ? stats.correctCount / stats.answered : 0;
-      const ep = Math.round(stats.correctCount * 4 + stats.maxCombo * 3 + (accuracy >= 0.8 ? 15 : 5));
-      store.addEnergy(ep);
-      store.recordResult({
-        score: stats.score, questions: stats.answered, hp: Math.round(accuracy * 100),
-      });
-      return {
-        title: '完赛！',
-        sub: '试玩结束 · 解锁带 3D 角标的座驾后，关卡和无尽也能选 3D 赛道',
-        accuracy: Math.round(accuracy * 100),
-        ep,
-        canNext: false,
-      };
-    },
-  };
-  try {
-    const { Race3D } = await import('./race-3d.js?v=4');
-    if (race3dInstance) race3dInstance.dispose();
-    showScreen('race3d');
-    race3dInstance = new Race3D($('#race3d-mount'), {
-      store,
-      audio,
-      makeQuestion,
-      session,
-      themeZone: 1,
-      car: {
-        name: '帕加尼 Zonda R',
-        modelId: 'pagani-zonda-r',
-        credit: CAR_3D_MODELS['pagani-zonda-r'].credit,
-      },
-      onExit: () => { race3dInstance = null; showScreen('title'); },
-      onRetry: () => startRace3DTrial(),
-    });
-    const ok = await race3dInstance.init();
-    if (!ok) race3dInstance = null;
-  } catch (err) {
-    console.error('[Race3D] trial load failed', err);
-    toast('3D 极速模式加载失败，请刷新后重试');
-    showScreen('title');
-  }
+function startRace3DEndless() {
+  startRace3D('endless', null, { trialEndless: true });
 }
 
 function startChampionship(stage) {
