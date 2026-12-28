@@ -1473,7 +1473,7 @@ async function startRace3D(mode, stage, opts = {}) {
   const session = createRace3DSession(mode, stage);
   if (opts.trialEndless) session.title = '🏎️ 3D 无尽模式';
   try {
-    const { Race3D } = await import('./race-3d.js?v=6');
+    const { Race3D } = await import('./race-3d.js?v=7');
     if (race3dInstance) race3dInstance.dispose();
     showScreen('race3d');
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -1684,6 +1684,8 @@ function nextQuestion() {
   S.question.dontKnow = false;
   resetVisuals();
   dom.btnDontKnow.classList.toggle('hidden', S.mode !== 'endless');
+  dom.btnDontKnow.classList.remove('is-spent');
+  dom.btnDontKnow.disabled = false;
 
   const { targetSense, isPolysemy } = S.question;
   const enText = item.word.en;
@@ -1791,7 +1793,8 @@ function onOptionClick(index) {
   if (S.answered) return;
 
   S.answered = true;
-  dom.btnDontKnow.classList.add('hidden');
+  dom.btnDontKnow.classList.add('is-spent');
+  dom.btnDontKnow.disabled = true;
   if (opt.correct) {
     S.question.firstTryCorrect = true;
     handleCorrect(btn);
@@ -1806,7 +1809,8 @@ function onDontKnowClick() {
   S.combo = 0;
   S.question.firstTryCorrect = false;
   S.question.dontKnow = true;
-  dom.btnDontKnow.classList.add('hidden');
+  dom.btnDontKnow.classList.add('is-spent');
+  dom.btnDontKnow.disabled = true;
 
   const answerBtn = dom.options.children[S.question.answerIndex];
   if (answerBtn) answerBtn.classList.add('is-target');

@@ -1396,6 +1396,8 @@ export class Race3D {
     this.dom.ipa.textContent = this.question.targetSense.ipa || word.ipa || '';
     this.dom.pos.textContent = this.question.targetSense.pos || '';
     this.dom.dontKnow.classList.toggle('hidden', this.ctx.session.mode !== 'endless');
+    this.dom.dontKnow.classList.remove('is-spent');
+    this.dom.dontKnow.disabled = false;
     this.dom.options.innerHTML = '';
     this.question.options.forEach((opt, i) => {
       const btn = document.createElement('button');
@@ -1429,7 +1431,8 @@ export class Race3D {
     }
     if (this.answeredCurrent) return;
     this.answeredCurrent = true;
-    this.dom.dontKnow.classList.add('hidden');
+    this.dom.dontKnow.classList.add('is-spent');
+    this.dom.dontKnow.disabled = true;
 
     if (opt.correct) {
       buttons.forEach((b) => { b.disabled = true; });
@@ -1472,7 +1475,8 @@ export class Race3D {
       || this.answeredCurrent || this.waitingRescue
       || this.ctx.session.mode !== 'endless') return;
     this.answeredCurrent = true;
-    this.dom.dontKnow.classList.add('hidden');
+    this.dom.dontKnow.classList.add('is-spent');
+    this.dom.dontKnow.disabled = true;
     this.enterRescue(Array.from(this.dom.options.children), -1, true);
   }
 
