@@ -3438,3 +3438,49 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .r3d-option { min-height: 56px; padding: 10px 12px; }
   .r3d-banner { top: 17%; max-width: 94vw; white-space: normal; text-align: center; }
 }
+
+/* 2D / 3D 赛道选择弹窗 + 车库 3D 角标 */
+.mode-choice-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0 14px; }
+.mode-choice-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 20px 10px 16px; cursor: pointer; color: #eef3ff;
+  background: rgba(255,255,255,0.06); border: 2px solid rgba(140,170,255,0.4);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.mode-choice-btn:active { transform: scale(0.97); }
+.mode-choice-btn.is-3d { border-color: rgba(255, 43, 138, 0.65); background: rgba(255, 43, 138, 0.10); }
+.mode-choice-btn.is-last { border-color: #ffd54a; background: rgba(255, 213, 74, 0.14); }
+.mode-choice-glyph { font-size: 34px; line-height: 1; }
+.mode-choice-name { font: 900 24px/1.2 var(--display, sans-serif); font-style: italic; }
+.mode-choice-sub { font-size: 12px; color: #a9c6ff; }
+.badge-3d {
+  font: 900 11px/1 var(--display, sans-serif); font-style: italic; letter-spacing: 1px;
+  color: #0a0818; background: linear-gradient(90deg, #35d6ff, #ff2b8a);
+  padding: 3px 7px; border-radius: 4px; vertical-align: middle;
+}
+
+/* 3D 赛道：模式标签 / 不认识 / 救车高亮 / 结算副标题 */
+.r3d-mode-tag {
+  position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); z-index: 4; pointer-events: none;
+  font: 900 15px/1.2 var(--display, sans-serif); font-style: italic; letter-spacing: 1px;
+  color: #ffe9a8; text-shadow: 0 2px 10px rgba(0,0,0,0.8); white-space: nowrap;
+}
+.r3d-dontknow {
+  margin-top: 10px; width: 100%; padding: 10px; cursor: pointer;
+  color: #cfe2ff; background: rgba(20, 24, 54, 0.72);
+  border: 1px dashed rgba(140,170,255,0.55); border-radius: 10px;
+  font: 700 15px/1.2 var(--display, sans-serif);
+}
+.r3d-dontknow.hidden { display: none; }
+.r3d-option.dimmed { opacity: 0.45; }
+.r3d-option.rescue-target { animation: r3d-rescue-pulse 0.7s ease-in-out infinite alternate; }
+@keyframes r3d-rescue-pulse {
+  from { box-shadow: 0 0 0 0 rgba(124, 255, 63, 0.0); transform: scale(1); }
+  to { box-shadow: 0 0 22px 4px rgba(124, 255, 63, 0.65); transform: scale(1.03); }
+}
+.r3d-result-sub { margin: -8px 0 14px; color: #a9c6ff; font-size: 14px; }
+.r3d-result-actions { flex-wrap: wrap; }
+.r3d-result-actions .ghost-btn { flex: 1; }
+.modal-card.mode-choice-modal { border-color: rgba(53, 214, 255, 0.55); border-top-color: #ff2b8a; }

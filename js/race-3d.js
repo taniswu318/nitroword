@@ -4,17 +4,30 @@
  * 第三人称追车视角 · 霓虹夜赛道 · 答对加速 / 答错减半
  * 慢车与路障避让漂移 · 连对里程碑侧边倾斜斜坡飞跃 + 空中翻滚（狂野飙车9式）
  *
- * 座驾：Pagani Zonda R（assets/models/pagani_zonda_r.glb）
- * 模型作者：GT Cars: Hyperspeed（Sketchfab），CC-BY 4.0。
+ * 座驾：当前装备的带 3D 模型座驾（6 台 GLB + 黄金暴龙程序化模型），
+ * 或主页试玩入口的默认 Pagani Zonda R。各模型作者/许可见页面左下角署名。
  * 引擎：Three.js 0.170.0，本地托管于 js/vendor/（无 CDN 依赖）。
  *
- * 本模块为增量功能：不修改 2D 模式、词库、存档结构与云同步。
- * 结算时仅通过 Store 公开接口发放 EP、标记已认识单词、记录答题数。
+ * 对局规则由 main.js 传入的 session 决定：关卡/无尽与 2D 同规则
+ * （题量、错题复现、EP、结算），试玩为独立 10 题。
+ * 本模块不修改词库、存档结构与云同步。
  */
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadPaganiZondaRModel } from './car-3d-glb-loader.js?v=5';
+import {
+  loadNioEp9GlbModel, loadPaganiZondaRModel, loadJeskoAttackGlbModel,
+  loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
+} from './car-3d-glb-loader.js?v=5';
+
+const GLB_LOADERS = {
+  'nio-ep9': loadNioEp9GlbModel,
+  'pagani-zonda-r': loadPaganiZondaRModel,
+  'koenigsegg-jesko-attack': loadJeskoAttackGlbModel,
+  'lego-ferrari-fxxk': loadLegoFxxkGlbModel,
+  'lego-mclaren-senna-gtr': loadLegoSennaGtrGlbModel,
+  'tesla-cybertruck': loadTeslaCybertruckGlbModel,
+};
 
 /* ------------------------------------------------------------------ */
 /* 常量                                                                */
@@ -24,7 +37,6 @@ const LANES = [-3.6, 0, 3.6];
 const CRUISE_SPEED = 152;
 const MAX_SPEED = 322;
 const COMBO_SPEEDS = [152, 180, 208, 236, 262, 288, 308, 322];
-const TOTAL_QUESTIONS = 10;
 const RAMP_COMBO_MILESTONES = [3, 6, 9];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -168,6 +180,86 @@ function glowSpriteTexture() {
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
   });
 }
+
+/* ------------------------------------------------------------------ */
+/* 五大赛区 3D 场景主题（与 2D bg.js ZONE_THEMES 对应）                  */
+/* 1 新手起步区·霓虹街头 / 2 峡谷漂移区·疾风山道 / 3 湾岸高速区·午夜流光 */
+/* 4 赛博都市区·电光天际 / 5 传奇殿堂区·勒芒巅峰                        */
+/* 短语(6)/习语(7)/俚语(8)区在 2D 无独立场景，映射 3/2/4（同 bg.setZone）*/
+/* ------------------------------------------------------------------ */
+
+const ZONE_THEMES_3D = {
+  1: {
+    name: '新手起步区 · 霓虹街头',
+    sky: [0x0d3a5c, 0x0a1e3d, 0x030a18], fog: 0x0a1830,
+    sun: 0x35d6ff, sunPos: [-50, 34, -330], sunScale: 120,
+    hemi: [0x7fb8e8, 0x101a2e, 0.85], key: [0xbfe6ff, 1.9], rim: [0xff4081, 1.0],
+    ground: 0x0c1220, railL: 0x35d6ff, railR: 0xff4081, lamp: 0xbfe6ff, gantry: 0x35d6ff,
+    mountain: 0x10263f, props: 'street',
+  },
+  2: {
+    name: '峡谷漂移区 · 疾风山道',
+    sky: [0x1d4a38, 0x0c2a24, 0x04100d], fog: 0x0a2019,
+    sun: 0xeaffea, sunPos: [90, 95, -330], sunScale: 62, moon: true,
+    hemi: [0x9fd8b0, 0x0c1c14, 0.8], key: [0xd8ffd8, 1.6], rim: [0x7cff3f, 0.9],
+    ground: 0x0d1f16, railL: 0x7cff3f, railR: 0xfacc15, lamp: 0xd8ffb0, gantry: 0x7cff3f,
+    mountain: 0x12312a, props: 'canyon',
+  },
+  3: {
+    name: '湾岸高速区 · 午夜流光',
+    sky: [0xff7a18, 0x3d2438, 0x050b1c], fog: 0x1a1626,
+    sun: 0xff9a3c, sunPos: [-30, 20, -330], sunScale: 170,
+    hemi: [0x8a90c8, 0x1a1220, 0.85], key: [0xffb37a, 2.0], rim: [0x38bdf8, 1.1],
+    ground: 0x0a1428, railL: 0xff7a18, railR: 0x38bdf8, lamp: 0xffd9a0, gantry: 0xff7a18,
+    mountain: 0x1c2440, props: 'bay',
+  },
+  4: {
+    name: '赛博都市区 · 电光天际',
+    sky: [0xff2bd6, 0x3d0a59, 0x0b041c], fog: 0x1c0733,
+    sun: 0xff4d94, sunPos: [35, 42, -330], sunScale: 150, synthSun: true,
+    hemi: [0xb07fe8, 0x180a30, 0.9], key: [0xff9ae0, 1.9], rim: [0x00e5ff, 1.2],
+    ground: 0x120826, railL: 0xff2bd6, railR: 0x00e5ff, lamp: 0xffb0ec, gantry: 0xff2bd6,
+    mountain: 0x240840, props: 'cyber',
+  },
+  5: {
+    name: '传奇殿堂区 · 勒芒巅峰',
+    sky: [0xffb84d, 0x38220f, 0x0b0912], fog: 0x1e150c,
+    sun: 0xffd54a, sunPos: [0, 30, -330], sunScale: 160,
+    hemi: [0xe8c88a, 0x1e1408, 0.9], key: [0xffe0a0, 2.1], rim: [0xff3b5c, 1.0],
+    ground: 0x161008, railL: 0xffd54a, railR: 0xff3b5c, lamp: 0xffe9b0, gantry: 0xffd54a,
+    mountain: 0x2a1c10, props: 'apex',
+  },
+};
+
+function crowdTexture() {
+  return makeCanvas(256, 128, (g, w, h) => {
+    g.fillStyle = '#241a10'; g.fillRect(0, 0, w, h);
+    const cols = ['#ffd54a', '#ff3b5c', '#f8fafc', '#38bdf8', '#ff7a18', '#7cff3f'];
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = cols[Math.floor(Math.random() * cols.length)];
+      g.globalAlpha = 0.35 + Math.random() * 0.6;
+      g.fillRect(Math.random() * w, Math.random() * h, 3, 4);
+    }
+    g.globalAlpha = 1;
+  });
+}
+
+function synthSunTexture() {
+  const tex = makeCanvas(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const grad = g.createLinearGradient(0, 10, 0, h - 10);
+    grad.addColorStop(0, '#ffe066');
+    grad.addColorStop(0.5, '#ff4d94');
+    grad.addColorStop(1, '#a855f7');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 6; i++) g.fillRect(0, 140 + i * 18, w, 3 + i * 2.2);
+    g.globalCompositeOperation = 'source-over';
+  });
+  return tex;
+}
+
 
 /* ------------------------------------------------------------------ */
 /* 交通车（侧面轮廓拉伸 + 倒角，非方块拼凑）                            */
@@ -536,7 +628,8 @@ function buildSlantRamp(side, glowTex) {
 export class Race3D {
   /**
    * @param {HTMLElement} container #screen-race3d 内的挂载点
-   * @param {object} ctx { store, audio, makeQuestion, getWordsByStage, selectedStage, onExit }
+   * @param {object} ctx { store, audio, makeQuestion, session, car:{name,modelId,credit},
+   *                       onExit, onRetry, onNextStage, onFallback2D }
    */
   constructor(container, ctx) {
     this.container = container;
@@ -558,13 +651,14 @@ export class Race3D {
           <div class="r3d-hud-left">
             <div class="r3d-chip"><span>分数</span><strong id="r3d-score">0</strong></div>
             <div class="r3d-chip"><span>连对</span><strong id="r3d-combo">×0</strong></div>
-            <div class="r3d-chip"><span>题目</span><strong id="r3d-progress">0/${TOTAL_QUESTIONS}</strong></div>
+            <div class="r3d-chip"><span>题目</span><strong id="r3d-progress">-</strong></div>
           </div>
           <div class="r3d-hud-right">
-            <button type="button" class="r3d-exit" id="r3d-exit">✕ 退出</button>
+            <button type="button" class="r3d-exit" id="r3d-exit">${this.ctx.session.exitLabel || '✕ 退出'}</button>
             <div class="r3d-speed"><strong id="r3d-speed">152</strong><span>KM/H · <em id="r3d-gear">3</em> 档</span></div>
           </div>
         </div>
+        <div class="r3d-mode-tag" id="r3d-mode-tag">${this.ctx.session.title || '3D 极速模式'}</div>
         <div class="r3d-banner hidden" id="r3d-banner" aria-live="polite"></div>
         <div class="r3d-quiz" id="r3d-quiz">
           <div class="r3d-word-card">
@@ -573,16 +667,17 @@ export class Race3D {
             <div class="r3d-word-meta"><span id="r3d-ipa"></span><span class="r3d-pos" id="r3d-pos"></span></div>
           </div>
           <div class="r3d-options" id="r3d-options"></div>
+          <button type="button" class="r3d-dontknow hidden" id="r3d-dontknow">🤷 不认识（0）</button>
         </div>
         <div class="r3d-loading" id="r3d-loading">
           <div class="r3d-loading-inner">
-            <div class="r3d-loading-title">🏎️ 3D 极速模式</div>
-            <div class="r3d-loading-sub" id="r3d-loading-sub">正在把帕加尼 Zonda R 开上赛道…</div>
+            <div class="r3d-loading-title">🏎️ ${this.ctx.session.title || '3D 极速模式'}</div>
+            <div class="r3d-loading-sub" id="r3d-loading-sub">正在把${this.ctx.car.name}开上赛道…</div>
             <div class="r3d-loading-bar"><div id="r3d-loading-fill"></div></div>
           </div>
         </div>
         <div class="r3d-result hidden" id="r3d-result"></div>
-        <div class="r3d-credit">Pagani Zonda R 模型：GT Cars: Hyperspeed（Sketchfab）· CC-BY 4.0</div>
+        <div class="r3d-credit">${this.ctx.car.credit || ''}</div>
       </div>`;
     const $ = (id) => this.container.querySelector(id);
     this.dom = {
@@ -592,14 +687,17 @@ export class Race3D {
       ipa: $('#r3d-ipa'), pos: $('#r3d-pos'), options: $('#r3d-options'),
       loading: $('#r3d-loading'), loadingSub: $('#r3d-loading-sub'),
       loadingFill: $('#r3d-loading-fill'), result: $('#r3d-result'),
+      dontKnow: $('#r3d-dontknow'),
     };
-    $('#r3d-exit').addEventListener('click', () => this.exit());
+    $('#r3d-exit').addEventListener('click', () => this.requestExit());
+    this.dom.dontKnow.addEventListener('click', () => this.dontKnow());
     $('#r3d-speak').addEventListener('click', () => {
       if (this.question) this.ctx.audio.speak(this.question.word.en);
     });
     this.onKey = (e) => {
       const idx = ['1', '2', '3', '4'].indexOf(e.key);
       if (idx >= 0) this.answer(idx);
+      else if (e.key === '0') this.dontKnow();
     };
     document.addEventListener('keydown', this.onKey);
   }
@@ -613,17 +711,26 @@ export class Race3D {
       await this.loadCar();
     } catch (err) {
       console.error('[Race3D] init failed', err);
-      this.dom.loadingSub.textContent = '3D 引擎或赛车模型加载失败，请检查网络后重试，或先玩 2D 模式。';
+      this.dom.loadingSub.textContent = '3D 引擎或赛车模型加载失败，可以改玩 2D 模式，进度照样算。';
       this.dom.loadingFill.style.width = '100%';
+      const inner = this.dom.loading.querySelector('.r3d-loading-inner');
+      if (typeof this.ctx.onFallback2D === 'function') {
+        const fb = document.createElement('button');
+        fb.className = 'primary-btn r3d-back-btn';
+        fb.textContent = '改玩 2D 模式';
+        fb.addEventListener('click', () => { this.dispose(); this.ctx.onFallback2D(); });
+        inner.appendChild(fb);
+      }
       const back = document.createElement('button');
-      back.className = 'primary-btn r3d-back-btn';
+      back.className = 'ghost-btn r3d-back-btn';
       back.textContent = '返回主控台';
       back.addEventListener('click', () => this.exit());
-      this.dom.loading.querySelector('.r3d-loading-inner').appendChild(back);
+      inner.appendChild(back);
       return false;
     }
     this.resetRun();
     this.dom.loading.classList.add('hidden');
+    this.showBanner(`🏁 ${this.theme.name}`, 'ramp');
     this.lastTime = performance.now();
     const loop = (now) => {
       if (this.disposed) return;
@@ -648,7 +755,8 @@ export class Race3D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(0x14102e, 55, 240);
+    this.theme = ZONE_THEMES_3D[this.ctx.themeZone] || ZONE_THEMES_3D[1];
+    this.scene.fog = new THREE.Fog(this.theme.fog, 55, 240);
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600);
     this.camera.position.set(0, 3.4, 8.6);
 
@@ -678,15 +786,17 @@ export class Race3D {
       new THREE.SphereGeometry(420, 24, 16),
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false, fog: false,
-        uniforms: {},
+        uniforms: {
+          uHorizon: { value: new THREE.Color(this.theme.sky[0]) },
+          uMid: { value: new THREE.Color(this.theme.sky[1]) },
+          uTop: { value: new THREE.Color(this.theme.sky[2]) },
+        },
         vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader: `varying vec3 vP;
+          uniform vec3 uHorizon; uniform vec3 uMid; uniform vec3 uTop;
           void main(){
             float t = clamp(normalize(vP).y * 1.6 + 0.22, 0.0, 1.0);
-            vec3 horizon = vec3(0.98, 0.45, 0.22);
-            vec3 mid = vec3(0.36, 0.16, 0.45);
-            vec3 top = vec3(0.03, 0.04, 0.16);
-            vec3 c = t < 0.35 ? mix(horizon, mid, t / 0.35) : mix(mid, top, (t - 0.35) / 0.65);
+            vec3 c = t < 0.35 ? mix(uHorizon, uMid, t / 0.35) : mix(uMid, uTop, (t - 0.35) / 0.65);
             gl_FragColor = vec4(c, 1.0);
           }`,
       }),
@@ -695,12 +805,23 @@ export class Race3D {
 
     // 落日光晕 + 星星
     const sun = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: this.glowTex, color: 0xff8a3c, transparent: true, opacity: 0.95,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+      map: this.theme.synthSun ? synthSunTexture() : this.glowTex,
+      color: this.theme.synthSun ? 0xffffff : this.theme.sun,
+      transparent: true, opacity: 0.95,
+      blending: this.theme.synthSun ? THREE.NormalBlending : THREE.AdditiveBlending,
+      depthWrite: false, fog: false,
     }));
-    sun.scale.setScalar(150);
-    sun.position.set(-40, 26, -330);
+    sun.scale.setScalar(this.theme.sunScale);
+    sun.position.set(...this.theme.sunPos);
     scene.add(sun);
+    if (this.theme.moon) {
+      const moon = new THREE.Mesh(
+        new THREE.CircleGeometry(17, 40),
+        new THREE.MeshBasicMaterial({ color: 0xeaffea, fog: false }),
+      );
+      moon.position.set(90, 95, -335);
+      scene.add(moon);
+    }
     const starGeo = new THREE.BufferGeometry();
     const starPos = [];
     for (let i = 0; i < 700; i++) {
@@ -716,8 +837,8 @@ export class Race3D {
     })));
 
     // 灯光
-    scene.add(new THREE.HemisphereLight(0x8a7bd8, 0x1a1430, 0.85));
-    const key = new THREE.DirectionalLight(0xffb37a, 2.0);
+    scene.add(new THREE.HemisphereLight(this.theme.hemi[0], this.theme.hemi[1], this.theme.hemi[2]));
+    const key = new THREE.DirectionalLight(this.theme.key[0], this.theme.key[1]);
     key.position.set(-30, 42, -60);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -726,7 +847,7 @@ export class Race3D {
     key.shadow.camera.far = 160;
     key.shadow.bias = -0.0004;
     scene.add(key, key.target);
-    const rim = new THREE.DirectionalLight(0x35d6ff, 1.1);
+    const rim = new THREE.DirectionalLight(this.theme.rim[0], this.theme.rim[1]);
     rim.position.set(24, 18, 30);
     scene.add(rim);
 
@@ -742,7 +863,7 @@ export class Race3D {
     road.receiveShadow = true;
     scene.add(road);
     // 两侧地面
-    const groundMat = new THREE.MeshStandardMaterial({ color: 0x0e0f1e, roughness: 0.95 });
+    const groundMat = new THREE.MeshStandardMaterial({ color: this.theme.ground, roughness: 0.95 });
     for (const sx of [-1, 1]) {
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 340), groundMat);
       ground.rotation.x = -Math.PI / 2;
@@ -753,8 +874,8 @@ export class Race3D {
 
     // 护栏发光带 + 立柱（分段回收）
     this.railSegments = [];
-    const railMatL = new THREE.MeshStandardMaterial({ color: 0x0a0a12, emissive: 0x35d6ff, emissiveIntensity: 1.7 });
-    const railMatR = new THREE.MeshStandardMaterial({ color: 0x0a0a12, emissive: 0xff2bd6, emissiveIntensity: 1.7 });
+    const railMatL = new THREE.MeshStandardMaterial({ color: 0x0a0a12, emissive: this.theme.railL, emissiveIntensity: 1.7 });
+    const railMatR = new THREE.MeshStandardMaterial({ color: 0x0a0a12, emissive: this.theme.railR, emissiveIntensity: 1.7 });
     const postMat = new THREE.MeshStandardMaterial({ color: 0x2c3040, metalness: 0.8, roughness: 0.4 });
     const SEG = 10, COUNT = 34;
     for (let i = 0; i < COUNT; i++) {
@@ -781,7 +902,7 @@ export class Race3D {
     // 路灯（交替两侧回收）
     this.lamps = [];
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x232838, metalness: 0.85, roughness: 0.35 });
-    const lampHeadMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xbfe6ff, emissiveIntensity: 3 });
+    const lampHeadMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: this.theme.lamp, emissiveIntensity: 3 });
     for (let i = 0; i < 16; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const lamp = new THREE.Group();
@@ -792,7 +913,7 @@ export class Race3D {
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.09, 0.3), lampHeadMat);
       head.position.set(-side * 2.0, 6.3, 0);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: this.glowTex, color: 0x9fd4ff, transparent: true, opacity: 0.55,
+        map: this.glowTex, color: this.theme.lamp, transparent: true, opacity: 0.55,
         blending: THREE.AdditiveBlending, depthWrite: false,
       }));
       glow.scale.setScalar(3.4);
@@ -806,7 +927,7 @@ export class Race3D {
     // 龙门架
     this.gantries = [];
     const gantryMat = new THREE.MeshStandardMaterial({ color: 0x1c2030, metalness: 0.8, roughness: 0.4 });
-    const gantryGlow = new THREE.MeshStandardMaterial({ color: 0x0a0a12, emissive: 0xffd54a, emissiveIntensity: 2.2 });
+    const gantryGlow = new THREE.MeshStandardMaterial({ color: 0x0a0a12, emissive: this.theme.gantry, emissiveIntensity: 2.2 });
     for (let i = 0; i < 4; i++) {
       const g = new THREE.Group();
       for (const sx of [-7.6, 7.6]) {
@@ -824,36 +945,259 @@ export class Race3D {
       this.gantries.push(g);
     }
 
-    // 城市楼群（回收）
-    this.buildings = [];
-    const texA = buildingTexture(200), texB = buildingTexture(320), texC = buildingTexture(45);
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x0a0c18, roughness: 0.9 });
-    for (let i = 0; i < 44; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const w = 9 + Math.random() * 10, h = 14 + Math.random() * 42, d = 9 + Math.random() * 8;
-      const tex = [texA, texB, texC][i % 3];
-      const wall = new THREE.MeshStandardMaterial({
-        map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.55, roughness: 0.9,
+    // 赛区专属路侧景物（回收循环，userData.factor 为视差速度系数）
+    this.props = [];
+    const addProp = (obj, factor = 1) => {
+      obj.userData.factor = factor;
+      scene.add(obj);
+      this.props.push(obj);
+      return obj;
+    };
+    const kind = this.theme.props;
+    if (kind === 'street' || kind === 'cyber') {
+      // 楼群：街头商铺楼（矮、暖窗）/ 赛博摩天楼（高、霓虹窗）
+      const texA = buildingTexture(kind === 'cyber' ? 320 : 200);
+      const texB = buildingTexture(kind === 'cyber' ? 190 : 320);
+      const texC = buildingTexture(45);
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x0a0c18, roughness: 0.9 });
+      const signCols = kind === 'cyber'
+        ? [0xff2bd6, 0x00e5ff, 0xa855f7] : [0x35d6ff, 0xff4081, 0xffd54a, 0x38ff7a];
+      for (let i = 0; i < 44; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const w = 9 + Math.random() * 10;
+        const h = kind === 'cyber' ? 26 + Math.random() * 55 : 11 + Math.random() * 24;
+        const d = 9 + Math.random() * 8;
+        const tex = [texA, texB, texC][i % 3];
+        const wall = new THREE.MeshStandardMaterial({
+          map: tex, emissive: 0xffffff, emissiveMap: tex,
+          emissiveIntensity: kind === 'cyber' ? 0.85 : 0.55, roughness: 0.9,
+        });
+        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+          [wall, wall, roofMat, roofMat, wall, wall]);
+        const grp = new THREE.Group();
+        grp.add(b);
+        // 竖向霓虹灯牌（街头）/ 全息光柱（赛博）
+        if (kind === 'street' && i % 2 === 0) {
+          const sign = new THREE.Mesh(
+            new THREE.BoxGeometry(0.35, 3.2 + Math.random() * 2.4, 1.1),
+            new THREE.MeshStandardMaterial({
+              color: 0x0a0a12, emissive: signCols[i % signCols.length], emissiveIntensity: 2.4,
+            }),
+          );
+          sign.position.set(-side * (w / 2 + 0.4), h * 0.32, 0);
+          grp.add(sign);
+        }
+        if (kind === 'cyber' && i % 3 === 0) {
+          const pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.55, 0.9, 90, 10, 1, true),
+            new THREE.MeshBasicMaterial({
+              color: signCols[i % signCols.length], transparent: true, opacity: 0.16,
+              blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+            }),
+          );
+          pillar.position.y = h + 40;
+          grp.add(pillar);
+        }
+        grp.position.set(
+          side * (kind === 'cyber' ? 34 + Math.random() * 28 : 30 + Math.random() * 24),
+          h / 2 - 0.1, 16 - Math.floor(i / 2) * 17 - Math.random() * 8,
+        );
+        addProp(grp, 0.92);
+      }
+    } else if (kind === 'canyon') {
+      // 峡谷峭壁 + 松林
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x1d3a2e, roughness: 1, flatShading: true });
+      const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x2a4a34, roughness: 1, flatShading: true });
+      for (let i = 0; i < 36; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const h = 16 + Math.random() * 30;
+        const cliff = new THREE.Mesh(
+          new THREE.ConeGeometry(11 + Math.random() * 12, h, 6),
+          i % 2 ? rockMat : rockMat2,
+        );
+        cliff.position.set(side * (24 + Math.random() * 20), h / 2 - 1.5,
+          14 - Math.floor(i / 2) * 19 - Math.random() * 8);
+        cliff.rotation.y = Math.random() * Math.PI;
+        cliff.scale.z = 1.7;
+        addProp(cliff, 0.95);
+      }
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 1 });
+      const pineMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.95, flatShading: true });
+      const pineMat2 = new THREE.MeshStandardMaterial({ color: 0x1d6b3a, roughness: 0.95, flatShading: true });
+      for (let i = 0; i < 56; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7), trunkMat);
+        trunk.position.y = 0.8;
+        tree.add(trunk);
+        const tiers = 3;
+        for (let t = 0; t < tiers; t++) {
+          const cone = new THREE.Mesh(
+            new THREE.ConeGeometry(1.5 - t * 0.38, 2.1, 8), t % 2 ? pineMat : pineMat2,
+          );
+          cone.position.y = 2.0 + t * 1.25;
+          tree.add(cone);
+        }
+        const s = 0.9 + Math.random() * 1.1;
+        tree.scale.setScalar(s);
+        tree.position.set(side * (11.5 + Math.random() * 9), 0,
+          12 - Math.floor(i / 2) * 13 - Math.random() * 7);
+        addProp(tree, 1);
+      }
+      // 萤火微粒
+      const ffGeo = new THREE.BufferGeometry();
+      const ffPos = [];
+      for (let i = 0; i < 260; i++) {
+        ffPos.push((Math.random() - 0.5) * 44, 0.4 + Math.random() * 5, -Math.random() * 170);
+      }
+      ffGeo.setAttribute('position', new THREE.Float32BufferAttribute(ffPos, 3));
+      this.fireflies = new THREE.Points(ffGeo, new THREE.PointsMaterial({
+        color: 0xb6ff7a, size: 0.14, transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      scene.add(this.fireflies);
+    } else if (kind === 'bay') {
+      // 两侧海面（反光 + 波光条纹）
+      const seaMat = new THREE.MeshStandardMaterial({
+        color: 0x0a2a4d, roughness: 0.18, metalness: 0.75,
+        emissive: 0x0a2a4d, emissiveIntensity: 0.35,
       });
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
-        [wall, wall, roofMat, roofMat, wall, wall]);
-      b.position.set(side * (32 + Math.random() * 30), h / 2 - 0.1, 16 - Math.floor(i / 2) * 17 - Math.random() * 8);
-      scene.add(b);
-      this.buildings.push(b);
+      for (const sx of [-1, 1]) {
+        const sea = new THREE.Mesh(new THREE.PlaneGeometry(150, 340), seaMat);
+        sea.rotation.x = -Math.PI / 2;
+        sea.position.set(sx * 88, -0.35, -140);
+        scene.add(sea);
+      }
+      // 港区集装箱堆 + 龙门吊剪影
+      const boxCols = [0xc23b2e, 0x2e6fc2, 0x2e9e6b, 0xd98a2b, 0x7a4fd8, 0xb8bcc6];
+      const craneMat = new THREE.MeshStandardMaterial({ color: 0x14203a, roughness: 0.8, metalness: 0.5 });
+      for (let i = 0; i < 30; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const grp = new THREE.Group();
+        if (i % 5 === 4) {
+          // 龙门吊：双腿 + 横梁 + 吊臂 + 警示灯
+          for (const lx of [-4.5, 4.5]) {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.5, 15, 0.5), craneMat);
+            leg.position.set(lx, 7.5, 0);
+            grp.add(leg);
+          }
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(17, 0.7, 0.7), craneMat);
+          beam.position.y = 15;
+          const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 2), craneMat);
+          cab.position.set(2.5, 13.6, 0);
+          const warn = new THREE.Mesh(
+            new THREE.SphereGeometry(0.32, 10, 8),
+            new THREE.MeshStandardMaterial({ color: 0x220a00, emissive: 0xff6b35, emissiveIntensity: 3 }),
+          );
+          warn.position.set(0, 15.8, 0);
+          grp.add(beam, cab, warn);
+          grp.position.set(side * 30, 0, 10 - Math.floor(i / 2) * 23);
+        } else {
+          const rows = 1 + Math.floor(Math.random() * 3);
+          for (let r = 0; r < rows; r++) {
+            const box = new THREE.Mesh(
+              new THREE.BoxGeometry(6.2, 2.5, 2.5),
+              new THREE.MeshStandardMaterial({
+                color: boxCols[(i + r) % boxCols.length], roughness: 0.65, metalness: 0.35,
+              }),
+            );
+            box.position.set((Math.random() - 0.5) * 1.2, 1.25 + r * 2.55, (Math.random() - 0.5) * 1.5);
+            grp.add(box);
+          }
+          grp.position.set(side * (19 + Math.random() * 13), 0,
+            12 - Math.floor(i / 2) * 21 - Math.random() * 8);
+          grp.rotation.y = (Math.random() - 0.5) * 0.24;
+        }
+        addProp(grp, 0.96);
+      }
+      // 桥塔 + 拉索（跨海大桥感）
+      const towerMat = new THREE.MeshStandardMaterial({ color: 0x2a3248, roughness: 0.5, metalness: 0.7 });
+      for (let i = 0; i < 5; i++) {
+        const grp = new THREE.Group();
+        for (const sx of [-9.5, 9.5]) {
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(0.8, 21, 0.8), towerMat);
+          tower.position.set(sx, 10.5, 0);
+          grp.add(tower);
+          const cableMat = new THREE.LineBasicMaterial({ color: 0xffc98a, transparent: true, opacity: 0.75 });
+          const pts = [];
+          for (let c = 0; c < 5; c++) {
+            pts.push(new THREE.Vector3(sx, 20.4 - c * 1.6, 0));
+            pts.push(new THREE.Vector3(sx * 0.82, 0.8, (c + 1) * 7.5));
+            pts.push(new THREE.Vector3(sx, 20.4 - c * 1.6, 0));
+            pts.push(new THREE.Vector3(sx * 0.82, 0.8, -(c + 1) * 7.5));
+          }
+          grp.add(new THREE.LineSegments(
+            new THREE.BufferGeometry().setFromPoints(pts), cableMat,
+          ));
+        }
+        grp.position.z = -50 - i * 76;
+        addProp(grp, 1);
+      }
+    } else if (kind === 'apex') {
+      // 殿堂看台（阶梯 + 观众纹理）+ 泛光灯塔 + 黑白格横幅
+      const crowdTex = crowdTexture();
+      crowdTex.wrapS = crowdTex.wrapT = THREE.RepeatWrapping;
+      crowdTex.repeat.set(6, 1);
+      const standMat = new THREE.MeshStandardMaterial({ color: 0x2a2016, roughness: 0.9 });
+      const crowdMat = new THREE.MeshStandardMaterial({
+        map: crowdTex, emissive: 0xffffff, emissiveMap: crowdTex, emissiveIntensity: 0.5, roughness: 0.95,
+      });
+      for (let i = 0; i < 20; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const grp = new THREE.Group();
+        for (let step = 0; step < 4; step++) {
+          const tier = new THREE.Mesh(
+            new THREE.BoxGeometry(3.2, 2.1, 24),
+            step === 3 ? crowdMat : standMat,
+          );
+          tier.position.set(side * step * 3.0, 1.05 + step * 2.0, 0);
+          grp.add(tier);
+        }
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(13, 0.35, 25),
+          new THREE.MeshStandardMaterial({ color: 0x3a2c14, roughness: 0.6, metalness: 0.5 }));
+        roof.position.set(side * 4.5, 10.6, 0);
+        roof.rotation.z = -side * 0.1;
+        grp.add(roof);
+        grp.position.set(side * 21, 0, 8 - Math.floor(i / 2) * 27);
+        addProp(grp, 0.97);
+      }
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c2620, metalness: 0.8, roughness: 0.4 });
+      for (let i = 0; i < 10; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const grp = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 17, 10), poleMat);
+        pole.position.y = 8.5;
+        grp.add(pole);
+        const headBox = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 0.4),
+          new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffe9b0, emissiveIntensity: 2.6 }));
+        headBox.position.set(-side * 0.8, 17.2, 0);
+        headBox.rotation.z = side * 0.35;
+        grp.add(headBox);
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: this.glowTex, color: 0xffd54a, transparent: true, opacity: 0.65,
+          blending: THREE.AdditiveBlending, depthWrite: false,
+        }));
+        glow.scale.setScalar(9);
+        glow.position.copy(headBox.position);
+        grp.add(glow);
+        grp.position.set(side * 15.5, 0, 6 - Math.floor(i / 2) * 52);
+        addProp(grp, 1);
+      }
     }
 
-    // 远山剪影
+    // 远山剪影（峡谷/赛博保留，殿堂低矮丘陵）
     this.mountains = [];
-    const mMat = new THREE.MeshBasicMaterial({ color: 0x241a44, fog: false });
+    const mMat = new THREE.MeshBasicMaterial({ color: this.theme.mountain, fog: false });
     for (let i = 0; i < 10; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const h = 34 + Math.random() * 38;
+      const h = (kind === 'apex' ? 16 : 34) + Math.random() * 34;
       const m = new THREE.Mesh(new THREE.ConeGeometry(46 + Math.random() * 30, h, 5), mMat);
-      m.position.set(side * (95 + Math.random() * 60), h / 2 - 2, -40 - i * 55);
+      m.position.set(side * (100 + Math.random() * 60), h / 2 - 2, -40 - i * 55);
       m.rotation.y = Math.random() * Math.PI;
       scene.add(m);
       this.mountains.push(m);
     }
+
 
     // 速度线粒子
     const lineCount = 240;
@@ -904,7 +1248,15 @@ export class Race3D {
       color: 0x9fe2ff, transparent: true, opacity: 0.8,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     });
-    const model = await loadPaganiZondaRModel({ flameOuter, flameInner, flameShock });
+    const materials = { flameOuter, flameInner, flameShock };
+    let model;
+    if (this.ctx.car.modelId === 'golden-rex') {
+      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=22');
+      model = buildGoldenRexModel();
+    } else {
+      const loader = GLB_LOADERS[this.ctx.car.modelId] || loadPaganiZondaRModel;
+      model = await loader(materials);
+    }
     this.dom.loadingFill.style.width = '85%';
     this.carModel = model;
     this.wheelBaseY = model.wheelSpinGroups.map((w) => w.position.y);
@@ -970,6 +1322,10 @@ export class Race3D {
     this.inputHeld = false;
     this.finished = false;
     this.question = null;
+    this.currentItem = null;
+    this.waitingRescue = false;
+    this.answeredCurrent = false;
+    this.pendingDontKnow = false;
     for (const ob of this.obstacles) this.scene.remove(ob.group);
     this.obstacles = [];
     if (this.ramp) { this.scene.remove(this.ramp.group); this.ramp = null; }
@@ -979,26 +1335,21 @@ export class Race3D {
     this.updateHud();
   }
 
-  wordPool() {
-    const stage = this.ctx.selectedStage || 1;
-    const words = this.ctx.getWordsByStage(stage);
-    return words && words.length >= 8 ? words : this.ctx.getWordsByStage(1);
-  }
-
   nextQuestion() {
     if (this.finished) return;
-    const pool = this.wordPool();
-    let word = pool[Math.floor(Math.random() * pool.length)];
-    if (this.question && pool.length > 1) {
-      let guard = 0;
-      while (word.id === this.question.word.id && guard++ < 8) {
-        word = pool[Math.floor(Math.random() * pool.length)];
-      }
-    }
-    this.question = this.ctx.makeQuestion(word);
+    const item = this.ctx.session.nextItem();
+    if (!item) { this.finishRun(); return; }
+    this.currentItem = item;
+    this.waitingRescue = false;
+    this.answeredCurrent = false;
+    this.question = this.ctx.makeQuestion(item.word, {
+      senseIndex: typeof item.senseIndex === 'number' ? item.senseIndex : undefined,
+    });
+    const word = item.word;
     this.dom.word.textContent = word.en;
     this.dom.ipa.textContent = this.question.targetSense.ipa || word.ipa || '';
     this.dom.pos.textContent = this.question.targetSense.pos || '';
+    this.dom.dontKnow.classList.toggle('hidden', this.ctx.session.mode !== 'endless');
     this.dom.options.innerHTML = '';
     this.question.options.forEach((opt, i) => {
       const btn = document.createElement('button');
@@ -1008,6 +1359,7 @@ export class Race3D {
       btn.addEventListener('click', () => this.answer(i));
       this.dom.options.appendChild(btn);
     });
+    if (item.review) this.showBanner('🔁 错题复现 · 瞄准释义一次点对！', 'ramp');
     this.ctx.audio.speak(word.en);
     this.updateHud();
   }
@@ -1017,15 +1369,28 @@ export class Race3D {
     const opt = this.question.options[idx];
     if (!opt) return;
     const buttons = Array.from(this.dom.options.children);
-    buttons.forEach((b) => { b.disabled = true; });
-    this.answered += 1;
+
+    // 答错/不认识后：必须点亮起的正确卡片救车（与 2D 同规则）
+    if (this.waitingRescue) {
+      if (opt.correct) this.rescue(buttons[idx]);
+      else {
+        buttons[idx].classList.remove('wrong');
+        void buttons[idx].offsetWidth;
+        buttons[idx].classList.add('wrong');
+        this.ctx.audio.wrong();
+      }
+      return;
+    }
+    if (this.answeredCurrent) return;
+    this.answeredCurrent = true;
+    this.dom.dontKnow.classList.add('hidden');
 
     if (opt.correct) {
+      buttons.forEach((b) => { b.disabled = true; });
       buttons[idx].classList.add('correct');
       this.correctCount += 1;
       this.combo += 1;
       this.maxCombo = Math.max(this.maxCombo, this.combo);
-      this.ctx.store.markKnownWord(this.question.word.en);
       const gained = 80 + this.combo * 12 + Math.round(this.speed / 4);
       this.score += gained;
       this.targetSpeed = COMBO_SPEEDS[Math.min(this.combo, COMBO_SPEEDS.length - 1)];
@@ -1045,25 +1410,74 @@ export class Race3D {
           );
         }
       }
+      this.updateHud();
+      setTimeout(() => {
+        if (this.disposed) return;
+        this.advance(true, false);
+      }, 620);
     } else {
-      buttons[idx].classList.add('wrong');
-      const rightIdx = this.question.answerIndex;
-      if (buttons[rightIdx]) buttons[rightIdx].classList.add('correct');
-      this.combo = 0;
-      this.rampMilestonesHit.clear();
-      this.targetSpeed = Math.max(CRUISE_SPEED, this.speed * 0.5);
-      this.skidTime = 0.85;
-      this.ctx.audio.wrong();
-      this.showBanner(`💥 打滑！正确意思：${this.question.targetSense.zh}`, 'bad');
+      this.enterRescue(buttons, idx, false);
     }
-    this.updateHud();
+  }
 
-    const isLast = this.answered >= TOTAL_QUESTIONS;
+  /** 无尽模式「不认识」：与 2D 一样记错题、亮出答案、点卡救车。 */
+  dontKnow() {
+    if (this.finished || !this.question || this.inputHeld
+      || this.answeredCurrent || this.waitingRescue
+      || this.ctx.session.mode !== 'endless') return;
+    this.answeredCurrent = true;
+    this.dom.dontKnow.classList.add('hidden');
+    this.enterRescue(Array.from(this.dom.options.children), -1, true);
+  }
+
+  enterRescue(buttons, wrongIdx, dontKnow) {
+    this.waitingRescue = true;
+    this.pendingDontKnow = dontKnow;
+    const rightIdx = this.question.answerIndex;
+    buttons.forEach((b, i) => {
+      if (i === rightIdx) b.classList.add('correct', 'rescue-target');
+      else b.classList.add('dimmed');
+    });
+    if (wrongIdx >= 0) buttons[wrongIdx].classList.add('wrong');
+    this.combo = 0;
+    this.rampMilestonesHit.clear();
+    this.targetSpeed = Math.max(CRUISE_SPEED, this.speed * 0.5);
+    this.skidTime = 0.85;
+    this.ctx.audio.wrong();
+    const sense = this.question.targetSense;
+    this.showBanner(
+      dontKnow
+        ? `📖 ${sense.emoji || ''} ${sense.zh} — 点击亮起卡片学习并继续`
+        : `💥 打滑！正确意思：${sense.zh} — 点亮卡救车！`,
+      'bad',
+    );
+    this.updateHud();
+  }
+
+  rescue(btn) {
+    this.waitingRescue = false;
+    btn.classList.remove('rescue-target');
+    if (typeof this.ctx.audio.rescue === 'function') this.ctx.audio.rescue();
+    this.showBanner('✅ 救车成功！继续飞驰 →', 'good');
+    Array.from(this.dom.options.children).forEach((b) => { b.disabled = true; });
     setTimeout(() => {
       if (this.disposed) return;
-      if (isLast) this.finishRun();
-      else this.nextQuestion();
-    }, opt.correct ? 620 : 1150);
+      this.advance(false, this.pendingDontKnow);
+    }, 520);
+  }
+
+  /** 记录本题并进入下一题（或结算）。 */
+  advance(firstTryCorrect, dontKnow) {
+    this.answered += 1;
+    const { messages } = this.ctx.session.record(this.currentItem, {
+      firstTryCorrect,
+      dontKnow,
+      senseIndex: this.question.senseIndex,
+      combo: this.combo,
+    });
+    for (const msg of messages) this.showBanner(msg, 'good');
+    this.updateHud();
+    this.nextQuestion();
   }
 
   showBanner(text, kind) {
@@ -1075,44 +1489,68 @@ export class Race3D {
   }
 
   finishRun() {
+    if (this.finished) return;
     this.finished = true;
     this.inputHeld = true;
-    const accuracy = this.answered ? this.correctCount / this.answered : 0;
-    const ep = Math.round(this.correctCount * 4 + this.maxCombo * 3 + (accuracy >= 0.8 ? 15 : 5));
-    this.ctx.store.addEnergy(ep);
-    this.ctx.store.recordResult({
-      score: this.score, questions: this.answered, hp: Math.round(accuracy * 100),
-    });
+    const res = this.ctx.session.finish({
+      score: this.score,
+      answered: this.answered,
+      correctCount: this.correctCount,
+      maxCombo: this.maxCombo,
+    }) || {};
     this.dom.quiz.classList.add('hidden');
-    const stars = accuracy >= 0.9 ? '⭐⭐⭐' : accuracy >= 0.7 ? '⭐⭐' : accuracy >= 0.5 ? '⭐' : '🏁';
+    this.dom.dontKnow.classList.add('hidden');
+    const acc = res.accuracy ?? (this.answered
+      ? Math.round((this.correctCount / this.answered) * 100) : 0);
+    const stars = acc >= 90 ? '⭐⭐⭐' : acc >= 75 ? '⭐⭐' : acc >= 50 ? '⭐' : '🏁';
     this.dom.result.innerHTML = `
       <div class="r3d-result-card">
-        <div class="r3d-result-stars">${stars}</div>
-        <h2>完赛！</h2>
+        <div class="r3d-result-stars">${res.trophy || stars}</div>
+        <h2>${res.title || '完赛！'}</h2>
+        ${res.sub ? `<p class="r3d-result-sub">${res.sub}</p>` : ''}
         <div class="r3d-result-grid">
-          <div><span>总分</span><strong>${this.score}</strong></div>
-          <div><span>答对</span><strong>${this.correctCount}/${this.answered}</strong></div>
+          <div><span>特技分</span><strong>${this.score}</strong></div>
+          <div><span>首答正确率</span><strong>${acc}%</strong></div>
           <div><span>最高连对</span><strong>×${this.maxCombo}</strong></div>
           <div><span>最高时速</span><strong>${Math.round(this.topSpeed)} km/h</strong></div>
+          ${res.hp ? `<div><span>多巴胺马力</span><strong>${res.hp}</strong></div>` : ''}
+          ${res.vocab ? `<div><span>预估词汇量</span><strong>${res.vocab.toLocaleString('en-US')} 词</strong></div>` : ''}
         </div>
-        <p class="r3d-result-ep">⚡ +${ep} EP 氮气能量点</p>
+        <p class="r3d-result-ep">⚡ +${res.ep ?? 0} EP 氮气能量点</p>
         <div class="r3d-result-actions">
-          <button type="button" class="primary-btn" id="r3d-again">再来一局</button>
+          ${res.canNext ? `<button type="button" class="primary-btn" id="r3d-next">下一关 · 第 ${res.nextStage} 关 →</button>` : ''}
+          <button type="button" class="${res.canNext ? 'ghost-btn' : 'primary-btn'}" id="r3d-again">再来一局</button>
           <button type="button" class="ghost-btn" id="r3d-home">返回主控台</button>
         </div>
       </div>`;
     this.dom.result.classList.remove('hidden');
+    const nextBtn = this.dom.result.querySelector('#r3d-next');
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        this.dispose();
+        if (typeof this.ctx.onNextStage === 'function') this.ctx.onNextStage(res.nextStage);
+      });
+    }
     this.dom.result.querySelector('#r3d-again').addEventListener('click', () => {
-      this.resetRun();
-      this.nextQuestion();
+      this.dispose();
+      if (typeof this.ctx.onRetry === 'function') this.ctx.onRetry();
     });
     this.dom.result.querySelector('#r3d-home').addEventListener('click', () => this.exit());
+  }
+
+  /** 退出按钮：无尽=进站结算（与 2D 一致），关卡/试玩=直接离开不结算。 */
+  requestExit() {
+    if (!this.finished && this.ctx.session.mode === 'endless' && this.answered > 0) {
+      this.finishRun();
+      return;
+    }
+    this.exit();
   }
 
   updateHud() {
     this.dom.score.textContent = this.score;
     this.dom.combo.textContent = `×${this.combo}`;
-    this.dom.progress.textContent = `${Math.min(this.answered + (this.finished ? 0 : 1), TOTAL_QUESTIONS)}/${TOTAL_QUESTIONS}`;
+    this.dom.progress.textContent = this.ctx.session.progressText();
   }
 
   /* ---------------- 障碍与斜坡 ---------------- */
@@ -1222,9 +1660,12 @@ export class Race3D {
     for (const seg of this.railSegments) recycle(seg, this.railSegLen * this.railSegCount, 24);
     for (const lamp of this.lamps) recycle(lamp, 16 * 21, 24);
     for (const g of this.gantries) recycle(g, 4 * 95, 30);
-    for (const b of this.buildings) {
-      b.position.z += world * 0.92 * dt;
-      if (b.position.z > 34) b.position.z -= 22 * 17;
+    for (const prop of this.props) {
+      prop.position.z += world * (prop.userData.factor || 1) * dt;
+      if (prop.position.z > 40) prop.position.z -= 380;
+    }
+    if (this.fireflies) {
+      this.fireflies.position.z = (this.fireflies.position.z + world * dt) % 170;
     }
     for (const m of this.mountains) {
       m.position.z += world * 0.22 * dt;

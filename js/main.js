@@ -648,34 +648,12 @@ function init() {
       toast(`第 ${S.selectedStage} 关词库将在第二阶段扩充开放，请先挑战第 1～10 关！`);
       return;
     }
-    startChampionship(S.selectedStage);
+    requestStart('championship', S.selectedStage);
   });
-  $('#btn-endless').addEventListener('click', () => startEndless());
+  $('#btn-endless').addEventListener('click', () => requestStart('endless'));
+  initModeChoiceDialog();
   const btnRace3d = $('#btn-race3d');
-  if (btnRace3d) {
-    btnRace3d.addEventListener('click', async () => {
-      btnRace3d.disabled = true;
-      try {
-        const { Race3D } = await import('./race-3d.js?v=3');
-        showScreen('race3d');
-        const race3d = new Race3D($('#race3d-mount'), {
-          store,
-          audio,
-          makeQuestion,
-          getWordsByStage,
-          selectedStage: S.selectedStage,
-          onExit: () => showScreen('title'),
-        });
-        await race3d.init();
-      } catch (err) {
-        console.error('[Race3D] load failed', err);
-        toast('3D 极速模式加载失败，请刷新后重试');
-        showScreen('title');
-      } finally {
-        btnRace3d.disabled = false;
-      }
-    });
-  }
+  if (btnRace3d) btnRace3d.addEventListener('click', () => startRace3DTrial());
   const openGarage = () => showScreen('garage');
   dom.titleCarBtn.addEventListener('click', openGarage);
   dom.titleCarBtn.addEventListener('keydown', (e) => {
@@ -698,15 +676,7 @@ function init() {
   if (dom.btnGarageView3d) {
     dom.btnGarageView3d.addEventListener('click', () => {
       const activeCfg = S.previewConfig || store.equipped;
-      const carTo3D = {
-        'nio-ep9': 'nio-ep9',
-        'pagani-zonda-r': 'pagani-zonda-r',
-        'koenigsegg-jesko-attack': 'koenigsegg-jesko-attack',
-        'lego-ferrari-fxxk': 'lego-ferrari-fxxk',
-        'lego-mclaren-senna-gtr': 'lego-mclaren-senna-gtr',
-        'tesla-cybertruck': 'tesla-cybertruck',
-      };
-      S.showroom3dModel = carTo3D[activeCfg.car] || 'golden-rex';
+      S.showroom3dModel = CAR_3D_MODELS[activeCfg.car]?.modelId || 'golden-rex';
       S.garageView = 'showroom3d';
       renderGarage();
     });
@@ -721,13 +691,13 @@ function init() {
     if (isStageReady(nextSt)) {
       S.selectedStage = nextSt;
       S.selectedZone = Math.ceil(nextSt / 10);
-      startChampionship(nextSt);
+      requestStart('championship', nextSt);
     }
   });
   $('#btn-again').addEventListener('click', () => {
     audio.stopMusic();
-    if (S.resultFrom === 'endless') startEndless();
-    else startChampionship(S.stage);
+    if (S.resultFrom === 'endless') requestStart('endless');
+    else requestStart('championship', S.stage);
   });
   $('#btn-home').addEventListener('click', () => { audio.stopMusic(); audio.setReach(false); showScreen('title'); });
 
@@ -1239,6 +1209,377 @@ function prepareRun({ resetScore = true } = {}) {
   raceCar.resetTrackMotion();
   audio.setReach(false);
   audio.setGear(1);
+}
+
+/* ------------------------------------------------------------------ */
+/* 3D 赛道入口：装备有 3D 模型的座驾时，进入关卡/无尽先选 2D / 3D      */
+/* ------------------------------------------------------------------ */
+
+/** 车库座驾 id → 3D 模型（modelId 与展厅 SHOWROOM_MODELS 一致）+ 署名 */
+const CAR_3D_MODELS = {
+  'nio-ep9': { modelId: 'nio-ep9', credit: '蔚来 EP9 模型：VückyZ（Sketchfab）· CC-BY 4.0' },
+  'pagani-zonda-r': { modelId: 'pagani-zonda-r', credit: 'Pagani Zonda R 模型：GT Cars: Hyperspeed（Sketchfab）· CC-BY 4.0' },
+  'koenigsegg-jesko-attack': { modelId: 'koenigsegg-jesko-attack', credit: 'Koenigsegg Jesko Attack 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'lego-ferrari-fxxk': { modelId: 'lego-ferrari-fxxk', credit: '乐高法拉利 FXX K 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'lego-mclaren-senna-gtr': { modelId: 'lego-mclaren-senna-gtr', credit: '乐高迈凯伦塞纳 GTR 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'tesla-cybertruck': { modelId: 'tesla-cybertruck', credit: 'Tesla Cybertruck 模型：geyges（Sketchfab）· Sketchfab Standard License' },
+  'hw-dragon': { modelId: 'golden-rex', credit: '赛博暴龙 GT-X：NitroWord 程序化模型' },
+};
+
+let pendingStart = null; // { mode, stage } 等待 2D/3D 选择
+let race3dInstance = null;
+
+function equippedCar3D() {
+  const car = CARS.find((c) => c.id === store.equipped.car) || CARS[0];
+  const model = CAR_3D_MODELS[car.id];
+  return model ? { car, ...model } : null;
+}
+
+/** 进入关卡/无尽的统一入口：有 3D 模型先提问，没有直接 2D。 */
+function requestStart(mode, stage) {
+  if (mode === 'championship' && !getWordsByStage(stage).length) {
+    toast(`第 ${stage} 关词库尚未开放`);
+    return;
+  }
+  const car3d = equippedCar3D();
+  if (!car3d) {
+    if (mode === 'championship') startChampionship(stage);
+    else startEndless();
+    return;
+  }
+  pendingStart = { mode, stage };
+  const modal = $('#mode-choice-modal');
+  const meta = mode === 'championship' ? getStageMeta(stage) : null;
+  $('#mode-choice-title').textContent = mode === 'championship'
+    ? `第 ${stage} 关 · ${meta.title}` : '无尽测速台';
+  $('#mode-choice-desc').innerHTML =
+    `当前座驾 <strong>${car3d.car.name}</strong> 有 3D 模型，这局用哪种赛道？<br>题目、奖励和存档进度两种都一样。`;
+  let last = '3d';
+  try { last = localStorage.getItem('nitroword.race3d.lastChoice') || '3d'; } catch { /* ignore */ }
+  $('#btn-mode-2d').classList.toggle('is-last', last === '2d');
+  $('#btn-mode-3d').classList.toggle('is-last', last === '3d');
+  modal.classList.remove('hidden');
+  (last === '2d' ? $('#btn-mode-2d') : $('#btn-mode-3d')).focus();
+}
+
+function closeModeChoice() {
+  pendingStart = null;
+  $('#mode-choice-modal').classList.add('hidden');
+}
+
+function initModeChoiceDialog() {
+  const modal = $('#mode-choice-modal');
+  if (!modal) return;
+  const choose = (kind) => {
+    if (!pendingStart) return;
+    const { mode, stage } = pendingStart;
+    try { localStorage.setItem('nitroword.race3d.lastChoice', kind); } catch { /* ignore */ }
+    closeModeChoice();
+    if (kind === '3d') startRace3D(mode, stage);
+    else if (mode === 'championship') startChampionship(stage);
+    else startEndless();
+  };
+  $('#btn-mode-2d').addEventListener('click', () => choose('2d'));
+  $('#btn-mode-3d').addEventListener('click', () => choose('3d'));
+  $('#btn-mode-cancel').addEventListener('click', closeModeChoice);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModeChoice(); });
+  document.addEventListener('keydown', (e) => {
+    if (modal.classList.contains('hidden')) return;
+    if (e.key === 'Escape') closeModeChoice();
+    if (e.key === '2') choose('2d');
+    if (e.key === '3') choose('3d');
+  });
+}
+
+/**
+ * 3D 对局会话：出题、错题复现、EP、结算与 2D 完全同规则。
+ * 复用全局 S/cat/hp 状态（prepareRun 已重置），race-3d 只负责画面与答题交互。
+ */
+function createRace3DSession(mode, stage) {
+  const isChamp = mode === 'championship';
+  const meta = isChamp ? getStageMeta(stage) : null;
+  if (isChamp) {
+    const words = getWordsByStage(stage);
+    S.N = Math.min(15, words.length);
+    S.reachMilestones = [
+      Math.max(1, Math.round(S.N / 3)),
+      Math.max(2, Math.round((S.N * 2) / 3)),
+      S.N,
+    ];
+    S.queue = shuffle(words).slice(0, S.N).map((word) => ({ word, primary: true, review: false }));
+    audio.preloadWords(S.queue.map((q) => q.word.en));
+  }
+  let finished = false;
+
+  return {
+    mode,
+    stage,
+    N: isChamp ? S.N : 0,
+    title: isChamp ? `第 ${stage} 关 · ${meta.title}` : '⚡ 无尽测速台',
+    exitLabel: isChamp ? '✕ 退出' : '⛽ 进站结算',
+
+    progressText() {
+      return isChamp
+        ? `${Math.min(S.primaryDone + 1, S.N)}/${S.N}`
+        : `${S.totalAnswered % 10}/10 · Tier ${cat.tier}`;
+    },
+
+    /** 下一题 item（{word, senseIndex, primary, review}），锦标赛答完返回 null。 */
+    nextItem() {
+      if (isChamp && S.primaryDone >= S.N && !S.queue.length) return null;
+      collectDueReviews();
+      let item = S.queue.shift();
+      if (!item && !isChamp) {
+        item = { word: drawEndlessWord(cat.tier), primary: true, review: false };
+      }
+      return item || null;
+    },
+
+    /**
+     * 记录一题结果（答对或救车后调用，与 2D advance 同口径）。
+     * @returns {{messages: string[], energy: number}}
+     */
+    record(item, { firstTryCorrect, dontKnow = false, senseIndex, combo = 0 }) {
+      S.question = { word: item.word }; // collectDueReviews 据此避免错题立刻复现
+      const messages = [];
+      let energy = 0;
+      if (firstTryCorrect) {
+        if (item.primary) S.firstCorrect++;
+        store.markKnownWord(item.word.en);
+        hp.onCorrect(combo);
+        if (item.review) {
+          store.resolveReview(item.word.id);
+          S.reviewActive.delete(item.word.id);
+        }
+      } else {
+        const due = isChamp
+          ? Math.min(S.N - 1, S.primaryDone + randInt(3, 5))
+          : S.totalAnswered + randInt(3, 6);
+        // 错题复现题再答错：先解除旧登记再重新排队，避免 reviewActive 卡死
+        if (item.review) S.reviewActive.delete(item.word.id);
+        addReview(item.word, senseIndex, due);
+      }
+      if (item.primary) {
+        S.primaryDone++;
+        S.primaryAnswered++;
+      }
+      S.totalAnswered++;
+
+      if (!isChamp) {
+        S.qInLap++;
+        const res = cat.record(firstTryCorrect, { tier: item.word.tier, dontKnow });
+        S.tier = res.tier;
+        S.vocabEstimate = cat.estimate();
+        if (res.changed > 0) messages.push(`⬆ 升档！Tier ${S.tier}`);
+        if (res.changed < 0) messages.push(`⬇ 降档 · Tier ${S.tier}（稳住节奏）`);
+        if (S.totalAnswered % 10 === 0) {
+          S.lap++;
+          S.qInLap = 0;
+          energy += store.addEnergy(ECONOMY.lapEnergy);
+          S.energyEarnedRun += energy;
+          messages.push(`🏁 LAP ${S.lap} 冲线空投 · ⚡ +${ECONOMY.lapEnergy} EP`);
+        }
+      }
+      if (isChamp && item.primary && S.reachMilestones.includes(S.primaryDone)) {
+        const gain = store.addEnergy(ECONOMY.nodeEnergy);
+        energy += gain;
+        S.energyEarnedRun += gain;
+        messages.push(`⚡ 赛段节点 ${S.primaryDone}/${S.N} · +${gain} EP`);
+      }
+      return { messages, energy };
+    },
+
+    /** 结算（与 2D finishChampionship/finishEndless 同口径，只执行一次）。 */
+    finish() {
+      if (finished) return null;
+      finished = true;
+      S.elapsed = performance.now() - S.startTime;
+      if (isChamp) {
+        S.score = BASE_SCORE + S.extraScore;
+        S.resultFrom = 'championship';
+        const accRatio = S.firstCorrect / Math.max(1, S.N);
+        const stageRes = store.completeStage(stage, { accuracy: accRatio });
+        S.energyEarnedRun += stageRes.earned;
+        S.milestoneTipsRun = stageRes.newlyAvailable;
+        S.vocabEstimate = Math.max(
+          store.data.bestVocab, Math.round(900 + stage * 35 + S.firstCorrect * 42),
+        );
+        store.recordResult({
+          vocab: S.vocabEstimate, hp: hp.value, score: S.score, questions: S.totalAnswered,
+        });
+        const fullHouse = canUnlockOverdrive(S.firstCorrect, S.N);
+        return {
+          trophy: fullHouse ? '🏆' : '🏁',
+          title: fullHouse ? '大满贯冲线！' : '赛段通关',
+          sub: `第 ${stage} 关 · ${meta.title}（${stageRes.firstClear ? '首次通关奖励' : '复刷充能奖励'}已发放）`,
+          accuracy: Math.round(accRatio * 100),
+          ep: S.energyEarnedRun,
+          hp: hp.display(),
+          vocab: S.vocabEstimate,
+          canNext: isStageReady(stage + 1),
+          nextStage: stage + 1,
+        };
+      }
+      S.resultFrom = 'endless';
+      S.vocabEstimate = cat.estimate();
+      store.recordResult({
+        vocab: S.vocabEstimate, hp: hp.value, score: S.score, questions: S.totalAnswered,
+      });
+      return {
+        trophy: '⚡',
+        title: '进站结算',
+        sub: `完成 ${S.lap} 个赛段 · 抵达 Tier ${cat.tier} · 置信度 ${cat.confidence}%（±${cat.errorMargin} 词）`,
+        accuracy: S.primaryAnswered
+          ? Math.round((S.firstCorrect / S.primaryAnswered) * 100) : 0,
+        ep: S.energyEarnedRun,
+        hp: hp.display(),
+        vocab: S.vocabEstimate,
+        canNext: false,
+        nextStage: null,
+      };
+    },
+  };
+}
+
+/** 关卡 → 3D 场景主题区（与 2D bg.setZone 同映射：短语6→湾岸3、习语7→峡谷2、俚语8→赛博4） */
+function themeZoneForStage(stage) {
+  const zone = Math.ceil((stage || 1) / 10);
+  return { 6: 3, 7: 2, 8: 4 }[zone] || Math.min(5, Math.max(1, zone));
+}
+
+async function startRace3D(mode, stage) {
+  const car3d = equippedCar3D();
+  if (!car3d) { // 理论上不会发生，兜底回 2D
+    if (mode === 'championship') startChampionship(stage);
+    else startEndless();
+    return;
+  }
+  audio.stopMusic();
+  if (mode === 'endless' && !isExtendedVocabLoaded()) {
+    toast('正在加载 14,000 词精选扩展词库…');
+    await loadExtendedVocab();
+  }
+  prepareRun();
+  S.mode = mode;
+  S.stage = stage || S.stage;
+  const session = createRace3DSession(mode, stage);
+  try {
+    const { Race3D } = await import('./race-3d.js?v=4');
+    if (race3dInstance) race3dInstance.dispose();
+    showScreen('race3d');
+    race3dInstance = new Race3D($('#race3d-mount'), {
+      store,
+      audio,
+      makeQuestion,
+      session,
+      // 关卡用所属赛区主题；无尽用当前所选关卡所在赛区主题
+      themeZone: themeZoneForStage(mode === 'championship' ? stage : S.selectedStage),
+      car: { name: car3d.car.name, modelId: car3d.modelId, credit: car3d.credit },
+      onExit: () => { race3dInstance = null; showScreen('title'); },
+      onRetry: () => startRace3D(mode, stage),
+      onNextStage: (next) => {
+        S.selectedStage = next;
+        S.selectedZone = Math.ceil(next / 10);
+        requestStart('championship', next);
+      },
+      onFallback2D: () => {
+        race3dInstance = null;
+        if (mode === 'championship') startChampionship(stage);
+        else startEndless();
+      },
+    });
+    const ok = await race3dInstance.init();
+    if (!ok) race3dInstance = null;
+  } catch (err) {
+    console.error('[Race3D] load failed', err);
+    toast('3D 赛道加载失败，已切回 2D 模式');
+    if (mode === 'championship') startChampionship(stage);
+    else startEndless();
+  }
+}
+
+
+/**
+ * 主页「3D 极速模式」试玩：没解锁模型车也能体验，默认 Zonda R、10 题。
+ * 规则与原独立模式一致（答对标记已认识、结算 EP 公式不变）。
+ */
+async function startRace3DTrial() {
+  audio.stopMusic();
+  prepareRun();
+  S.mode = 'trial3d';
+  const stage = S.selectedStage;
+  const pool = (() => {
+    const words = getWordsByStage(stage);
+    return words && words.length >= 8 ? words : getWordsByStage(1);
+  })();
+  let answered = 0;
+  let lastWordId = null;
+  let finished = false;
+  const session = {
+    mode: 'trial',
+    stage,
+    N: 10,
+    title: '🏎️ 3D 极速模式 · 试玩',
+    exitLabel: '✕ 退出',
+    progressText: () => `${Math.min(answered + 1, 10)}/10`,
+    nextItem() {
+      if (answered >= 10) return null;
+      let word = pool[Math.floor(Math.random() * pool.length)];
+      let guard = 0;
+      while (pool.length > 1 && word.id === lastWordId && guard++ < 8) {
+        word = pool[Math.floor(Math.random() * pool.length)];
+      }
+      lastWordId = word.id;
+      return { word, primary: true, review: false };
+    },
+    record(item, { firstTryCorrect }) {
+      answered++;
+      if (firstTryCorrect) store.markKnownWord(item.word.en);
+      return { messages: [], energy: 0 };
+    },
+    finish(stats) {
+      if (finished) return null;
+      finished = true;
+      const accuracy = stats.answered ? stats.correctCount / stats.answered : 0;
+      const ep = Math.round(stats.correctCount * 4 + stats.maxCombo * 3 + (accuracy >= 0.8 ? 15 : 5));
+      store.addEnergy(ep);
+      store.recordResult({
+        score: stats.score, questions: stats.answered, hp: Math.round(accuracy * 100),
+      });
+      return {
+        title: '完赛！',
+        sub: '试玩结束 · 解锁带 3D 角标的座驾后，关卡和无尽也能选 3D 赛道',
+        accuracy: Math.round(accuracy * 100),
+        ep,
+        canNext: false,
+      };
+    },
+  };
+  try {
+    const { Race3D } = await import('./race-3d.js?v=4');
+    if (race3dInstance) race3dInstance.dispose();
+    showScreen('race3d');
+    race3dInstance = new Race3D($('#race3d-mount'), {
+      store,
+      audio,
+      makeQuestion,
+      session,
+      themeZone: 1,
+      car: {
+        name: '帕加尼 Zonda R',
+        modelId: 'pagani-zonda-r',
+        credit: CAR_3D_MODELS['pagani-zonda-r'].credit,
+      },
+      onExit: () => { race3dInstance = null; showScreen('title'); },
+      onRetry: () => startRace3DTrial(),
+    });
+    const ok = await race3dInstance.init();
+    if (!ok) race3dInstance = null;
+  } catch (err) {
+    console.error('[Race3D] trial load failed', err);
+    toast('3D 极速模式加载失败，请刷新后重试');
+    showScreen('title');
+  }
 }
 
 function startChampionship(stage) {
@@ -2207,7 +2548,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=21')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=22')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);
@@ -2512,6 +2853,7 @@ function renderGarageSub(catId) {
         <div>
           <div class="item-top">
             <span class="item-en">${c.en}</span>
+            ${c.has3D ? '<span class="badge-3d" title="有 3D 模型，可用 3D 赛道">3D</span>' : ''}
             ${rarityBadge(c.rarity)}
           </div>
           <div class="item-title-row">

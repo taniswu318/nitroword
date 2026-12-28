@@ -13,7 +13,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=34">
+  <link rel="stylesheet" href="./style.css?v=35">
 </head>
 <body>
 <div id="app">
@@ -111,11 +111,11 @@
         <div class="mode-head">
           <span class="mode-glyph">🏎️</span>
           <div class="mode-head-body">
-            <h2>3D 极速模式</h2>
-            <p class="mode-sub">驾驶帕加尼 Zonda R 真 3D 赛车 · 答对喷氮气加速，连对触发斜坡飞跃空中翻滚！</p>
+            <h2>3D 极速模式 · 试玩</h2>
+            <p class="mode-sub">没解锁模型车也能先试：驾驶帕加尼 Zonda R 真 3D 赛车，答对喷氮气加速，连对触发斜坡飞跃空中翻滚！解锁带 3D 角标的座驾后，关卡和无尽也能选 3D 赛道。</p>
           </div>
         </div>
-        <button class="primary-btn race3d-btn" id="btn-race3d">发车 · 进入 3D 赛道</button>
+        <button class="primary-btn race3d-btn" id="btn-race3d">发车 · 试玩 3D 赛道</button>
       </div>
 
       <footer class="title-footer">
@@ -140,7 +140,7 @@
         </div>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.28-20:12:00</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.28-20:51:26</div>
   </section>
 
   <!-- ==================== 3D 极速模式 ==================== -->
@@ -418,6 +418,31 @@
     </div>
   </div>
 
+
+  <!-- ==================== 2D / 3D 赛道选择弹窗 ==================== -->
+  <div class="modal-backdrop hidden" id="mode-choice-modal" role="dialog" aria-modal="true" aria-labelledby="mode-choice-title">
+    <div class="modal-card mode-choice-modal">
+      <div class="modal-badge purchase-badge">🏎️ 选择赛道</div>
+      <h3 id="mode-choice-title">选择赛道</h3>
+      <p class="modal-desc" id="mode-choice-desc"></p>
+      <div class="mode-choice-actions">
+        <button type="button" class="mode-choice-btn" id="btn-mode-2d">
+          <span class="mode-choice-glyph">🛣️</span>
+          <span class="mode-choice-name">2D 经典</span>
+          <span class="mode-choice-sub">原来的横版赛道</span>
+        </button>
+        <button type="button" class="mode-choice-btn is-3d" id="btn-mode-3d">
+          <span class="mode-choice-glyph">🏎️</span>
+          <span class="mode-choice-name">3D 极速</span>
+          <span class="mode-choice-sub">第三人称追车 · 斜坡翻滚</span>
+        </button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" id="btn-mode-cancel">取消</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 多设备云端存档弹窗 ==================== -->
   <div class="modal-backdrop hidden" id="cloud-modal" role="dialog" aria-modal="true" aria-labelledby="cloud-modal-title">
     <div class="modal-card cloud-modal">
@@ -545,6 +570,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=48"></script>
+<script type="module" src="./js/main.js?v=49"></script>
 </body>
 </html>

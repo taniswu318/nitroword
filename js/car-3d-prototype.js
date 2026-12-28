@@ -1898,6 +1898,24 @@ function createMaterialSuite(preset, textures) {
 /* 3D 车库展厅控制器                                                   */
 /* ------------------------------------------------------------------ */
 
+/**
+ * 构建黄金暴龙（赛博暴龙 GT-X）程序化模型，供 3D 赛道使用。
+ * 返回结构与 GLB 加载器一致：{ carRoot, wheelSpinGroups, flamesGroup, flamePlumes, flameLight }。
+ */
+export function buildGoldenRexModel() {
+  const preset = PAINT_PRESETS['golden-rex'];
+  const textures = {
+    carbon: createCarbonFiberTexture(),
+    rotor: createDrilledRotorTexture(),
+    contactShadow: createContactShadowTexture(),
+    turntable: createTurntableSurfaceTexture(),
+    plasmaOuter: createPlasmaGradientTexture(preset.flameOuter, preset.flameMid, preset.flameCore, false),
+    plasmaInner: createPlasmaGradientTexture(preset.flameOuter, preset.flameMid, preset.flameCore, true),
+  };
+  const materials = createMaterialSuite(preset, textures);
+  return buildHypercarModel(materials);
+}
+
 export class HypercarGarage3D {
   constructor(container, options = {}) {
     this.container = container;
