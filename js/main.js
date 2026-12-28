@@ -651,6 +651,31 @@ function init() {
     startChampionship(S.selectedStage);
   });
   $('#btn-endless').addEventListener('click', () => startEndless());
+  const btnRace3d = $('#btn-race3d');
+  if (btnRace3d) {
+    btnRace3d.addEventListener('click', async () => {
+      btnRace3d.disabled = true;
+      try {
+        const { Race3D } = await import('./race-3d.js?v=1');
+        showScreen('race3d');
+        const race3d = new Race3D($('#race3d-mount'), {
+          store,
+          audio,
+          makeQuestion,
+          getWordsByStage,
+          selectedStage: S.selectedStage,
+          onExit: () => showScreen('title'),
+        });
+        await race3d.init();
+      } catch (err) {
+        console.error('[Race3D] load failed', err);
+        toast('3D 极速模式加载失败，请刷新后重试');
+        showScreen('title');
+      } finally {
+        btnRace3d.disabled = false;
+      }
+    });
+  }
   const openGarage = () => showScreen('garage');
   dom.titleCarBtn.addEventListener('click', openGarage);
   dom.titleCarBtn.addEventListener('keydown', (e) => {

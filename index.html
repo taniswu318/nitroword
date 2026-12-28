@@ -8,12 +8,12 @@
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      "three": "./js/vendor/three.module.js",
+      "three/addons/": "./js/vendor/addons/"
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=33">
+  <link rel="stylesheet" href="./style.css?v=34">
 </head>
 <body>
 <div id="app">
@@ -107,6 +107,17 @@
         </div>
       </div>
 
+      <div class="mode-card race3d-entry">
+        <div class="mode-head">
+          <span class="mode-glyph">🏎️</span>
+          <div class="mode-head-body">
+            <h2>3D 极速模式</h2>
+            <p class="mode-sub">驾驶帕加尼 Zonda R 真 3D 赛车 · 答对喷氮气加速，连对触发斜坡飞跃空中翻滚！</p>
+          </div>
+        </div>
+        <button class="primary-btn race3d-btn" id="btn-race3d">发车 · 进入 3D 赛道</button>
+      </div>
+
       <footer class="title-footer">
         <div class="settings">
           <label><input type="checkbox" id="set-sound" checked><span>音效</span></label>
@@ -129,7 +140,12 @@
         </div>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.20-21:58:39</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.28-18:24:18</div>
+  </section>
+
+  <!-- ==================== 3D 极速模式 ==================== -->
+  <section id="screen-race3d" class="screen" aria-label="3D 极速模式">
+    <div id="race3d-mount"></div>
   </section>
 
   <!-- ==================== 赛道主画面 ==================== -->
@@ -529,6 +545,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=46"></script>
+<script type="module" src="./js/main.js?v=47"></script>
 </body>
 </html>
