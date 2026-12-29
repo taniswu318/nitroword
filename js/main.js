@@ -15,7 +15,7 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=25';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=26';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
 import { audio } from './audio.js?v=10';
 import { FX } from './fx.js?v=17';
@@ -1236,18 +1236,18 @@ const CAR_3D_MODELS = {
   'hw-twinflame': { topSpeed: 240, modelId: 'ford-mustang-gt', credit: 'Ford Mustang GT 模型：Ricy（Sketchfab）· CC-BY 4.0' },
   'hw-boneshaker': { topSpeed: 270, modelId: 'dodge-challenger-demon', credit: 'Dodge Challenger Demon 模型：javadbayat（Sketchfab）· CC-BY 4.0' },
   'us-muscle-pickup': { topSpeed: 172, modelId: 'ford-f150-raptor', credit: 'Ford F-150 Raptor 模型：Galaxy Car Showroom（Sketchfab）· CC-BY 4.0' },
-  'peugeot-inception': { topSpeed: 250, modelId: 'peugeot-inception', credit: 'Peugeot Inception 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
-  'mazda-furai': { topSpeed: 290, modelId: 'mazda-furai', credit: 'Mazda Furai 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
-  'ford-gt': { topSpeed: 347, modelId: 'ford-gt', credit: 'Ford GT 模型：adrianaflak09（Sketchfab）· CC-BY 4.0' },
-  'de-tomaso-p72': { topSpeed: 340, modelId: 'de-tomaso-p72', credit: 'De Tomaso P72 模型：JUST GAME（Sketchfab）· CC-BY 4.0' },
-  'porsche-918-asphalt': { topSpeed: 345, modelId: 'porsche-918-asphalt', credit: 'Porsche 918 Spyder Asphalt Edition 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
-  'apollo-evo': { topSpeed: 335, modelId: 'apollo-evo', credit: 'Apollo EVO 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
-  'ferrari-laferrari': { topSpeed: 350, modelId: 'ferrari-laferrari', credit: 'Ferrari LaFerrari 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
-  'mclaren-w1': { topSpeed: 350, modelId: 'mclaren-w1', credit: 'McLaren W1 模型：Ricy（Sketchfab）· CC-BY 4.0' },
-  'ferrari-fxxk-real': { topSpeed: 350, modelId: 'ferrari-fxxk-real', credit: 'Ferrari FXX K 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
-  'nilu27': { topSpeed: 400, modelId: 'nilu27', credit: 'Nilu27 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
-  'jesko-sadairs-spear': { topSpeed: 360, modelId: 'jesko-sadairs-spear', credit: 'Koenigsegg Jesko Sadair\'s Spear 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
-  'devel-sixteen': { topSpeed: 560, modelId: 'devel-sixteen', credit: 'Devel Sixteen 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'future-maglev': { topSpeed: 250, modelId: 'peugeot-inception', credit: 'Peugeot Inception 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'jdm-popup': { topSpeed: 290, modelId: 'mazda-furai', credit: 'Mazda Furai 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'retro-lemans': { topSpeed: 347, modelId: 'ford-gt', credit: 'Ford GT 模型：adrianaflak09（Sketchfab）· CC-BY 4.0' },
+  'gt-hyper': { topSpeed: 340, modelId: 'de-tomaso-p72', credit: 'De Tomaso P72 模型：JUST GAME（Sketchfab）· CC-BY 4.0' },
+  'gt-porsche': { topSpeed: 345, modelId: 'porsche-918-asphalt', credit: 'Porsche 918 Spyder Asphalt Edition 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'armor-offroad': { topSpeed: 335, modelId: 'apollo-evo', credit: 'Apollo EVO 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'asphalt-ferrari': { topSpeed: 350, modelId: 'ferrari-laferrari', credit: 'Ferrari LaFerrari 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'asphalt-mclaren': { topSpeed: 350, modelId: 'mclaren-w1', credit: 'McLaren W1 模型：Ricy（Sketchfab）· CC-BY 4.0' },
+  'hw-cyber': { topSpeed: 350, modelId: 'ferrari-fxxk-real', credit: 'Ferrari FXX K 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'jdm-gtr': { topSpeed: 400, modelId: 'nilu27', credit: 'Nilu27 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'twin-jet-racer': { topSpeed: 360, modelId: 'jesko-sadairs-spear', credit: 'Koenigsegg Jesko Sadair\'s Spear 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'asphalt-jesko': { topSpeed: 560, modelId: 'devel-sixteen', credit: 'Devel Sixteen 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
 };
 
 let pendingStart = null; // { mode, stage } 等待 2D/3D 选择
@@ -2908,7 +2908,7 @@ function renderGarageHub() {
           <div class="hub-title-cn">${cat.name}</div>
         </div>
         <div class="hub-card-foot">
-          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>11 款 3D 传奇展车 · 野马 GT / Demon / Raptor 等</span>
+          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>23 款 3D 传奇展车 · 野马 GT / Demon / Raptor 等</span>
           <span class="hub-enter">进入鉴赏 →</span>
         </div>
       </button>`;
