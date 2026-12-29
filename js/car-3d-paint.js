@@ -141,11 +141,21 @@ export const MODEL_PAINT_3D = {
   'nilu27': { materials: ['carpaint.002', 'carpaint_custom01.002', 'carpaint_custom02.002'], mode: 'replace' },
   'jesko-sadairs-spear': { materials: ['carpaint', 'carpaint_custom01', 'carpaint_custom02', 'carpaint_custom03'], mode: 'replace' },
   'devel-sixteen': { materials: ['carpaint.001', 'carpaint_custom01'], mode: 'replace' },
-  'golden-rex': {
-    // 程序化模型：材质套件的 bodyPaint 清漆层
-    materials: ['__bodyPaint'],
-    mode: 'replace',
+  // 第二批 5 辆（2026-12-30 洋红探针实测）：
+  // Fenomeno Paint 无贴图黄漆；Tourbillon Paint 为浅蓝前/侧身（深蓝后身
+  // col_2 与 Coloured 饰条保留双色）；F80 paint 红漆；F1 SG1 整车白漆；
+  // Huayra PaintA 为白金拉花贴图，乘色保留金色拉花（tint-map）。
+  'lamborghini-fenomeno': { materials: ['Paint'], mode: 'replace' },
+  'bugatti-tourbillon': {
+    materials: ['bBugatti_Tourbillon_2026Paint_Material1'], mode: 'replace',
+    note: '涂装只染浅蓝前/侧身，深蓝后身保留双色，点「原厂」恢复',
   },
+  'pagani-huayra-r-evo': {
+    materials: ['pagPagani_HuayraREvo_2024PaintA_Material1'], mode: 'tint-map',
+    note: '白金拉花贴图乘色，点「原厂」恢复',
+  },
+  'mclaren-f1': { materials: ['fullSM_RearKit_0000.001SG1'], mode: 'replace' },
+  'ferrari-f80': { materials: ['paint'], mode: 'replace' },
 };
 
 /* ------------------------------------------------------------------ */

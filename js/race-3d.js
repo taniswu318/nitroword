@@ -4,7 +4,7 @@
  * 第三人称追车视角 · 霓虹夜赛道 · 答对加速 / 答错减半
  * 慢车与路障避让漂移 · 连对里程碑侧边倾斜斜坡飞跃 + 空中翻滚（狂野飙车9式）
  *
- * 座驾：当前装备的带 3D 模型座驾（7 台 GLB + 黄金暴龙程序化模型），
+ * 座驾：当前装备的带 3D 模型座驾（27 台真实车型 GLB），
  * 或主页试玩入口的默认 Pagani Zonda R。各模型作者/许可见页面左下角署名。
  * 引擎：Three.js 0.170.0，本地托管于 js/vendor/（无 CDN 依赖）。
  *
@@ -21,8 +21,8 @@ import {
   loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=12';
-import { Car3DCustomizer } from './car-3d-paint.js?v=6';
+} from './car-3d-glb-loader.js?v=18';
+import { Car3DCustomizer } from './car-3d-paint.js?v=7';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -54,7 +54,9 @@ const RAMP_COMBO_STEP = 2;
  * Lykan HyperSport 395 为厂商宣称值（245 mph，无独立实测）；
  * Mustang GT 240 为电子限速（149 mph，Car and Driver 实测触限）；
  * Challenger Demon 270 为电子限速（168 mph，保护原厂直线加速胎）；
- * F-150 Raptor 172 为电子限速（107 mph）。黄金暴龙为虚构车型，极速为游戏设定。
+ * F-150 Raptor 172 为电子限速（107 mph）；Fenomeno 官方宣称 >350，
+ * 取 350；Tourbillon 445 为宣称极速（速度钥匙解锁）；McLaren F1 386
+ * 为 1998 年实测值；F80 350 与 Huayra R Evo 350 为厂商宣称值。
  */
 const CAR_SPECS_3D = {
   'pagani-zonda-r': { topSpeed: 375, engine: 'v12', gears: 6 },
@@ -63,7 +65,6 @@ const CAR_SPECS_3D = {
   'tesla-cybertruck': { topSpeed: 209, engine: 'electric', gears: 1 },
   'lego-ferrari-fxxk': { topSpeed: 350, engine: 'v12', gears: 7 },
   'lego-mclaren-senna-gtr': { topSpeed: 340, engine: 'v8', gears: 7 },
-  'golden-rex': { topSpeed: 388, engine: 'rex', gears: 7 },
   'lykan-hypersport': { topSpeed: 395, engine: 'flat6', gears: 7 },
   'ford-mustang-gt': { topSpeed: 240, engine: 'v8na', gears: 5 },
   'dodge-challenger-demon': { topSpeed: 270, engine: 'v8sc', gears: 8 },
@@ -80,6 +81,11 @@ const CAR_SPECS_3D = {
   'nilu27': { topSpeed: 400, engine: 'v12', gears: 7 },
   'jesko-sadairs-spear': { topSpeed: 360, engine: 'v8', gears: 9 },
   'devel-sixteen': { topSpeed: 560, engine: 'v16', gears: 8 },
+  'lamborghini-fenomeno': { topSpeed: 350, engine: 'v12', gears: 8 },
+  'bugatti-tourbillon': { topSpeed: 445, engine: 'v16', gears: 8 },
+  'pagani-huayra-r-evo': { topSpeed: 350, engine: 'v12', gears: 6 },
+  'mclaren-f1': { topSpeed: 386, engine: 'v12', gears: 6 },
+  'ferrari-f80': { topSpeed: 350, engine: 'v6tt', gears: 8 },
 };
 for (const id of Object.keys(GENERIC_GLB_CARS)) GLB_LOADERS[id] = (m) => loadGenericGlbModel(m, id);
 /** 连对阶梯占极速的比例（巡航约 47% → 连对 7 触顶真实极速） */
@@ -1201,14 +1207,8 @@ export class Race3D {
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     });
     const materials = { flameOuter, flameInner, flameShock };
-    let model;
-    if (this.ctx.car.modelId === 'golden-rex') {
-      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=32');
-      model = buildGoldenRexModel();
-    } else {
-      const loader = GLB_LOADERS[this.ctx.car.modelId] || loadPaganiZondaRModel;
-      model = await loader(materials);
-    }
+    const loader = GLB_LOADERS[this.ctx.car.modelId] || loadPaganiZondaRModel;
+    const model = await loader(materials);
     this.dom.loadingFill.style.width = '85%';
     this.carModel = model;
 

@@ -29,8 +29,8 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=12';
-import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=6';
+} from './car-3d-glb-loader.js?v=18';
+import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=7';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -332,15 +332,42 @@ export const SHOWROOM_MODELS = {
     spoilerLockReason: '原厂尾翼一体成型',
     atmosphere: { neonColor: 0xe2e8f0, sideFillColor: 0xe2e8f0, flameOuter: [113, 116, 120], flameMid: [226, 232, 240], flameCore: [248, 250, 252] },
   },
-  'golden-rex': {
-    id: 'golden-rex',
-    code: 'GOLDEN REX // 3D',
-    rarityLabel: '殿堂藏品',
-    name: '赛博暴龙 GT-X',
-    accentHex: '#b54cff',
-    hint: '拖拽 360° 环视清漆曲面 · 滚轮缩放检视卡钳与碳纤尾翼',
-    defaultLighting: 1.0,
-    supportsPaint: true,
+  'lamborghini-fenomeno': {
+    id: 'lamborghini-fenomeno', code: 'LAMBORGHINI FENOMENO // 3D', rarityLabel: '传奇 · 极速 >350 km/h',
+    name: '兰博基尼 Fenomeno', accentHex: '#eab308', hint: '拖拽 360° 环视兰博基尼 Fenomeno · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xeab308, sideFillColor: 0xfde68a, flameOuter: [113, 80, 4], flameMid: [234, 179, 8], flameCore: [248, 250, 252] },
+  },
+  'bugatti-tourbillon': {
+    id: 'bugatti-tourbillon', code: 'BUGATTI TOURBILLON // 3D', rarityLabel: '传奇 · 极速 445 km/h',
+    name: '布加迪 Tourbillon', accentHex: '#7dd3fc', hint: '拖拽 360° 环视布加迪 Tourbillon · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂主动式尾翼',
+    paintNote: '涂装只染浅蓝前/侧身，深蓝后身保留双色',
+    atmosphere: { neonColor: 0x7dd3fc, sideFillColor: 0xe0f2fe, flameOuter: [62, 105, 126], flameMid: [125, 211, 252], flameCore: [248, 250, 252] },
+  },
+  'pagani-huayra-r-evo': {
+    id: 'pagani-huayra-r-evo', code: 'PAGANI HUAYRA R EVO ROADSTER // 3D', rarityLabel: '殿堂藏品 · 极速 350 km/h',
+    name: '帕加尼 Huayra R Evo Roadster', accentHex: '#d4af37', hint: '拖拽 360° 环视帕加尼 Huayra R Evo Roadster · 滚轮缩放检视细节',
+    defaultLighting: 0.9, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂赛道大尾翼一体成型',
+    paintNote: '白金拉花贴图乘色，点「原厂」恢复',
+    atmosphere: { neonColor: 0xd4af37, sideFillColor: 0xfde68a, flameOuter: [106, 87, 27], flameMid: [212, 175, 55], flameCore: [248, 250, 252] },
+  },
+  'mclaren-f1': {
+    id: 'mclaren-f1', code: 'MCLAREN F1 // 3D', rarityLabel: '传奇 · 极速 386 km/h',
+    name: '迈凯伦 F1', accentHex: '#e2e8f0', hint: '拖拽 360° 环视迈凯伦 F1 · 滚轮缩放检视细节',
+    defaultLighting: 0.82, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂无 GT 尾翼',
+    atmosphere: { neonColor: 0xe2e8f0, sideFillColor: 0xe2e8f0, flameOuter: [113, 116, 120], flameMid: [226, 232, 240], flameCore: [248, 250, 252] },
+  },
+  'ferrari-f80': {
+    id: 'ferrari-f80', code: 'FERRARI F80 // 3D', rarityLabel: '传奇 · 极速 350 km/h',
+    name: '法拉利 F80', accentHex: '#dc2626', hint: '拖拽 360° 环视法拉利 F80 · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂主动式尾翼',
+    atmosphere: { neonColor: 0xdc2626, sideFillColor: 0xfecaca, flameOuter: [110, 19, 19], flameMid: [220, 38, 38], flameCore: [248, 250, 252] },
   },
 };
 

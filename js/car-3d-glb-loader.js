@@ -15,6 +15,112 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const DEFAULT_TARGET_LENGTH = 4.72;
 
+/* ------------------------------------------------------------------ */
+/* 损坏贴图剔除：部分 Sketchfab 导出/减面 GLB 内含空贴图（全零字节）、 */
+/* PNG CRC 损坏或截断 JPEG，GLTFLoader 会逐张 console.error 且材质    */
+/* 贴图失效。加载前校验内嵌图片完整性，把引用损坏贴图的材质字段摘掉， */
+/* 视觉与失效状态一致但零报错；完好模型原样 parse。                    */
+/* ------------------------------------------------------------------ */
+
+const CRC_TABLE = (() => {
+  const table = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c;
+  }
+  return table;
+})();
+
+function crc32(bytes, start, end) {
+  let c = 0xffffffff;
+  for (let i = start; i < end; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function isImageIntact(bytes, start, length, mimeType) {
+  const end = start + length;
+  if (length < 8) return false;
+  // PNG：逐 chunk 校验 CRC 且必须有 IEND
+  if (bytes[start] === 0x89 && bytes[start + 1] === 0x50) {
+    let p = start + 8;
+    let seenIend = false;
+    while (p + 8 <= end) {
+      const chunkLen = (bytes[p] << 24) | (bytes[p + 1] << 16) | (bytes[p + 2] << 8) | bytes[p + 3];
+      if (chunkLen < 0 || p + 12 + chunkLen > end) return false;
+      const stored = ((bytes[p + 8 + chunkLen] << 24) | (bytes[p + 9 + chunkLen] << 16)
+        | (bytes[p + 10 + chunkLen] << 8) | bytes[p + 11 + chunkLen]) >>> 0;
+      if (crc32(bytes, p + 4, p + 8 + chunkLen) !== stored) return false;
+      if (bytes[p + 4] === 0x49 && bytes[p + 5] === 0x45) seenIend = true; // IEND
+      p += 12 + chunkLen;
+    }
+    return seenIend;
+  }
+  // JPEG：必须以 EOI (FF D9) 结尾
+  if (bytes[start] === 0xff && bytes[start + 1] === 0xd8) {
+    return bytes[end - 2] === 0xff && bytes[end - 1] === 0xd9;
+  }
+  // 声明为 PNG/JPEG 却无对应魔数（如全零字节）即损坏；KTX2/WebP 不校验
+  if (mimeType === 'image/png' || mimeType === 'image/jpeg') return false;
+  return true;
+}
+
+async function loadGltfSanitized(loader, url, logTag) {
+  try {
+    const buf = await (await fetch(url)).arrayBuffer();
+    const view = new DataView(buf);
+    if (buf.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67) {
+      return loader.parseAsync(buf, '');
+    }
+    const jsonLen = view.getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)));
+    const binStart = 20 + jsonLen + 8;
+    const bytes = new Uint8Array(buf);
+    const badTextures = new Set();
+    (json.textures || []).forEach((tex, i) => {
+      const img = (json.images || [])[tex.source];
+      if (!img || img.bufferView === undefined) return;
+      const bv = json.bufferViews[img.bufferView];
+      const start = binStart + (bv.byteOffset || 0);
+      if (!isImageIntact(bytes, start, bv.byteLength, img.mimeType)) badTextures.add(i);
+    });
+    if (!badTextures.size) return loader.parseAsync(buf, '');
+    const strip = (obj) => {
+      if (!obj || typeof obj !== 'object') return;
+      for (const [key, value] of Object.entries(obj)) {
+        if (value && typeof value === 'object' && badTextures.has(value.index)
+          && key.toLowerCase().includes('texture')) {
+          delete obj[key];
+        } else {
+          strip(value);
+        }
+      }
+    };
+    for (const mat of json.materials || []) strip(mat);
+    console.log(`${logTag} Stripped ${badTextures.size} corrupt texture(s):`, [...badTextures]);
+    const jsonBytes = new TextEncoder().encode(JSON.stringify(json));
+    const jsonPadded = Math.ceil(jsonBytes.length / 4) * 4;
+    const binLen = buf.byteLength - binStart;
+    const out = new ArrayBuffer(20 + jsonPadded + 8 + binLen);
+    const outView = new DataView(out);
+    const outBytes = new Uint8Array(out);
+    outView.setUint32(0, 0x46546c67, true);
+    outView.setUint32(4, 2, true);
+    outView.setUint32(8, out.byteLength, true);
+    outView.setUint32(12, jsonPadded, true);
+    outView.setUint32(16, 0x4e4f534a, true); // JSON
+    outBytes.fill(0x20, 20, 20 + jsonPadded);
+    outBytes.set(jsonBytes, 20);
+    outView.setUint32(20 + jsonPadded, binLen, true);
+    outView.setUint32(24 + jsonPadded, 0x004e4942, true); // BIN\0
+    outBytes.set(bytes.subarray(binStart), 28 + jsonPadded);
+    return loader.parseAsync(out, '');
+  } catch (err) {
+    console.warn(`${logTag} Sanitized load failed, falling back:`, err);
+    return loader.loadAsync(url);
+  }
+}
+
 function getMaterialName(material) {
   if (!material) return '';
   if (Array.isArray(material)) return material.map((m) => m?.name || '').join(',');
@@ -449,6 +555,114 @@ function attachNamedWheelGroups(gltfScene, carRoot, wheelNodeGroups, prefix, log
 }
 
 /**
+ * 蒙皮模型轮骨骼绑定（如 Fenomeno）：轮网格权重绑在 Wheel_* 骨骼上，
+ * 卡钳是独立骨骼。把轮骨骼 attach 到以骨骼原点（轮心）为枢轴的组，
+ * 旋转枢轴即带动蒙皮轮网格绕轮心转，卡钳骨骼不动保持静止。
+ */
+function attachWheelBones(gltfScene, carRoot, wheelBonePatterns, prefix, logTag) {
+  const carRootInvMatrix = carRoot.matrixWorld.clone().invert();
+  const wheelSpinGroups = [];
+  const logSummary = [];
+  for (const grp of wheelBonePatterns) {
+    let bone = null;
+    gltfScene.traverse((obj) => {
+      if (!bone && obj.isBone && grp.patterns.some((re) => re.test(obj.name || ''))) bone = obj;
+    });
+    if (!bone) continue;
+    const worldPos = new THREE.Vector3();
+    bone.getWorldPosition(worldPos);
+    const center = worldPos.applyMatrix4(carRootInvMatrix);
+    const pivot = new THREE.Group();
+    pivot.name = `${prefix}_Wheel_${grp.id}`;
+    pivot.position.copy(center);
+    carRoot.add(pivot);
+    carRoot.updateMatrixWorld(true);
+    pivot.attach(bone);
+    wheelSpinGroups.push(pivot);
+    logSummary.push({ name: pivot.name, center: formatVec3(center), bone: bone.name });
+  }
+  console.log(`${logTag} Wheel Bone Pivots:`, JSON.stringify(logSummary));
+  return wheelSpinGroups;
+}
+
+/**
+ * 无独立轮组节点的模型（F1 的 WHEELS 子节点群 / F80 按材质散布的轮件）：
+ * 收集候选节点（指定父节点下、或指定材质的网格），按归一化包围盒中心
+ * 四象限归组 attach 到轮心枢轴；卡钳材质排除保持静止。象限内用中位
+ * 中心过滤离群节点（如 F80 原点附近的杂散 RIMM 小件），避免枢轴偏移。
+ */
+function attachQuadrantWheelNodes(gltfScene, carRoot, cfg, prefix, logTag) {
+  const carRootInvMatrix = carRoot.matrixWorld.clone().invert();
+  const exclude = new Set(cfg.excludeMaterials || []);
+  const materials = cfg.materials ? new Set(cfg.materials) : null;
+  let scope = gltfScene;
+  if (cfg.parentName) {
+    scope = gltfScene.getObjectByName(cfg.parentName) || gltfScene;
+  }
+  const candidates = [];
+  const collect = (obj) => {
+    if (obj === scope && cfg.parentName) {
+      for (const child of obj.children) collect(child);
+      return;
+    }
+    if (materials) {
+      if (obj.isMesh && materials.has(getMaterialName(obj.material))) candidates.push(obj);
+      for (const child of obj.children) collect(child);
+      return;
+    }
+    // 父节点模式：按网格节点收集（直接子节点可能是整轮子组如 F1 的
+    // group2/group3，不能整组归象限），卡钳材质网格排除保持静止
+    obj.traverse((o) => {
+      if (o.isMesh && !exclude.has(getMaterialName(o.material))) candidates.push(o);
+    });
+  };
+  collect(scope);
+
+  const quads = { FL: [], FR: [], BL: [], BR: [] };
+  for (const node of candidates) {
+    const bounds = computeNodesBoundsInRootSpace([node], carRootInvMatrix);
+    if (!bounds) continue;
+    const center = bounds.getCenter(new THREE.Vector3());
+    const id = `${center.x >= 0 ? 'F' : 'B'}${center.z >= 0 ? 'R' : 'L'}`;
+    quads[id].push({ node, bounds, center });
+  }
+
+  const wheelSpinGroups = [];
+  const logSummary = [];
+  for (const [id, items] of Object.entries(quads)) {
+    if (!items.length) continue;
+    const median = (vals) => {
+      const sorted = [...vals].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)];
+    };
+    const med = new THREE.Vector3(
+      median(items.map((i) => i.center.x)),
+      median(items.map((i) => i.center.y)),
+      median(items.map((i) => i.center.z)),
+    );
+    const kept = items.filter((i) => i.center.distanceTo(med) <= 0.65);
+    const union = new THREE.Box3();
+    for (const i of kept) union.union(i.bounds);
+    const center = union.getCenter(new THREE.Vector3());
+    const size = union.getSize(new THREE.Vector3());
+    const pivot = new THREE.Group();
+    pivot.name = `${prefix}_Wheel_${id}`;
+    pivot.position.copy(center);
+    carRoot.add(pivot);
+    carRoot.updateMatrixWorld(true);
+    for (const i of kept) pivot.attach(i.node);
+    wheelSpinGroups.push(pivot);
+    logSummary.push({
+      name: pivot.name, center: formatVec3(center),
+      radius: Number((Math.max(size.x, size.y) * 0.5).toFixed(3)),
+      nodes: kept.length, dropped: items.length - kept.length,
+    });
+  }
+  console.log(`${logTag} Quadrant Wheel Pivots:`, JSON.stringify(logSummary));
+  return wheelSpinGroups;
+}
+
+/**
  * 通用 GLB 展车加载器
  */
 export async function loadShowroomGlbModel(materials, config) {
@@ -464,11 +678,12 @@ export async function loadShowroomGlbModel(materials, config) {
   const noCastShadowMaterials = config.noCastShadowMaterials || null;
 
   const loader = new GLTFLoader();
-  const gltf = await loader.loadAsync(config.url);
+  const gltf = await loadGltfSanitized(loader, config.url, logTag);
   // 隐藏模型自带灯光辉光面等非车体件（如 lights_position 长条辉光面）
-  if (config.hideNodeIncludes?.length) {
+  if (config.hideNodeIncludes?.length || config.hideNodePatterns?.length) {
     gltf.scene.traverse((obj) => {
-      if (config.hideNodeIncludes.some((s) => obj.name?.includes(s))) obj.visible = false;
+      if (config.hideNodeIncludes?.some((s) => obj.name?.includes(s))) obj.visible = false;
+      if (config.hideNodePatterns?.some((re) => re.test(obj.name || ''))) obj.visible = false;
     });
   }
   gltf.scene.updateMatrixWorld(true);
@@ -534,6 +749,12 @@ export async function loadShowroomGlbModel(materials, config) {
       return { id: g.id, nodeNames: [...new Set(names)] };
     });
     wheelSpinGroups = attachNamedWheelGroups(gltf.scene, carRoot, groups, prefix, logTag);
+  } else if (Array.isArray(config.wheelBonePatterns) && config.wheelBonePatterns.length) {
+    wheelSpinGroups = attachWheelBones(gltf.scene, carRoot, config.wheelBonePatterns, prefix, logTag);
+  } else if (config.wheelQuadrantNodes) {
+    wheelSpinGroups = attachQuadrantWheelNodes(
+      gltf.scene, carRoot, config.wheelQuadrantNodes, prefix, logTag
+    );
   } else if (namedWheels) {
     console.log(`${logTag} Using named wheel nodes:`, namedWheels.map((w) => w.name));
     wheelSpinGroups.push(...namedWheels);
@@ -1310,6 +1531,61 @@ export const GENERIC_GLB_CARS = {
   'nilu27': { url: './assets/models/2024_nilu_27_3000th_model.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
   'jesko-sadairs-spear': { url: './assets/models/koenigsegg_sadairs_spear.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
   'devel-sixteen': { url: './assets/models/devel_sixteen.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
+  /* 第二批 5 辆（2026-12-30）：替换最后 4 个虚构槽位 + 新增 F80 */
+  // Fenomeno 为蒙皮模型：轮网格绑 Wheel_* 骨骼（车头 +Z），卡钳独立骨骼静止
+  'lamborghini-fenomeno': {
+    url: './assets/models/2026_lamborghini_fenomeno.glb', rotationY: Math.PI * 0.5,
+    wheelBonePatterns: [
+      { id: 'FL', patterns: [/^Wheel[ _]Front[ _]L/] },
+      { id: 'FR', patterns: [/^Wheel[ _]Front[ _]R/] },
+      { id: 'BL', patterns: [/^Wheel[ _]Rear[ _]L/] },
+      { id: 'BR', patterns: [/^Wheel[ _]Rear[ _]R/] },
+    ],
+    noCastShadowMaterials: ['GlassMtl', 'GlassRed'],
+  },
+  // Ddiaz 两台：3DWheel Front/Rear L/R 独立轮组，Calliper 组独立静止（车头 +Z）
+  'bugatti-tourbillon': {
+    url: './assets/models/2026_bugatti_tourbillon.glb', rotationY: Math.PI * 0.5,
+    wheelNodePatterns: [
+      { id: 'FL', patterns: [/^3DWheel[ _]Front[ _]L$/] },
+      { id: 'FR', patterns: [/^3DWheel[ _]Front[ _]R$/] },
+      { id: 'BL', patterns: [/^3DWheel[ _]Rear[ _]L$/] },
+      { id: 'BR', patterns: [/^3DWheel[ _]Rear[ _]R$/] },
+    ],
+  },
+  'pagani-huayra-r-evo': {
+    url: './assets/models/2025_pagani_huayra_r_evo_roadster.glb', rotationY: Math.PI * 0.5,
+    wheelNodePatterns: [
+      { id: 'FL', patterns: [/^3DWheel[ _]Front[ _]L$/] },
+      { id: 'FR', patterns: [/^3DWheel[ _]Front[ _]R$/] },
+      { id: 'BL', patterns: [/^3DWheel[ _]Rear[ _]L$/] },
+      { id: 'BR', patterns: [/^3DWheel[ _]Rear[ _]R$/] },
+    ],
+    flameY: 0.42, flameZ: 0.16,
+  },
+  // McLaren F1：WHEELS 下散布 polySurface，按象限归组；BREMBO 卡钳静止，
+  // BREAKS 刹车盘随轮转；phong1 白胎压黑（车头 +Z）
+  'mclaren-f1': {
+    url: './assets/models/1993_mclaren_f1.glb', rotationY: Math.PI * 0.5,
+    wheelQuadrantNodes: { parentName: 'WHEELS', excludeMaterials: ['BREMBO'] },
+    colorScaleRules: { phong1: 0.05 },
+  },
+  // Ferrari F80：车长沿 X、车头 -X，绕 Y 旋 180°；轮件按材质象限归组
+  // （RIMM 轮毂 + Wheel1A 轮胎，卡钳 CLAIP/CalliperGloss 不入组静止），
+  // Wheel1A 白胎压黑；隐藏原点杂散 RIMM 小件（在车身下方）
+  'ferrari-f80': {
+    url: './assets/models/ferrari_f80.glb', rotationY: Math.PI,
+    wheelQuadrantNodes: {
+      materials: ['RIMM', 'Ferrari_LaFerrariAperta70thAnniversary_2017_Wheel1A_3D_3DWheel1A_Material'],
+    },
+    colorScaleRules: {
+      'Ferrari_LaFerrariAperta70thAnniversary_2017_Wheel1A_3D_3DWheel1A_Material': 0.05,
+      // 前进气口面板贴图已损坏剔除，压暗为碳纤维黑（原贴图应为格栅纹理）
+      'Material.002': 0.12,
+    },
+    hideNodePatterns: [/^polySurface(27|248|260|466|535|678)_RIMM/],
+    flameY: 0.38, flameZ: 0.2,
+  },
 };
 
 export function loadGenericGlbModel(materials, modelId, options = {}) {
@@ -1324,16 +1600,25 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     targetLength: DEFAULT_TARGET_LENGTH,
     rotationY: cfg.rotationY,
     wheelNodePatterns: cfg.wheelNodePatterns,
-    hideNodeIncludes: ['lights_position'],
+    wheelBonePatterns: cfg.wheelBonePatterns,
+    wheelQuadrantNodes: cfg.wheelQuadrantNodes,
+    colorScaleRules: cfg.colorScaleRules,
+    envMapRules: cfg.envMapRules,
+    noCastShadowMaterials: cfg.noCastShadowMaterials
+      ? new Set(cfg.noCastShadowMaterials) : undefined,
+    hideNodeIncludes: ['lights_position', ...(cfg.hideNodeIncludes || [])],
+    hideNodePatterns: cfg.hideNodePatterns,
     defaultEnvMapIntensity: 0.92,
     flames: {
       outerRadius: 0.034, outerLength: 0.6, innerRadius: 0.015, innerLength: 0.36,
       shockRadius: 0.019, lightColor: accent,
       nozzleOffsets: (box) => {
         const x = box.min.x + 0.08;
-        return [new THREE.Vector3(x, 0.3, -0.34), new THREE.Vector3(x, 0.3, 0.34)];
+        const y = cfg.flameY ?? 0.3;
+        const z = cfg.flameZ ?? 0.34;
+        return [new THREE.Vector3(x, y, -z), new THREE.Vector3(x, y, z)];
       },
-      lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.32, 0),
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, (cfg.flameY ?? 0.3) + 0.02, 0),
     },
   });
 }

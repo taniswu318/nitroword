@@ -15,12 +15,12 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=26';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=27';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
 import { audio } from './audio.js?v=10';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
-import { Car } from './car.js?v=24';
+import { Car } from './car.js?v=25';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
 
 const POS_DISPLAY = { 'phr.': '短语', idiom: '习语', slang: '俚语' };
@@ -229,7 +229,7 @@ const S = {
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame | showroom3d
-  showroom3dModel: 'nio-ep9', // nio-ep9 | pagani-zonda-r | koenigsegg-jesko-attack | lego-ferrari-fxxk | lego-mclaren-senna-gtr | tesla-cybertruck | lykan-hypersport | ford-mustang-gt | dodge-challenger-demon | ford-f150-raptor | golden-rex
+  showroom3dModel: 'nio-ep9', // SHOWROOM_MODELS 的 modelId（27 款真实车型）
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
 
@@ -682,7 +682,7 @@ function init() {
   if (dom.btnGarageView3d) {
     dom.btnGarageView3d.addEventListener('click', () => {
       const activeCfg = S.previewConfig || store.equipped;
-      S.showroom3dModel = CAR_3D_MODELS[activeCfg.car]?.modelId || 'golden-rex';
+      S.showroom3dModel = CAR_3D_MODELS[activeCfg.car]?.modelId || 'nio-ep9';
       S.garageView = 'showroom3d';
       renderGarage();
     });
@@ -1231,7 +1231,11 @@ const CAR_3D_MODELS = {
   'lego-ferrari-fxxk': { topSpeed: 350, modelId: 'lego-ferrari-fxxk', credit: '乐高法拉利 FXX K 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
   'lego-mclaren-senna-gtr': { topSpeed: 340, modelId: 'lego-mclaren-senna-gtr', credit: '乐高迈凯伦塞纳 GTR 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
   'tesla-cybertruck': { topSpeed: 209, modelId: 'tesla-cybertruck', credit: 'Tesla Cybertruck 模型：geyges（Sketchfab）· Sketchfab Standard License' },
-  'hw-dragon': { topSpeed: 388, modelId: 'golden-rex', credit: '赛博暴龙 GT-X：NitroWord 程序化模型' },
+  'hw-dragon': { topSpeed: 350, modelId: 'pagani-huayra-r-evo', credit: 'Pagani Huayra R Evo Roadster 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'asphalt-lambo': { topSpeed: 350, modelId: 'lamborghini-fenomeno', credit: 'Lamborghini Fenomeno 模型：OUTPISTON（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'asphalt-bugatti': { topSpeed: 445, modelId: 'bugatti-tourbillon', credit: 'Bugatti Tourbillon 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'f1-apex': { topSpeed: 386, modelId: 'mclaren-f1', credit: 'McLaren F1 模型：Ddiaz Design（Sketchfab）· CC-BY 4.0' },
+  'ferrari-f80': { topSpeed: 350, modelId: 'ferrari-f80', credit: 'Ferrari F80 模型：kjxws（Sketchfab）· CC-BY 4.0' },
   'asphalt-lykan': { topSpeed: 395, modelId: 'lykan-hypersport', credit: 'Lykan HyperSport Neon Edition 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
   'hw-twinflame': { topSpeed: 240, modelId: 'ford-mustang-gt', credit: 'Ford Mustang GT 模型：Ricy（Sketchfab）· CC-BY 4.0' },
   'hw-boneshaker': { topSpeed: 270, modelId: 'dodge-challenger-demon', credit: 'Dodge Challenger Demon 模型：javadbayat（Sketchfab）· CC-BY 4.0' },
@@ -1276,6 +1280,11 @@ const CAR_3D_MODEL_FILES = {
   'nilu27': './assets/models/2024_nilu_27_3000th_model.glb',
   'jesko-sadairs-spear': './assets/models/koenigsegg_sadairs_spear.glb',
   'devel-sixteen': './assets/models/devel_sixteen.glb',
+  'lamborghini-fenomeno': './assets/models/2026_lamborghini_fenomeno.glb',
+  'bugatti-tourbillon': './assets/models/2026_bugatti_tourbillon.glb',
+  'pagani-huayra-r-evo': './assets/models/2025_pagani_huayra_r_evo_roadster.glb',
+  'mclaren-f1': './assets/models/1993_mclaren_f1.glb',
+  'ferrari-f80': './assets/models/ferrari_f80.glb',
 };
 let race3dPreloadStarted = false;
 /** 后台预加载 race-3d 模块（含 Three.js）与当前座驾 GLB 进 HTTP 缓存。
@@ -1289,7 +1298,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=21'),
+    import('./race-3d.js?v=22'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1646,7 +1655,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=21');
+    const { Race3D } = await import('./race-3d.js?v=22');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2687,7 +2696,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=32')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=33')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);
@@ -2908,7 +2917,7 @@ function renderGarageHub() {
           <div class="hub-title-cn">${cat.name}</div>
         </div>
         <div class="hub-card-foot">
-          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>23 款 3D 传奇展车 · 野马 GT / Demon / Raptor 等</span>
+          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>27 款 3D 传奇展车 · Fenomeno / Tourbillon / F80 等</span>
           <span class="hub-enter">进入鉴赏 →</span>
         </div>
       </button>`;

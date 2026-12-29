@@ -556,6 +556,9 @@ export const CAR_BLUEPRINTS = {
   },
 };
 
+/* Ferrari F80 新增车暂无专属 2D 蓝图，借用 FXX K 红色法拉利蓝图（palette 上色） */
+CAR_BLUEPRINTS['ferrari-f80'] = CAR_BLUEPRINTS['hw-cyber'];
+
 /* 原厂涂装（2D）：按车型 palette 主色生成金属渐变，近似该车出厂漆面 */
 function shadeHex(hex, f) {
   const n = parseInt(String(hex).replace('#', ''), 16);

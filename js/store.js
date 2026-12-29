@@ -18,8 +18,9 @@ export const RARITIES = {
 };
 
 /* ------------------------------------------------------------------ */
-/* 26 款车（新模型车替换原 2D/虚构槽位，保留槽位解锁关卡与 EP 价格；
-   仅剩狂牛幻影/火流星/传奇方程式 3 槽待第二批 Fenomeno/Tourbillon/F1 替换） */
+/* 27 款车（全部真实车型 + 3D 模型；替换原 2D/虚构槽位时保留槽位解锁
+   关卡与 EP 价格，第二批 Fenomeno/Tourbillon/F1/Huayra 替换最后 4 个
+   虚构槽位，Ferrari F80 为新增第 27 款） */
 /* ------------------------------------------------------------------ */
 
 export const TOTAL_STAGES = 80;
@@ -159,13 +160,14 @@ export const CARS = [
   },
   {
     id: 'asphalt-lambo',
-    name: '狂牛幻影 V12',
-    en: 'Terzo Bull',
-    rarity: 'epic',
+    name: '兰博基尼 Fenomeno',
+    en: 'Lamborghini Fenomeno',
+    rarity: 'legendary',
     unlockStage: 32,
     cost: 920,
-    palette: ['#1e293b', '#38bdf8'],
-    desc: '极端楔形战斗机概念超跑 · Y 字形电弧激光灯带 · 隐身折线碳纤车身',
+    palette: ['#facc15', '#111827'],
+    desc: '6.5L V12 混动 · 全球限量 29 台 · 宣称极速 >350 km/h',
+    has3D: true,
   },
   {
     id: 'future-maglev',
@@ -202,23 +204,25 @@ export const CARS = [
   },
   {
     id: 'asphalt-bugatti',
-    name: '火流星 W16',
-    en: 'Bolide W16',
+    name: '布加迪 Tourbillon',
+    en: 'Bugatti Tourbillon',
     rarity: 'legendary',
     unlockStage: 42,
     cost: 1350,
-    palette: ['#2563eb', '#0f172a'],
-    desc: '终极 W16 赛道神兽 · 标志性镀铬大 C 字侧环 · 双刃烈焰红尾灯',
+    palette: ['#a5d8e6', '#0f2a3d'],
+    desc: '8.3L 自然吸气 V16 混动 · 陀飞轮仪表 · 宣称极速 445 km/h',
+    has3D: true,
   },
   {
     id: 'f1-apex',
-    name: '传奇方程式',
-    en: 'Apex GP',
+    name: '迈凯伦 F1',
+    en: 'McLaren F1',
     rarity: 'legendary',
     unlockStage: 45,
     cost: 1400,
-    palette: ['#e10600', '#ffd400'],
-    desc: '开放式碳纤悬挂 · Halo 钛合金座舱架 · 下切雕塑侧箱',
+    palette: ['#f1f5f9', '#111827'],
+    desc: '6.1L BMW V12 · 中央驾驶座 · 实测极速 386 km/h',
+    has3D: true,
   },
   {
     id: 'twin-jet-racer',
@@ -299,14 +303,25 @@ export const CARS = [
   },
   {
     id: 'hw-dragon',
-    name: '黄金暴龙',
-    en: 'Golden Rex',
+    name: '帕加尼 Huayra R Evo Roadster',
+    en: 'Pagani Huayra R Evo Roadster',
     rarity: 'legendary',
     unlockStage: 50,
     cost: 1880,
-    palette: ['#ffd54a', '#b8860b'],
+    palette: ['#f8fafc', '#d4af37'],
     has3D: true,
-    desc: '50 关终极殿堂款 · 黄金电镀龙鳞背刺 · 暴龙獠牙车头',
+    desc: '50 关殿堂款 · 6.0L V12 赛道敞篷 · 宣称极速 350 km/h',
+  },
+  {
+    id: 'ferrari-f80',
+    name: '法拉利 F80',
+    en: 'Ferrari F80',
+    rarity: 'legendary',
+    unlockStage: 50,
+    cost: 1950,
+    palette: ['#dc2626', '#111827'],
+    has3D: true,
+    desc: '3.0L 双涡轮 V6 混动 · LaFerrari 继任者 · 宣称极速 350 km/h',
   },
 ];
 
