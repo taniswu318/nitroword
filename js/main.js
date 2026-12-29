@@ -15,12 +15,12 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=21';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=22';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
 import { audio } from './audio.js?v=9';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
-import { Car } from './car.js?v=23';
+import { Car } from './car.js?v=24';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
 
 const POS_DISPLAY = { 'phr.': '短语', idiom: '习语', slang: '俚语' };
@@ -1265,7 +1265,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=18'),
+    import('./race-3d.js?v=19'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1622,7 +1622,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=18');
+    const { Race3D } = await import('./race-3d.js?v=19');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2484,10 +2484,11 @@ function renderShowroom3DModelList(modelsMap) {
 function renderShowroomPaintDock() {
   const wrap = $('#s3d-paint-btns');
   if (!wrap) return;
-  const factoryBtn = `<button type="button" class="s3d-paint-btn" data-s3d-paint="factory" title="恢复原厂漆面">
-      <span class="s3d-swatch s3d-swatch-factory" aria-hidden="true"></span>原厂
+  const factoryEquipped = store.equipped.paint === 'factory';
+  const factoryBtn = `<button type="button" class="s3d-paint-btn" data-s3d-paint="factory" title="原厂漆面${factoryEquipped ? '（当前已装备）' : '（展厅预览，去车库涂装页装车）'}">
+      <span class="s3d-swatch s3d-swatch-factory" aria-hidden="true"></span>原厂${factoryEquipped ? ' ●' : ''}
     </button>`;
-  const paintBtns = PARTS.paint.map((p) => {
+  const paintBtns = PARTS.paint.filter((p) => p.id !== 'factory').map((p) => {
     const equipped = store.equipped.paint === p.id;
     return `<button type="button" class="s3d-paint-btn" data-s3d-paint="${p.id}"
       title="${p.name}${equipped ? '（当前已装备）' : '（展厅预览，去车库涂装页装车）'}">
@@ -2662,7 +2663,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=28')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=29')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

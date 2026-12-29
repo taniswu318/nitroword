@@ -70,7 +70,7 @@ export const MODEL_PAINT_3D = {
     materials: ['Carpaint_Flakes_Ruby'],
     mode: 'replace',
     // 原厂 roughness=0 镜面过强，涂装色会被环境反射洗粉
-    finish: { roughness: 0.22, envMapIntensity: 0.55 },
+    finish: { roughness: 0.22, envMapIntensity: 0.45 },
   },
   'dodge-challenger-demon': {
     // 合并网格主车身；红色门把手等小件是独立材质，残留可接受
@@ -91,7 +91,7 @@ export const MODEL_PAINT_3D = {
     materials: ['nio_ep9_paint'],
     mode: 'strip-map',
     colorScale: 0.75,
-    finish: { roughness: 0.28, envMapIntensity: 0.55 },
+    finish: { roughness: 0.28, envMapIntensity: 0.45 },
     note: '涂装将覆盖原厂宝石蓝拉花，点「原厂」恢复',
   },
   'pagani-zonda-r': {
@@ -192,6 +192,8 @@ function snapshotFactory(material) {
       roughness: material.roughness,
       sheenColor: material.sheenColor ? material.sheenColor.clone() : null,
       envMapIntensity: material.envMapIntensity,
+      clearcoat: material.clearcoat,
+      clearcoatRoughness: material.clearcoatRoughness,
     };
     factorySnapshots.set(material, snap);
   }
@@ -210,6 +212,8 @@ function restoreFactory(material) {
   if (snap.roughness !== undefined) material.roughness = snap.roughness;
   if (snap.sheenColor && material.sheenColor) material.sheenColor.copy(snap.sheenColor);
   if (snap.envMapIntensity !== undefined) material.envMapIntensity = snap.envMapIntensity;
+  if (snap.clearcoat !== undefined) material.clearcoat = snap.clearcoat;
+  if (snap.clearcoatRoughness !== undefined) material.clearcoatRoughness = snap.clearcoatRoughness;
 }
 
 /** 动态涂装在 t 时刻的颜色（rainbow 全色相轮转 / galaxy 青紫粉往复） */
@@ -290,6 +294,12 @@ export class Car3DCustomizer {
     if (!def) return null;
     if (def.animated) animatedPaintColor(def.animated, t, target);
     else target.setHex(def.hex);
+    // 影棚/赛道强光 + ACES 会把漆面洗向白：上色前加深并提饱和，
+    // 让渲染结果接近 2D 色卡（珍珠白只轻压，避免变灰）
+    const hsl = {};
+    target.getHSL(hsl);
+    const lScale = this.paintId === 'pearl-white' ? 0.9 : 0.78;
+    target.setHSL(hsl.h, Math.min(1, hsl.s * 1.2 + 0.05), hsl.l * lScale);
     const scale = MODEL_PAINT_3D[this.modelId]?.colorScale ?? 1;
     if (scale !== 1) target.multiplyScalar(scale);
     return target;
@@ -311,13 +321,28 @@ export class Car3DCustomizer {
         mat.needsUpdate = true;
       }
       if (mat.color) mat.color.copy(color);
-      if (cfg.finish) {
-        if (cfg.finish.metalness !== undefined) mat.metalness = cfg.finish.metalness;
-        if (cfg.finish.roughness !== undefined) mat.roughness = cfg.finish.roughness;
-        if (cfg.finish.envMapIntensity !== undefined) mat.envMapIntensity = cfg.finish.envMapIntensity;
+      // 涂装漆面统一压制洗白来源：高金属度吃环境色、RoomEnvironment 白反射、
+      // clearcoat 白高光、sheen 绒光。逐车 cfg.finish 可覆盖。
+      const fin = cfg.finish || {};
+      if (mat.metalness !== undefined) {
+        mat.metalness = fin.metalness ?? Math.min(snap.metalness ?? 0.2, 0.3);
+      }
+      if (mat.roughness !== undefined) {
+        mat.roughness = fin.roughness ?? Math.min(0.5, Math.max(0.34, snap.roughness ?? 0.4));
+      }
+      if (mat.envMapIntensity !== undefined) {
+        mat.envMapIntensity = fin.envMapIntensity ?? Math.min(snap.envMapIntensity ?? 1, 0.45);
+      }
+      if (mat.clearcoat !== undefined && snap.clearcoat !== undefined) {
+        mat.clearcoat = Math.min(snap.clearcoat, 0.5);
+        if (mat.clearcoatRoughness !== undefined) {
+          mat.clearcoatRoughness = Math.max(snap.clearcoatRoughness ?? 0.2, 0.25);
+        }
       }
       if (mat.sheenColor && snap.sheenColor) {
-        mat.sheenColor.setHex(def.sheenHex ?? def.hex);
+        // 仅黑金漆保留金色 sheen，其余关掉绒光避免泛白
+        if (def.sheenHex) mat.sheenColor.setHex(def.sheenHex);
+        else mat.sheenColor.setHex(0x000000);
       }
     }
   }

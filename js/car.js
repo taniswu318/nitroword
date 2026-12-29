@@ -556,6 +556,26 @@ export const CAR_BLUEPRINTS = {
   },
 };
 
+/* 原厂涂装（2D）：按车型 palette 主色生成金属渐变，近似该车出厂漆面 */
+function shadeHex(hex, f) {
+  const n = parseInt(String(hex).replace('#', ''), 16);
+  if (Number.isNaN(n)) return '#64748b';
+  const ch = (v) => Math.max(0, Math.min(255, Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f))));
+  return `#${[16, 8, 0].map((s) => ch((n >> s) & 255).toString(16).padStart(2, '0')).join('')}`;
+}
+function factoryPaint(model) {
+  const base = model?.palette?.[0] || '#64748b';
+  const accent = model?.palette?.[1] || '#38bdf8';
+  return {
+    stops: [shadeHex(base, 0.55), shadeHex(base, 0.18), base, shadeHex(base, -0.45), shadeHex(base, -0.75)],
+    spec: 'rgba(255,255,255,0.42)',
+    accent,
+    trim: accent,
+    caliper: '#ef4444',
+    glow: base,
+  };
+}
+
 export class Car {
   /**
    * @param {HTMLElement} container 放置 SVG 的容器
@@ -681,7 +701,9 @@ export class Car {
     const bp = CAR_BLUEPRINTS[model.id] || CAR_BLUEPRINTS['hw-twinflame'];
     this.blueprint = bp;
 
-    const paint = PAINT_COLORS[this.config.paint] || PAINT_COLORS['flame-orange'];
+    const paint = this.config.paint === 'factory'
+      ? factoryPaint(model)
+      : PAINT_COLORS[this.config.paint] || PAINT_COLORS['flame-orange'];
     const flame = FLAME_COLORS[this.config.flame] || FLAME_COLORS.blue;
     const u = this.uid;
 

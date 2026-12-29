@@ -303,6 +303,7 @@ export const CARS = [
 
 export const PARTS = {
   paint: [
+    { id: 'factory',       name: '原厂涂装',   color: 'linear-gradient(135deg,#e2e8f0,#64748b,#1e293b)', rarity: 'common', unlockStage: 0, cost: 0 },
     { id: 'flame-orange',    name: '烈焰金属橙', color: '#ff7a18', rarity: 'common',    unlockStage: 0,  cost: 0 },
     { id: 'crimson-rossa',   name: '赛道炽焰红', color: '#dc2626', rarity: 'common',    unlockStage: 2,  cost: 100 },
     { id: 'gulf-blue',       name: '海湾竞速蓝', color: '#1b6fff', rarity: 'rare',      unlockStage: 6,  cost: 240 },
@@ -386,7 +387,7 @@ export const DEFAULT_PROFILE = () => ({
   stageStars: {},          // { [stage]: 1 | 2 | 3 }
   unlockedCars: ['hw-twinflame'],
   unlockedParts: {
-    paint: ['flame-orange'],
+    paint: ['factory', 'flame-orange'],
     spoiler: ['stock'],
     wheels: ['five-spoke'],
     flame: ['blue'],
