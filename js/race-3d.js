@@ -4,7 +4,7 @@
  * 第三人称追车视角 · 霓虹夜赛道 · 答对加速 / 答错减半
  * 慢车与路障避让漂移 · 连对里程碑侧边倾斜斜坡飞跃 + 空中翻滚（狂野飙车9式）
  *
- * 座驾：当前装备的带 3D 模型座驾（6 台 GLB + 黄金暴龙程序化模型），
+ * 座驾：当前装备的带 3D 模型座驾（7 台 GLB + 黄金暴龙程序化模型），
  * 或主页试玩入口的默认 Pagani Zonda R。各模型作者/许可见页面左下角署名。
  * 引擎：Three.js 0.170.0，本地托管于 js/vendor/（无 CDN 依赖）。
  *
@@ -18,7 +18,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   loadNioEp9GlbModel, loadPaganiZondaRModel, loadJeskoAttackGlbModel,
   loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
-} from './car-3d-glb-loader.js?v=5';
+  loadLykanHyperSportGlbModel,
+} from './car-3d-glb-loader.js?v=6';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -27,6 +28,7 @@ const GLB_LOADERS = {
   'lego-ferrari-fxxk': loadLegoFxxkGlbModel,
   'lego-mclaren-senna-gtr': loadLegoSennaGtrGlbModel,
   'tesla-cybertruck': loadTeslaCybertruckGlbModel,
+  'lykan-hypersport': loadLykanHyperSportGlbModel,
 };
 
 /* ------------------------------------------------------------------ */
@@ -42,6 +44,7 @@ const RAMP_COMBO_MILESTONES = [3, 6, 9];
  * （Koenigsegg 未正式公布/实测 Attack 极速）；Senna GTR 340 为通行估计
  * （McLaren 未公布，沿用公路版 Senna 数据）；FXX K 350 宣称值；
  * EP9 313 齿比限制；Cybertruck 209 为三电机 Cyberbeast 电子限速；
+ * Lykan HyperSport 395 为厂商宣称值（245 mph，无独立实测）；
  * 黄金暴龙为虚构车型，极速为游戏设定。
  */
 const CAR_SPECS_3D = {
@@ -52,6 +55,7 @@ const CAR_SPECS_3D = {
   'lego-ferrari-fxxk': { topSpeed: 350, engine: 'v12', gears: 7 },
   'lego-mclaren-senna-gtr': { topSpeed: 340, engine: 'v8', gears: 7 },
   'golden-rex': { topSpeed: 388, engine: 'rex', gears: 7 },
+  'lykan-hypersport': { topSpeed: 395, engine: 'flat6', gears: 7 },
 };
 /** 连对阶梯占极速的比例（巡航约 47% → 连对 7 触顶真实极速） */
 const COMBO_SPEED_FRACS = [0.472, 0.559, 0.646, 0.733, 0.814, 0.894, 0.957, 1];
@@ -1310,7 +1314,7 @@ export class Race3D {
     const materials = { flameOuter, flameInner, flameShock };
     let model;
     if (this.ctx.car.modelId === 'golden-rex') {
-      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=22');
+      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=23');
       model = buildGoldenRexModel();
     } else {
       const loader = GLB_LOADERS[this.ctx.car.modelId] || loadPaganiZondaRModel;

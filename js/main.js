@@ -15,9 +15,9 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=17';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=18';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
-import { audio } from './audio.js?v=7';
+import { audio } from './audio.js?v=8';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=23';
@@ -229,7 +229,7 @@ const S = {
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame | showroom3d
-  showroom3dModel: 'nio-ep9', // nio-ep9 | pagani-zonda-r | koenigsegg-jesko-attack | lego-ferrari-fxxk | lego-mclaren-senna-gtr | tesla-cybertruck | golden-rex
+  showroom3dModel: 'nio-ep9', // nio-ep9 | pagani-zonda-r | koenigsegg-jesko-attack | lego-ferrari-fxxk | lego-mclaren-senna-gtr | tesla-cybertruck | lykan-hypersport | golden-rex
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
 
@@ -1230,6 +1230,7 @@ const CAR_3D_MODELS = {
   'lego-mclaren-senna-gtr': { topSpeed: 340, modelId: 'lego-mclaren-senna-gtr', credit: '乐高迈凯伦塞纳 GTR 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
   'tesla-cybertruck': { topSpeed: 209, modelId: 'tesla-cybertruck', credit: 'Tesla Cybertruck 模型：geyges（Sketchfab）· Sketchfab Standard License' },
   'hw-dragon': { topSpeed: 388, modelId: 'golden-rex', credit: '赛博暴龙 GT-X：NitroWord 程序化模型' },
+  'asphalt-lykan': { topSpeed: 395, modelId: 'lykan-hypersport', credit: 'Lykan HyperSport 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
 };
 
 let pendingStart = null; // { mode, stage } 等待 2D/3D 选择
@@ -1242,6 +1243,7 @@ const CAR_3D_MODEL_FILES = {
   'lego-ferrari-fxxk': './assets/models/lego_technic_ferrari_fxx_k_42212.glb',
   'lego-mclaren-senna-gtr': './assets/models/lego_technic_mclaren_senna_gtr_42123.glb',
   'tesla-cybertruck': './assets/models/tesla_cybertruck.glb',
+  'lykan-hypersport': './assets/models/lykan_hypersport.glb',
 };
 let race3dPreloadStarted = false;
 /** 后台预加载 race-3d 模块（含 Three.js）与当前座驾 GLB 进 HTTP 缓存。
@@ -1255,7 +1257,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=10'),
+    import('./race-3d.js?v=11'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1606,7 +1608,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=10');
+    const { Race3D } = await import('./race-3d.js?v=11');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2624,7 +2626,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=22')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=23')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

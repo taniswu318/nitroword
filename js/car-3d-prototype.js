@@ -23,7 +23,8 @@ import {
   loadLegoFxxkGlbModel,
   loadLegoSennaGtrGlbModel,
   loadTeslaCybertruckGlbModel,
-} from './car-3d-glb-loader.js?v=5';
+  loadLykanHyperSportGlbModel,
+} from './car-3d-glb-loader.js?v=6';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -168,6 +169,27 @@ export const SHOWROOM_MODELS = {
       flameOuter: [14, 165, 233],
       flameMid: [125, 211, 252],
       flameCore: [248, 250, 252],
+    },
+  },
+  'lykan-hypersport': {
+    id: 'lykan-hypersport',
+    code: 'LYKAN HYPERSPORT // 3D',
+    rarityLabel: '钻石棱角',
+    name: '莱肯 Lykan HyperSport',
+    accentHex: '#38bdf8',
+    hint: '拖拽 360° 环视黑蓝霓虹钻石棱角车身 · 滚轮缩放检视霓虹轮毂与碳纤尾翼',
+    defaultPaint: 'titanium-cyan',
+    defaultLighting: 0.95,
+    isGlb: true,
+    supportsPaint: false,
+    supportsSpoilerToggle: true,
+    paintLockReason: '原厂黑蓝霓虹涂装不可覆盖',
+    atmosphere: {
+      neonColor: 0x38bdf8,
+      sideFillColor: 0xbae6fd,
+      flameOuter: [2, 132, 199],
+      flameMid: [56, 189, 248],
+      flameCore: [240, 249, 255],
     },
   },
   'golden-rex': {
@@ -2013,6 +2035,7 @@ export class HypercarGarage3D {
     if (modelId === 'lego-ferrari-fxxk') return loadLegoFxxkGlbModel(this.materials);
     if (modelId === 'lego-mclaren-senna-gtr') return loadLegoSennaGtrGlbModel(this.materials);
     if (modelId === 'tesla-cybertruck') return loadTeslaCybertruckGlbModel(this.materials);
+    if (modelId === 'lykan-hypersport') return loadLykanHyperSportGlbModel(this.materials);
     return loadPaganiZondaRModel(this.materials);
   }
 

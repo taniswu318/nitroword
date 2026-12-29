@@ -63,6 +63,7 @@ export const CARS = [
     cost: 360,
     palette: ['#ef4444', '#38bdf8'],
     desc: '狂野飙车经典星钻神车 · 钻石切割多面体棱角 · 反向刀锋激光大灯',
+    has3D: true,
   },
   {
     id: 'jdm-popup',

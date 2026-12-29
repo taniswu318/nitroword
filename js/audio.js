@@ -1057,7 +1057,7 @@ export class AudioEngine {
   /* -------------------------------------------------------------- */
 
   /**
-   * 启动持续引擎声。kind: 'v12'|'v8'|'v10'|'electric'|'rex'
+   * 启动持续引擎声。kind: 'v12'|'v8'|'v10'|'flat6'|'electric'|'rex'
    * 燃油车 = 锯齿基频 + 方波谐波 + 正弦次低音 + 排气噪声，经动态低通；
    * 电车 = 高频正弦啸叫 + 三角谐波 + 风噪。转速由 updateRaceEngine 驱动。
    */
@@ -1090,6 +1090,9 @@ export class AudioEngine {
       layers = [mk('sine', 320, 0.5), mk('triangle', 640, 0.22), mk('sine', 1280, 0.07)];
     } else if (kind === 'v8') {
       layers = [mk('sawtooth', 52, 0.55), mk('square', 104, 0.3), mk('sine', 26, 0.5), mk('sawtooth', 156, 0.16)];
+    } else if (kind === 'flat6') {
+      // 3.7L 双涡轮水平对置六缸：基频介于 V8/V12 之间，带涡轮哨音层
+      layers = [mk('sawtooth', 58, 0.52), mk('square', 116, 0.27), mk('sine', 29, 0.48), mk('sawtooth', 174, 0.18), mk('sine', 928, 0.035)];
     } else if (kind === 'rex') {
       layers = [mk('sawtooth', 44, 0.6), mk('square', 88, 0.34), mk('sine', 22, 0.55), mk('sawtooth', 132, 0.2)];
     } else { // v12 / v10 高转尖啸
@@ -1156,8 +1159,8 @@ export class AudioEngine {
       if (e.noiseGain) e.noiseGain.gain.setTargetAtTime(0.03 + rpm * 0.1, t, 0.1);
       e.out.gain.setTargetAtTime((0.07 + load * 0.1) * duck, t, duck < 1 ? 0.012 : 0.09);
     } else {
-      const base = (e.kind === 'rex' ? 40 : e.kind === 'v8' ? 48 : 62) + rpm * (e.kind === 'v8' ? 150 : 185);
-      const mult = e.layers.length >= 5 ? [1, 2, 0.5, 3, 4] : [1, 2, 0.5, 3];
+      const base = (e.kind === 'rex' ? 40 : e.kind === 'v8' ? 48 : e.kind === 'flat6' ? 54 : 62) + rpm * (e.kind === 'v8' ? 150 : e.kind === 'flat6' ? 168 : 185);
+      const mult = e.kind === 'flat6' ? [1, 2, 0.5, 3, 16] : e.layers.length >= 5 ? [1, 2, 0.5, 3, 4] : [1, 2, 0.5, 3];
       e.layers.forEach((l, i) => l.o.frequency.setTargetAtTime(base * mult[i], t, 0.045));
       e.filter.frequency.setTargetAtTime(520 + rpm * 3400 + load * 700, t, 0.06);
       if (e.noiseFilter) e.noiseFilter.frequency.setTargetAtTime(480 + rpm * 1500, t, 0.08);

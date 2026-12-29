@@ -969,3 +969,68 @@ export function loadTeslaCybertruckGlbModel(materials, options = {}) {
     },
   });
 }
+
+/**
+ * 加载 W Motors Lykan HyperSport 成品 GLB 模型（assets/models/lykan_hypersport.glb）
+ * 作者 amogusstrikesback2（Sketchfab）· CC-BY 4.0；Neon Edition 黑蓝霓虹涂装。
+ * 与 Jesko 同源 FBX 结构：wheelFL/FR/BL/BR + 独立 _tire / _caliper 节点，
+ * 卡钳不进旋转组保持静止；车头朝 -Z，绕 Y 轴旋 -90° 对齐 +X。
+ */
+export function loadLykanHyperSportGlbModel(materials, options = {}) {
+  return loadShowroomGlbModel(materials, {
+    url: options.url || './assets/models/lykan_hypersport.glb',
+    logTag: '[Lykan HyperSport GLB]',
+    rootName: 'LykanHyperSportHypercar',
+    prefix: 'LykanHyperSport',
+    targetLength: DEFAULT_TARGET_LENGTH,
+    rotationY: -Math.PI * 0.5,
+    wheelNodeGroups: [
+      { id: 'FL', nodeNames: ['wheelFL', 'wheelFL_tire'] },
+      { id: 'FR', nodeNames: ['wheelFR', 'wheelFR_tire'] },
+      { id: 'RL', nodeNames: ['wheelBL', 'wheelBL_tire'] },
+      { id: 'RR', nodeNames: ['wheelBR', 'wheelBR_tire'] },
+    ],
+    spoilerNodeName: 'detach_wing_25',
+    noCastShadowMaterials: new Set([
+      'glass',
+      'glass_lens',
+      'tiled_grid',
+      'emissive_ID_rear',
+      'emissive_ID_thirdlight',
+    ]),
+    envMapRules: {
+      carpaint: 1.1,
+      carpaint02: 0.95,
+      carpaint_custom01: 1.15,
+      details: 1.0,
+      details_02: 1.0,
+      details_normal: 1.0,
+      details_normal_02: 1.0,
+      tiled_carbon: 1.0,
+      glass: 1.2,
+      glass_lens: 1.15,
+      rims: 1.1,
+      rims_colour: 1.1,
+      wheel_neon: 1.2,
+      calipers_garage: 1.0,
+      tires: 0.62,
+    },
+    defaultEnvMapIntensity: 0.92,
+    flames: {
+      outerRadius: 0.034,
+      outerLength: 0.6,
+      innerRadius: 0.015,
+      innerLength: 0.36,
+      shockRadius: 0.019,
+      lightColor: 0x38bdf8,
+      nozzleOffsets: (box) => {
+        const x = box.min.x + 0.08;
+        return [
+          new THREE.Vector3(x, 0.3, -0.34),
+          new THREE.Vector3(x, 0.3, 0.34),
+        ];
+      },
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.32, 0),
+    },
+  });
+}
