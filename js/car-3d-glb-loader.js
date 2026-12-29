@@ -401,9 +401,11 @@ function computeNodesBoundsInRootSpace(nodes, carRootInvMatrix) {
 function attachNamedWheelGroups(gltfScene, carRoot, wheelNodeGroups, prefix, logTag) {
   const nodeMap = new Map();
   gltfScene.traverse((obj) => {
-    if (obj.name && !nodeMap.has(obj.name)) {
-      nodeMap.set(obj.name, obj);
-    }
+    // GLTFLoader 会把节点名里的空格改成下划线（如 'Wheel_(2)_107' -> 'Wheel_(2)_107'），
+    // 两种写法都登记，避免配置里写原始名时匹配不到（Raptor 三个轮子曾因此没绑上）。
+    if (obj.name && !nodeMap.has(obj.name)) nodeMap.set(obj.name, obj);
+    const spaced = obj.name?.replace(/_\(/g, ' (');
+    if (spaced && !nodeMap.has(spaced)) nodeMap.set(spaced, obj);
   });
 
   const carRootInvMatrix = carRoot.matrixWorld.clone().invert();
@@ -1140,6 +1142,9 @@ export function loadDodgeChallengerDemonGlbModel(materials, options = {}) {
     prefix: 'ChallengerDemon',
     targetLength: DEFAULT_TARGET_LENGTH,
     rotationY: -Math.PI * 0.5,
+    // pCube156SG2 是轮辋外圈，材质无 baseColor 默认纯白，看着像白边胎；
+    // Demon 原厂轮毂为黑色，压暗到近黑。
+    colorScaleRules: { pCube156SG2: 0.07 },
     manualWheelSpecs: [
       { id: 'FL', cx: 1.552, cy: 0.278, cz: -0.765, r: 0.282, halfWidth: 0.175 },
       { id: 'FR', cx: 1.552, cy: 0.278, cz: 0.765, r: 0.282, halfWidth: 0.175 },
@@ -1188,10 +1193,12 @@ export function loadFordF150RaptorGlbModel(materials, options = {}) {
     rotationY: -Math.PI * 0.5,
     wheelNodeGroups: [
       { id: 'FL', nodeNames: ['Wheel_98'] },
-      { id: 'FR', nodeNames: ['Wheel (2)_107'] },
-      { id: 'RL', nodeNames: ['Wheel (1)_116'] },
-      { id: 'RR', nodeNames: ['Wheel (3)_125'] },
+      { id: 'FR', nodeNames: ['Wheel_(2)_107'] },
+      { id: 'RL', nodeNames: ['Wheel_(1)_116'] },
+      { id: 'RR', nodeNames: ['Wheel_(3)_125'] },
     ],
+    // F-150_Rim 无 baseColor 默认纯白，原厂为机加工银灰，压到银灰
+    colorScaleRules: { 'F-150_Rim': 0.42 },
     noCastShadowMaterials: new Set([
       'Glass_Parts', 'Red_Glass', 'glass_18',
     ]),

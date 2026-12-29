@@ -15,12 +15,13 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   loadNioEp9GlbModel, loadPaganiZondaRModel, loadJeskoAttackGlbModel,
   loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel,
-} from './car-3d-glb-loader.js?v=7';
+} from './car-3d-glb-loader.js?v=8';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -40,7 +41,8 @@ const GLB_LOADERS = {
 /* ------------------------------------------------------------------ */
 
 const LANES = [-3.6, 0, 3.6];
-const RAMP_COMBO_MILESTONES = [3, 6, 9];
+// 起跳频率：每连对 2 题一座斜坡（原 3/6/9 里程碑，Tanis 要求加倍）
+const RAMP_COMBO_STEP = 2;
 
 /**
  * 各座驾真实极速（km/h）与动力形式——连对速度阶梯按极速比例缩放。
@@ -260,6 +262,63 @@ const ZONE_THEMES_3D = {
     ground: 0x161008, railL: 0xffd54a, railR: 0xff3b5c, lamp: 0xffe9b0, gantry: 0xffd54a,
     mountain: 0x2a1c10, props: 'apex',
   },
+};
+
+
+/* ------------------------------------------------------------------ */
+/* 路侧景物模型（CC0 模型包，文件由 Tanis 上传到 assets/models/scenery/） */
+/* manifest.json 的 files 列出已上传模型；为空时保留现有程序化景物。 */
+/* 来源：Kenney (kenney.nl, CC0) + kkyqr (itch.io, CC0)，清单见汇报。   */
+/* ------------------------------------------------------------------ */
+
+const SCENERY_BASE = './assets/models/scenery/';
+// [相对路径, 目标高度(m), 中心距赛道中心 |x| 范围, 每侧数量, 间距]
+const SCENERY_MODELS = {
+  street: [
+    ['kenney-commercial/building-skyscraper-a.glb', 34, [30, 46], 5, 44],
+    ['kenney-commercial/building-skyscraper-c.glb', 28, [28, 42], 5, 44],
+    ['kenney-commercial/building-g.glb', 16, [22, 32], 6, 36],
+    ['kenney-commercial/building-i.glb', 14, [21, 30], 6, 36],
+    ['kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 8, 28],
+    ['kenney-roads/traffic-light.glb', 5.2, [9.8, 9.8], 4, 56],
+    ['kenney-roads/sign-highway.glb', 7, [11, 11], 4, 56],
+  ],
+  cyber: [
+    ['kenney-commercial/building-skyscraper-b.glb', 46, [34, 52], 5, 44],
+    ['kenney-commercial/building-skyscraper-d.glb', 40, [32, 48], 5, 44],
+    ['kenney-commercial/building-skyscraper-e.glb', 52, [38, 56], 4, 56],
+    ['kenney-commercial/low-detail-building-c.glb', 30, [46, 66], 6, 38],
+    ['kenney-commercial/low-detail-building-wide-a.glb', 24, [44, 62], 6, 38],
+    ['kkyqr/cell_tower.glb', 26, [26, 34], 3, 76],
+    ['kkyqr/floodlight_tower.glb', 17, [15, 15], 5, 46],
+  ],
+  canyon: [
+    ['kenney-nature/tree_pineDefaultA.glb', 7, [12, 20], 9, 26],
+    ['kenney-nature/tree_pineTallC_detailed.glb', 10, [14, 24], 7, 34],
+    ['kenney-nature/cliff_large_rock.glb', 15, [22, 34], 5, 46],
+    ['kenney-nature/rock_tallA.glb', 6, [12, 18], 6, 38],
+    ['kenney-nature/cactus_tall.glb', 3.4, [10.5, 14], 6, 38],
+    ['kkyqr/sandstone_formation.glb', 18, [26, 38], 4, 58],
+    ['kkyqr/dead_tree.glb', 6, [11, 16], 5, 46],
+    ['kkyqr/wooden_water_tower.glb', 11, [18, 24], 2, 116],
+  ],
+  bay: [
+    ['kenney-nature/tree_palm.glb', 8, [11, 17], 8, 30],
+    ['kkyqr/palm_tree.glb', 9, [12, 19], 7, 34],
+    ['kkyqr/seafront_apartment_building.glb', 20, [28, 40], 5, 46],
+    ['kkyqr/street_shop_1.glb', 9, [20, 28], 5, 46],
+    ['kkyqr/street_light.glb', 6.5, [9.6, 9.6], 8, 28],
+    ['kenney-nature/rock_largeA.glb', 4, [12, 18], 5, 46],
+  ],
+  apex: [
+    ['kkyqr/grandstand_with_spectators.glb', 13, [24, 24], 6, 40],
+    ['kkyqr/service_tent.glb', 5, [14, 18], 5, 46],
+    ['kkyqr/floodlight_tower.glb', 18, [15.5, 15.5], 5, 46],
+    ['kkyqr/flag_pole.glb', 10, [11, 11], 6, 38],
+    ['kkyqr/industrial_warehouse_1.glb', 12, [30, 40], 4, 58],
+    ['kenney-nature/tree_pineDefaultA.glb', 7, [13, 20], 7, 34],
+    ['kenney-nature/tent_detailedOpen.glb', 3.2, [12, 16], 4, 58],
+  ],
 };
 
 function crowdTexture() {
@@ -711,6 +770,7 @@ export class Race3D {
             <div class="r3d-chip"><span>分数</span><strong id="r3d-score">0</strong></div>
             <div class="r3d-chip"><span>连对</span><strong id="r3d-combo">×0</strong></div>
             <div class="r3d-chip"><span>题目</span><strong id="r3d-progress">-</strong></div>
+            ${this.ctx.session.mode === 'endless' ? '<div class="r3d-chip r3d-vocab-chip"><span>实时词汇量</span><strong id="r3d-vocab">-</strong></div>' : ''}
           </div>
           <div class="r3d-hud-right">
             <button type="button" class="r3d-exit" id="r3d-exit">${this.ctx.session.exitLabel || '✕ 退出'}</button>
@@ -742,13 +802,21 @@ export class Race3D {
     const $ = (id) => this.container.querySelector(id);
     this.dom = {
       canvas: $('.r3d-canvas'), score: $('#r3d-score'), combo: $('#r3d-combo'),
-      progress: $('#r3d-progress'), speed: $('#r3d-speed'), gear: $('#r3d-gear'),
+      progress: $('#r3d-progress'), vocab: $('#r3d-vocab'), speed: $('#r3d-speed'), gear: $('#r3d-gear'),
       banner: $('#r3d-banner'), quiz: $('#r3d-quiz'), word: $('#r3d-word'),
       ipa: $('#r3d-ipa'), pos: $('#r3d-pos'), options: $('#r3d-options'),
       loading: $('#r3d-loading'), loadingSub: $('#r3d-loading-sub'),
       loadingFill: $('#r3d-loading-fill'), result: $('#r3d-result'),
       dontKnow: $('#r3d-dontknow'),
     };
+    // 预渲染 DOM 没有实时词汇量 chip（无尽模式）时补上，位置在题目 chip 之后
+    if (this.ctx.session.mode === 'endless' && !this.dom.vocab) {
+      const chip = document.createElement('div');
+      chip.className = 'r3d-chip r3d-vocab-chip';
+      chip.innerHTML = '<span>实时词汇量</span><strong id="r3d-vocab">-</strong>';
+      this.container.querySelector('.r3d-hud-left')?.appendChild(chip);
+      this.dom.vocab = $('#r3d-vocab');
+    }
     const exitBtn = $('#r3d-exit');
     const freshExit = exitBtn.cloneNode(true);
     exitBtn.replaceWith(freshExit);
@@ -798,6 +866,7 @@ export class Race3D {
       return false;
     }
     this.resetRun();
+    this.loadSceneryModels(); // 异步补景物模型，缺文件自动跳过，不阻塞开局
     this.dom.loading.classList.add('hidden');
     this.showBanner(`🏁 ${this.theme.name}`, 'ramp');
     this.lastTime = performance.now();
@@ -815,6 +884,77 @@ export class Race3D {
     }
     this.nextQuestion();
     return true;
+  }
+
+  /** 加载 CC0 路侧景物模型（assets/models/scenery/，Tanis 上传）。
+   *  按 manifest.json 清单加载：未上传的模型不请求，现有程序化景物照常显示，
+   *  不产生控制台错误。模型按目标高度归一化、贴地、边缘保持 |x|>=9.8
+   *  （护栏 6.9 / 斜坡外缘 7.0 之外），加入 props 回收循环。 */
+  async loadSceneryModels() {
+    const list = SCENERY_MODELS[this.theme.props] || [];
+    if (!list.length) return;
+    // 先读 manifest（仓库内文本文件，files 为已上传的景物模型相对路径）。
+    // 不逐个探测模型文件，避免未上传时刷 404 控制台错误；Tanis 上传模型后
+    // 把路径填进 manifest 即可激活（或由 Muse 更新 manifest 推送）。
+    let uploaded = new Set();
+    try {
+      const res = await fetch(SCENERY_BASE + 'manifest.json');
+      if (res.ok) uploaded = new Set((await res.json()).files || []);
+    } catch { return; }
+    if (!uploaded.size) return;
+    const loader = new GLTFLoader();
+    for (const [rel, targetH, xRange, perSide, spacing] of list) {
+      if (this.disposed) return;
+      if (!uploaded.has(rel)) continue;
+      const url = SCENERY_BASE + rel;
+      try {
+        const gltf = await loader.loadAsync(url);
+        if (this.disposed) return;
+        const src = gltf.scene;
+        src.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(src);
+        const size = box.getSize(new THREE.Vector3());
+        if (!size.y || !isFinite(size.y)) continue;
+        const scale = targetH / size.y;
+        const halfW = Math.max(size.x, size.z) * scale * 0.5;
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < perSide; i++) {
+            const obj = src.clone(true);
+            obj.traverse((o) => {
+              if (!o.isMesh) return;
+              o.castShadow = true; o.receiveShadow = true;
+              const mats = Array.isArray(o.material) ? o.material : [o.material];
+              for (const m of mats) {
+                // kkyqr 包用顶点色，不开会发灰
+                if (o.geometry?.attributes?.color && m && 'vertexColors' in m) {
+                  m.vertexColors = true; m.needsUpdate = true;
+                }
+              }
+            });
+            const wrap = new THREE.Group();
+            obj.scale.setScalar(scale);
+            obj.position.set(
+              -(box.min.x + box.max.x) * 0.5 * scale,
+              -box.min.y * scale,
+              -(box.min.z + box.max.z) * 0.5 * scale,
+            );
+            wrap.add(obj);
+            const cx = Math.max(
+              xRange[0] + Math.random() * Math.max(0, xRange[1] - xRange[0]),
+              9.8 + halfW,
+            );
+            wrap.position.set(
+              side * cx, 0,
+              12 - i * spacing - (side > 0 ? spacing * 0.5 : 0) - Math.random() * 6,
+            );
+            wrap.rotation.y = (side > 0 ? Math.PI : 0) + (Math.random() - 0.5) * 0.3;
+            wrap.userData.factor = 0.97;
+            this.scene.add(wrap);
+            this.props.push(wrap);
+          }
+        }
+      } catch { /* 单个模型失败不影响整局 */ }
+    }
   }
 
   initRenderer() {
@@ -1332,7 +1472,7 @@ export class Race3D {
     const materials = { flameOuter, flameInner, flameShock };
     let model;
     if (this.ctx.car.modelId === 'golden-rex') {
-      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=23');
+      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=25');
       model = buildGoldenRexModel();
     } else {
       const loader = GLB_LOADERS[this.ctx.car.modelId] || loadPaganiZondaRModel;
@@ -1485,17 +1625,16 @@ export class Race3D {
       this.ctx.audio.correct(Math.min(this.combo, 7));
       if (typeof this.ctx.audio.nitro === 'function') this.ctx.audio.nitro();
       this.showBanner(this.combo >= 3 ? `🔥 连对 ×${this.combo} · +${gained}` : `✅ +${gained}`, 'good');
-      // 连对里程碑 → 斜坡飞跃
-      for (const m of RAMP_COMBO_MILESTONES) {
-        if (this.combo === m && !this.rampMilestonesHit.has(m)) {
-          this.rampMilestonesHit.add(m);
-          this.rampPending = this.combo >= 9 ? 2 : 1;
-          this.rampPendingSide = this.rampSideNext;
-          this.rampSideNext *= -1; // 下一座斜坡换另一侧
-          this.showBanner(
-            `🛫 前方${this.rampPendingSide < 0 ? '左侧' : '右侧'}斜坡！变道上坡翻滚！`, 'ramp',
-          );
-        }
+      // 每连对 2 题 → 一座侧边斜坡（连对 8+ 升级 720° 双翻滚）。
+      // 斜坡从 -200 处驶来约需 2~3 秒、飞行约 1.5 秒，答题节奏下不会堆叠：
+      // 飞行/爬坡期间触发的下一座只记 pending，落地后才生成。
+      if (this.combo >= RAMP_COMBO_STEP && this.combo % RAMP_COMBO_STEP === 0) {
+        this.rampPending = this.combo >= 8 ? 2 : 1;
+        this.rampPendingSide = this.rampSideNext;
+        this.rampSideNext *= -1; // 下一座斜坡换另一侧
+        this.showBanner(
+          `🛫 前方${this.rampPendingSide < 0 ? '左侧' : '右侧'}斜坡！变道上坡翻滚！`, 'ramp',
+        );
       }
       this.updateHud();
       setTimeout(() => {
@@ -1641,6 +1780,9 @@ export class Race3D {
     this.dom.score.textContent = this.score;
     this.dom.combo.textContent = `×${this.combo}`;
     this.dom.progress.textContent = this.ctx.session.progressText();
+    if (this.dom.vocab && typeof this.ctx.session.vocabText === 'function') {
+      this.dom.vocab.textContent = this.ctx.session.vocabText();
+    }
   }
 
   /* ---------------- 障碍与斜坡 ---------------- */

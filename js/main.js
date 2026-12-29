@@ -1263,7 +1263,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=13'),
+    import('./race-3d.js?v=14'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1363,6 +1363,11 @@ function createRace3DSession(mode, stage) {
     N: isChamp ? S.N : 0,
     title: isChamp ? `第 ${stage} 关 · ${meta.title}` : '⚡ 无尽测速台',
     exitLabel: isChamp ? '✕ 退出' : '⛽ 进站结算',
+
+    /** 无尽模式实时预估词汇量（与 2D HUD 同口径：cat.estimate()，每题记录后更新） */
+    vocabText() {
+      return isChamp ? '' : `${cat.estimate().toLocaleString('en-US')} 词`;
+    },
 
     progressText() {
       return isChamp
@@ -1539,6 +1544,7 @@ function renderRace3DPreload(session, car3d, firstItem, onCancel) {
             <div class="r3d-chip"><span>分数</span><strong id="r3d-score">0</strong></div>
             <div class="r3d-chip"><span>连对</span><strong id="r3d-combo">×0</strong></div>
             <div class="r3d-chip"><span>题目</span><strong id="r3d-progress">${escapeHtml(session.progressText())}</strong></div>
+            ${session.mode === 'endless' ? `<div class="r3d-chip r3d-vocab-chip"><span>实时词汇量</span><strong id="r3d-vocab">${escapeHtml(session.vocabText())}</strong></div>` : ''}
           </div>
           <div class="r3d-hud-right">
             <button type="button" class="r3d-exit" id="r3d-exit">${escapeHtml(session.exitLabel || '✕ 退出')}</button>
@@ -1614,7 +1620,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=13');
+    const { Race3D } = await import('./race-3d.js?v=14');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2632,7 +2638,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=24')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=25')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

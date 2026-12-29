@@ -3242,13 +3242,22 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .zone-tabs { grid-template-columns: repeat(2, 1fr); }
   .level-picker { grid-template-columns: repeat(2, 1fr); }
   .result-stats { grid-template-columns: repeat(2, 1fr); }
-  .hud-row { flex-wrap: wrap; }
-  .combo-cell { flex: 1; min-width: 150px; }
+  .hud-row { flex-wrap: wrap; gap: 8px; }
+  .hud-cell { padding: 6px 10px; }
+  .gear-cell { min-width: 74px; }
+  .gear-cell .cell-value { font-size: 32px; }
+  .combo-cell { flex: 1; min-width: 130px; }
+  .cell-value { font-size: 24px; }
   .big-countdown { min-width: 84px; padding: 5px 12px; font-size: 26px; }
-  .meter-cell { flex: 1 1 100%; text-align: left; }
+  /* 词汇量格不再整行占满：与进站/全屏同排，HUD 总高减半，
+     题目面板不再压住进站按钮（曾导致手机上点不了进站） */
+  .meter-cell { flex: 1 1 auto; min-width: 0; text-align: left; margin-left: 0; }
+  .meter-value { font-size: 22px; }
+  .pit-btn { padding: 11px 14px; font-size: 14px; }
+  .race-hud { z-index: 7; }
   .race-exit-btn { padding: 10px 16px; font-size: 14px; }
   #car-layer { width: 104vw; bottom: 10px; }
-  .question-zone { top: 44%; }
+  .question-zone { top: 52%; }
   /* 反馈文案在手机上可能折两行：预留固定高度，避免答错/不认识时面板跳动 */
   .feedback-line { height: 54px; min-height: 54px; max-width: 100%; }
   .word-card { padding: 14px 48px 14px; min-width: 0; width: 100%; }

@@ -27,7 +27,7 @@ import {
   loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel,
   loadFordF150RaptorGlbModel,
-} from './car-3d-glb-loader.js?v=7';
+} from './car-3d-glb-loader.js?v=8';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
