@@ -24,7 +24,10 @@ import {
   loadLegoSennaGtrGlbModel,
   loadTeslaCybertruckGlbModel,
   loadLykanHyperSportGlbModel,
-} from './car-3d-glb-loader.js?v=6';
+  loadFordMustangGtGlbModel,
+  loadDodgeChallengerDemonGlbModel,
+  loadFordF150RaptorGlbModel,
+} from './car-3d-glb-loader.js?v=7';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -190,6 +193,72 @@ export const SHOWROOM_MODELS = {
       flameOuter: [2, 132, 199],
       flameMid: [56, 189, 248],
       flameCore: [240, 249, 255],
+    },
+  },
+  'ford-mustang-gt': {
+    id: 'ford-mustang-gt',
+    code: 'MUSTANG GT // 3D',
+    rarityLabel: '美式肌肉',
+    name: '福特野马 GT',
+    accentHex: '#f97316',
+    hint: '拖拽 360° 环视 2005 款 S197 复古肌肉线条 · 滚轮缩放检视三圆尾灯与白色内饰',
+    defaultPaint: 'titanium-cyan',
+    defaultLighting: 0.95,
+    isGlb: true,
+    supportsPaint: false,
+    supportsSpoilerToggle: false,
+    paintLockReason: '原厂黑色车漆不可覆盖',
+    spoilerLockReason: '原厂无 GT 尾翼',
+    atmosphere: {
+      neonColor: 0xf97316,
+      sideFillColor: 0xffedd5,
+      flameOuter: [234, 88, 12],
+      flameMid: [249, 115, 22],
+      flameCore: [255, 247, 237],
+    },
+  },
+  'dodge-challenger-demon': {
+    id: 'dodge-challenger-demon',
+    code: 'CHALLENGER DEMON // 3D',
+    rarityLabel: '直线恶魔',
+    name: '道奇挑战者 Demon',
+    accentHex: '#ef4444',
+    hint: '拖拽 360° 环视暗红宽体轮眉与机盖进气口 · 滚轮缩放检视直线加速宽胎',
+    defaultPaint: 'titanium-cyan',
+    defaultLighting: 0.95,
+    isGlb: true,
+    supportsPaint: false,
+    supportsSpoilerToggle: false,
+    paintLockReason: '原厂暗红车漆不可覆盖',
+    spoilerLockReason: '原厂鸭尾扰流烘焙在车身内',
+    atmosphere: {
+      neonColor: 0xef4444,
+      sideFillColor: 0xfecaca,
+      flameOuter: [220, 38, 38],
+      flameMid: [239, 68, 68],
+      flameCore: [254, 242, 242],
+    },
+  },
+  'ford-f150-raptor': {
+    id: 'ford-f150-raptor',
+    code: 'F-150 RAPTOR // 3D',
+    rarityLabel: '沙漠猛禽',
+    name: '福特 F-150 Raptor',
+    accentHex: '#2563eb',
+    hint: '拖拽 360° 环视蓝色猛禽皮卡与货斗盖 · 滚轮缩放检视全地形越野胎',
+    defaultPaint: 'titanium-cyan',
+    defaultLighting: 0.95,
+    isGlb: true,
+    supportsPaint: false,
+    supportsSpoilerToggle: false,
+    paintLockReason: '原厂蓝色车漆不可覆盖',
+    spoilerLockReason: '越野皮卡无 GT 尾翼',
+    atmosphere: {
+      neonColor: 0x2563eb,
+      sideFillColor: 0xbfdbfe,
+      flameOuter: [37, 99, 235],
+      flameMid: [56, 189, 248],
+      flameCore: [239, 246, 255],
     },
   },
   'golden-rex': {
@@ -2036,6 +2105,9 @@ export class HypercarGarage3D {
     if (modelId === 'lego-mclaren-senna-gtr') return loadLegoSennaGtrGlbModel(this.materials);
     if (modelId === 'tesla-cybertruck') return loadTeslaCybertruckGlbModel(this.materials);
     if (modelId === 'lykan-hypersport') return loadLykanHyperSportGlbModel(this.materials);
+    if (modelId === 'ford-mustang-gt') return loadFordMustangGtGlbModel(this.materials);
+    if (modelId === 'dodge-challenger-demon') return loadDodgeChallengerDemonGlbModel(this.materials);
+    if (modelId === 'ford-f150-raptor') return loadFordF150RaptorGlbModel(this.materials);
     return loadPaganiZondaRModel(this.materials);
   }
 

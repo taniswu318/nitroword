@@ -513,6 +513,45 @@ export async function loadShowroomGlbModel(materials, config) {
   } else if (namedWheels) {
     console.log(`${logTag} Using named wheel nodes:`, namedWheels.map((w) => w.name));
     wheelSpinGroups.push(...namedWheels);
+  } else if (Array.isArray(config.manualWheelSpecs) && config.manualWheelSpecs.length) {
+    // 合并网格模型（无独立轮节点/轮材质）：按归一化坐标手工标定四轮圆柱包络，
+    // 把包络内三角面从车身拆到旋转枢轴（tire-subset 模式，包络外保留车身）
+    const carRootInvMatrix = carRoot.matrixWorld.clone().invert();
+    const wheelSpecs = config.manualWheelSpecs.map((w) => ({
+      ...w,
+      center: new THREE.Vector3(w.cx, w.cy, w.cz),
+      tireOuterR: w.r,
+      tireMinZ: w.cz - w.halfWidth,
+      tireMaxZ: w.cz + w.halfWidth,
+    }));
+    const wheelGroupMap = {};
+    const wheelTriCounts = {};
+    for (const w of wheelSpecs) {
+      const pivot = new THREE.Group();
+      pivot.name = `${prefix}_Wheel_${w.id}`;
+      pivot.position.copy(w.center);
+      carRoot.add(pivot);
+      wheelGroupMap[w.id] = pivot;
+      wheelSpinGroups.push(pivot);
+    }
+    const meshes = [];
+    gltf.scene.traverse((obj) => { if (obj.isMesh) meshes.push(obj); });
+    for (const mesh of meshes) {
+      const splitResult = splitMeshTrianglesToWheels(mesh, carRootInvMatrix, wheelSpecs, 'tire-subset');
+      const castShadow = isMeshShadowCaster(mesh, noCastShadowMaterials);
+      for (const [wheelId, entry] of Object.entries(splitResult)) {
+        const partMesh = new THREE.Mesh(entry.geometry, mesh.material);
+        partMesh.name = `${mesh.name}_${wheelId}`;
+        partMesh.castShadow = castShadow;
+        partMesh.receiveShadow = castShadow;
+        wheelGroupMap[wheelId].add(partMesh);
+        wheelTriCounts[wheelId] = (wheelTriCounts[wheelId] || 0) + entry.triCount;
+      }
+    }
+    console.log(`${logTag} Manual Wheel Pivots:`, wheelSpecs.map((w) => ({
+      name: `${prefix}_Wheel_${w.id}`, center: formatVec3(w.center),
+      r: w.r, tris: wheelTriCounts[w.id] || 0,
+    })));
   } else if (config.rimMaterialName) {
     const carRootInvMatrix = carRoot.matrixWorld.clone().invert();
     const rimMeshes = [];
@@ -1031,6 +1070,155 @@ export function loadLykanHyperSportGlbModel(materials, options = {}) {
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.32, 0),
+    },
+  });
+}
+
+/**
+ * 加载 2005 Ford Mustang GT 成品 GLB（assets/models/2005_ford_mustang_gt.glb）
+ * 作者 Ricy（Sketchfab）· CC-BY 4.0；黑色 S197 车身、白色内饰。
+ * 独立轮节点 FrdPerofrmcRim* + tire*（前轴 z=+1.32、后轴 z=-1.16）；
+ * 车头朝 +Z，绕 Y 轴旋 +90° 对齐展厅 +X。统一车长 4.72m（AGENTS 规范）。
+ */
+export function loadFordMustangGtGlbModel(materials, options = {}) {
+  return loadShowroomGlbModel(materials, {
+    url: options.url || './assets/models/2005_ford_mustang_gt.glb',
+    logTag: '[Ford Mustang GT GLB]',
+    rootName: 'FordMustangGtHypercar',
+    prefix: 'MustangGt',
+    targetLength: DEFAULT_TARGET_LENGTH,
+    rotationY: Math.PI * 0.5,
+    wheelNodeGroups: [
+      { id: 'FL', nodeNames: ['FrdPerofrmcRim003', 'tire003'] },
+      { id: 'FR', nodeNames: ['FrdPerofrmcRim', 'tire'] },
+      { id: 'RL', nodeNames: ['FrdPerofrmcRim002', 'tire002'] },
+      { id: 'RR', nodeNames: ['FrdPerofrmcRim001', 'tire001'] },
+    ],
+    noCastShadowMaterials: new Set([
+      'Glass_Clear', 'redglass', 'tintedglass', 'Material_1039', 'Material_1052', 'Material_300',
+    ]),
+    envMapRules: {
+      Carpaint_Flakes_Ruby: 1.05,
+      Material_205: 1.1,
+      Aluminium_Clean2: 1.05,
+      Glass_Clear: 1.2,
+      rubbr1: 0.62,
+      rubbr2: 0.65,
+    },
+    defaultEnvMapIntensity: 0.92,
+    flames: {
+      outerRadius: 0.036,
+      outerLength: 0.6,
+      innerRadius: 0.016,
+      innerLength: 0.36,
+      shockRadius: 0.02,
+      lightColor: 0xf97316,
+      nozzleOffsets: (box) => {
+        const x = box.min.x + 0.08;
+        return [
+          new THREE.Vector3(x, 0.28, -0.42),
+          new THREE.Vector3(x, 0.28, 0.42),
+        ];
+      },
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.3, 0),
+    },
+  });
+}
+
+/**
+ * 加载 Dodge Challenger Demon 成品 GLB（assets/models/dodge_challenger_demon__free_model.glb）
+ * 作者 javadbayat（Sketchfab）· CC-BY 4.0；暗红宽体车身。
+ * materialmerger 合并网格、无独立轮节点：按实测轮心手工标定四轮包络拆分旋转
+ * （原始轮心 z=-1.61/+1.46、半径 0.298，归一化 4.72m 后换算）。
+ * 车头朝 -Z，绕 Y 轴旋 -90° 对齐 +X。
+ */
+export function loadDodgeChallengerDemonGlbModel(materials, options = {}) {
+  return loadShowroomGlbModel(materials, {
+    url: options.url || './assets/models/dodge_challenger_demon__free_model.glb',
+    logTag: '[Dodge Challenger Demon GLB]',
+    rootName: 'DodgeChallengerDemonHypercar',
+    prefix: 'ChallengerDemon',
+    targetLength: DEFAULT_TARGET_LENGTH,
+    rotationY: -Math.PI * 0.5,
+    manualWheelSpecs: [
+      { id: 'FL', cx: 1.552, cy: 0.278, cz: -0.765, r: 0.282, halfWidth: 0.175 },
+      { id: 'FR', cx: 1.552, cy: 0.278, cz: 0.765, r: 0.282, halfWidth: 0.175 },
+      { id: 'RL', cx: -1.414, cy: 0.278, cz: -0.765, r: 0.282, halfWidth: 0.175 },
+      { id: 'RR', cx: -1.414, cy: 0.278, cz: 0.765, r: 0.282, halfWidth: 0.175 },
+    ],
+    envMapRules: {
+      pCube157SG: 1.05,
+      pPipe1SG: 0.62,
+      pCylinder13SG: 0.7,
+    },
+    defaultEnvMapIntensity: 0.92,
+    flames: {
+      outerRadius: 0.038,
+      outerLength: 0.62,
+      innerRadius: 0.017,
+      innerLength: 0.37,
+      shockRadius: 0.021,
+      lightColor: 0xef4444,
+      nozzleOffsets: (box) => {
+        const x = box.min.x + 0.08;
+        return [
+          new THREE.Vector3(x, 0.26, -0.44),
+          new THREE.Vector3(x, 0.26, 0.44),
+        ];
+      },
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.28, 0),
+    },
+  });
+}
+
+/**
+ * 加载 2018 Ford F-150 Raptor 成品 GLB（assets/models/2018_ford_f-150_raptor.glb）
+ * 作者 Galaxy Car Showroom（Sketchfab）· CC-BY 4.0；蓝色猛禽皮卡。
+ * 独立轮组 Wheel_98 / Wheel (1..3)（前轴 z=-1.72、后轴 z=+1.72）；
+ * 车头朝 -Z，绕 Y 轴旋 -90° 对齐 +X。统一车长 4.72m（AGENTS 规范，
+ * 与其他展车同比例；真实车长 5.9m 在赛道上会过宽，故不放大）。
+ */
+export function loadFordF150RaptorGlbModel(materials, options = {}) {
+  return loadShowroomGlbModel(materials, {
+    url: options.url || './assets/models/2018_ford_f-150_raptor.glb',
+    logTag: '[Ford F-150 Raptor GLB]',
+    rootName: 'FordF150RaptorHypercar',
+    prefix: 'F150Raptor',
+    targetLength: DEFAULT_TARGET_LENGTH,
+    rotationY: -Math.PI * 0.5,
+    wheelNodeGroups: [
+      { id: 'FL', nodeNames: ['Wheel_98'] },
+      { id: 'FR', nodeNames: ['Wheel (2)_107'] },
+      { id: 'RL', nodeNames: ['Wheel (1)_116'] },
+      { id: 'RR', nodeNames: ['Wheel (3)_125'] },
+    ],
+    noCastShadowMaterials: new Set([
+      'Glass_Parts', 'Red_Glass', 'glass_18',
+    ]),
+    envMapRules: {
+      'F-150_Paint': 1.05,
+      Chrome: 1.15,
+      Glass_Parts: 1.2,
+      Offroad_Tires: 0.62,
+      'F-150_Rim': 1.05,
+      'F-150_Rim_1': 1.0,
+    },
+    defaultEnvMapIntensity: 0.92,
+    flames: {
+      outerRadius: 0.04,
+      outerLength: 0.62,
+      innerRadius: 0.018,
+      innerLength: 0.37,
+      shockRadius: 0.022,
+      lightColor: 0x38bdf8,
+      nozzleOffsets: (box) => {
+        const x = box.min.x + 0.08;
+        return [
+          new THREE.Vector3(x, 0.34, -0.5),
+          new THREE.Vector3(x, 0.34, 0.5),
+        ];
+      },
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.36, 0),
     },
   });
 }

@@ -18,8 +18,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   loadNioEp9GlbModel, loadPaganiZondaRModel, loadJeskoAttackGlbModel,
   loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
-  loadLykanHyperSportGlbModel,
-} from './car-3d-glb-loader.js?v=6';
+  loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
+  loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel,
+} from './car-3d-glb-loader.js?v=7';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -29,6 +30,9 @@ const GLB_LOADERS = {
   'lego-mclaren-senna-gtr': loadLegoSennaGtrGlbModel,
   'tesla-cybertruck': loadTeslaCybertruckGlbModel,
   'lykan-hypersport': loadLykanHyperSportGlbModel,
+  'ford-mustang-gt': loadFordMustangGtGlbModel,
+  'dodge-challenger-demon': loadDodgeChallengerDemonGlbModel,
+  'ford-f150-raptor': loadFordF150RaptorGlbModel,
 };
 
 /* ------------------------------------------------------------------ */
@@ -45,7 +49,9 @@ const RAMP_COMBO_MILESTONES = [3, 6, 9];
  * （McLaren 未公布，沿用公路版 Senna 数据）；FXX K 350 宣称值；
  * EP9 313 齿比限制；Cybertruck 209 为三电机 Cyberbeast 电子限速；
  * Lykan HyperSport 395 为厂商宣称值（245 mph，无独立实测）；
- * 黄金暴龙为虚构车型，极速为游戏设定。
+ * Mustang GT 240 为电子限速（149 mph，Car and Driver 实测触限）；
+ * Challenger Demon 270 为电子限速（168 mph，保护原厂直线加速胎）；
+ * F-150 Raptor 172 为电子限速（107 mph）。黄金暴龙为虚构车型，极速为游戏设定。
  */
 const CAR_SPECS_3D = {
   'pagani-zonda-r': { topSpeed: 375, engine: 'v12', gears: 6 },
@@ -56,6 +62,9 @@ const CAR_SPECS_3D = {
   'lego-mclaren-senna-gtr': { topSpeed: 340, engine: 'v8', gears: 7 },
   'golden-rex': { topSpeed: 388, engine: 'rex', gears: 7 },
   'lykan-hypersport': { topSpeed: 395, engine: 'flat6', gears: 7 },
+  'ford-mustang-gt': { topSpeed: 240, engine: 'v8na', gears: 5 },
+  'dodge-challenger-demon': { topSpeed: 270, engine: 'v8sc', gears: 8 },
+  'ford-f150-raptor': { topSpeed: 172, engine: 'v6tt', gears: 10 },
 };
 /** 连对阶梯占极速的比例（巡航约 47% → 连对 7 触顶真实极速） */
 const COMBO_SPEED_FRACS = [0.472, 0.559, 0.646, 0.733, 0.814, 0.894, 0.957, 1];

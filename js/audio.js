@@ -1057,7 +1057,7 @@ export class AudioEngine {
   /* -------------------------------------------------------------- */
 
   /**
-   * 启动持续引擎声。kind: 'v12'|'v8'|'v10'|'flat6'|'electric'|'rex'
+   * 启动持续引擎声。kind: 'v12'|'v8'|'v10'|'flat6'|'v8na'|'v8sc'|'v6tt'|'electric'|'rex'
    * 燃油车 = 锯齿基频 + 方波谐波 + 正弦次低音 + 排气噪声，经动态低通；
    * 电车 = 高频正弦啸叫 + 三角谐波 + 风噪。转速由 updateRaceEngine 驱动。
    */
@@ -1090,6 +1090,15 @@ export class AudioEngine {
       layers = [mk('sine', 320, 0.5), mk('triangle', 640, 0.22), mk('sine', 1280, 0.07)];
     } else if (kind === 'v8') {
       layers = [mk('sawtooth', 52, 0.55), mk('square', 104, 0.3), mk('sine', 26, 0.5), mk('sawtooth', 156, 0.16)];
+    } else if (kind === 'v8na') {
+      // 4.6L 自然吸气 V8（Mustang GT）：低沉隆隆，基频最低、无增压哨
+      layers = [mk('sawtooth', 46, 0.58), mk('square', 92, 0.32), mk('sine', 23, 0.52), mk('sawtooth', 138, 0.14)];
+    } else if (kind === 'v8sc') {
+      // 6.2L 机械增压 HEMI V8（Challenger Demon）：V8 咆哮 + 增压器尖啸层
+      layers = [mk('sawtooth', 50, 0.56), mk('square', 100, 0.3), mk('sine', 25, 0.5), mk('sawtooth', 150, 0.17), mk('sine', 1250, 0.05)];
+    } else if (kind === 'v6tt') {
+      // 3.5L 双涡轮 EcoBoost V6（F-150 Raptor）：基频偏高、涡轮哨 + 排气闷响
+      layers = [mk('sawtooth', 56, 0.5), mk('square', 112, 0.26), mk('sine', 28, 0.46), mk('sawtooth', 168, 0.16), mk('sine', 1008, 0.04)];
     } else if (kind === 'flat6') {
       // 3.7L 双涡轮水平对置六缸：基频介于 V8/V12 之间，带涡轮哨音层
       layers = [mk('sawtooth', 58, 0.52), mk('square', 116, 0.27), mk('sine', 29, 0.48), mk('sawtooth', 174, 0.18), mk('sine', 928, 0.035)];
@@ -1159,8 +1168,8 @@ export class AudioEngine {
       if (e.noiseGain) e.noiseGain.gain.setTargetAtTime(0.03 + rpm * 0.1, t, 0.1);
       e.out.gain.setTargetAtTime((0.07 + load * 0.1) * duck, t, duck < 1 ? 0.012 : 0.09);
     } else {
-      const base = (e.kind === 'rex' ? 40 : e.kind === 'v8' ? 48 : e.kind === 'flat6' ? 54 : 62) + rpm * (e.kind === 'v8' ? 150 : e.kind === 'flat6' ? 168 : 185);
-      const mult = e.kind === 'flat6' ? [1, 2, 0.5, 3, 16] : e.layers.length >= 5 ? [1, 2, 0.5, 3, 4] : [1, 2, 0.5, 3];
+      const base = (e.kind === 'rex' ? 40 : e.kind === 'v8na' ? 42 : e.kind === 'v8' || e.kind === 'v8sc' ? 46 : e.kind === 'v6tt' ? 52 : e.kind === 'flat6' ? 54 : 62) + rpm * (e.kind === 'v8na' ? 132 : e.kind === 'v8' || e.kind === 'v8sc' ? 150 : e.kind === 'v6tt' ? 160 : e.kind === 'flat6' ? 168 : 185);
+      const mult = e.kind === 'flat6' ? [1, 2, 0.5, 3, 16] : e.kind === 'v8sc' ? [1, 2, 0.5, 3, 25] : e.kind === 'v6tt' ? [1, 2, 0.5, 3, 18] : e.layers.length >= 5 ? [1, 2, 0.5, 3, 4] : [1, 2, 0.5, 3];
       e.layers.forEach((l, i) => l.o.frequency.setTargetAtTime(base * mult[i], t, 0.045));
       e.filter.frequency.setTargetAtTime(520 + rpm * 3400 + load * 700, t, 0.06);
       if (e.noiseFilter) e.noiseFilter.frequency.setTargetAtTime(480 + rpm * 1500, t, 0.08);

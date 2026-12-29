@@ -15,9 +15,9 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=18';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=19';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
-import { audio } from './audio.js?v=8';
+import { audio } from './audio.js?v=9';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=23';
@@ -229,7 +229,7 @@ const S = {
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame | showroom3d
-  showroom3dModel: 'nio-ep9', // nio-ep9 | pagani-zonda-r | koenigsegg-jesko-attack | lego-ferrari-fxxk | lego-mclaren-senna-gtr | tesla-cybertruck | lykan-hypersport | golden-rex
+  showroom3dModel: 'nio-ep9', // nio-ep9 | pagani-zonda-r | koenigsegg-jesko-attack | lego-ferrari-fxxk | lego-mclaren-senna-gtr | tesla-cybertruck | lykan-hypersport | ford-mustang-gt | dodge-challenger-demon | ford-f150-raptor | golden-rex
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
 
@@ -1231,6 +1231,9 @@ const CAR_3D_MODELS = {
   'tesla-cybertruck': { topSpeed: 209, modelId: 'tesla-cybertruck', credit: 'Tesla Cybertruck 模型：geyges（Sketchfab）· Sketchfab Standard License' },
   'hw-dragon': { topSpeed: 388, modelId: 'golden-rex', credit: '赛博暴龙 GT-X：NitroWord 程序化模型' },
   'asphalt-lykan': { topSpeed: 395, modelId: 'lykan-hypersport', credit: 'Lykan HyperSport 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'hw-twinflame': { topSpeed: 240, modelId: 'ford-mustang-gt', credit: 'Ford Mustang GT 模型：Ricy（Sketchfab）· CC-BY 4.0' },
+  'hw-boneshaker': { topSpeed: 270, modelId: 'dodge-challenger-demon', credit: 'Dodge Challenger Demon 模型：javadbayat（Sketchfab）· CC-BY 4.0' },
+  'us-muscle-pickup': { topSpeed: 172, modelId: 'ford-f150-raptor', credit: 'Ford F-150 Raptor 模型：Galaxy Car Showroom（Sketchfab）· CC-BY 4.0' },
 };
 
 let pendingStart = null; // { mode, stage } 等待 2D/3D 选择
@@ -1244,6 +1247,9 @@ const CAR_3D_MODEL_FILES = {
   'lego-mclaren-senna-gtr': './assets/models/lego_technic_mclaren_senna_gtr_42123.glb',
   'tesla-cybertruck': './assets/models/tesla_cybertruck.glb',
   'lykan-hypersport': './assets/models/lykan_hypersport.glb',
+  'ford-mustang-gt': './assets/models/2005_ford_mustang_gt.glb',
+  'dodge-challenger-demon': './assets/models/dodge_challenger_demon__free_model.glb',
+  'ford-f150-raptor': './assets/models/2018_ford_f-150_raptor.glb',
 };
 let race3dPreloadStarted = false;
 /** 后台预加载 race-3d 模块（含 Three.js）与当前座驾 GLB 进 HTTP 缓存。
@@ -1257,7 +1263,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=12'),
+    import('./race-3d.js?v=13'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1608,7 +1614,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=12');
+    const { Race3D } = await import('./race-3d.js?v=13');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2626,7 +2632,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=23')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=24')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);
@@ -2845,7 +2851,7 @@ function renderGarageHub() {
           <div class="hub-title-cn">${cat.name}</div>
         </div>
         <div class="hub-card-foot">
-          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>7 款 3D 传奇展车 · EP9 / 塞纳 GTR / Cybertruck 等</span>
+          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>11 款 3D 传奇展车 · 野马 GT / Demon / Raptor 等</span>
           <span class="hub-enter">进入鉴赏 →</span>
         </div>
       </button>`;
