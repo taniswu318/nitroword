@@ -18,7 +18,7 @@ export const RARITIES = {
 };
 
 /* ------------------------------------------------------------------ */
-/* 20 款传奇车模（3 普通 / 6 稀有 / 6 史诗 / 5 传奇）                  */
+/* 26 款传奇车模（3 普通 / 6 稀有 / 6 史诗 / 11 传奇）                 */
 /* ------------------------------------------------------------------ */
 
 export const TOTAL_STAGES = 80;
@@ -61,7 +61,7 @@ export const CARS = [
     id: 'asphalt-lykan',
     name: '莱肯 Lykan HyperSport Neon Edition',
     en: 'Lykan HyperSport Neon Edition',
-    rarity: 'rare',
+    rarity: 'legendary',
     unlockStage: 10,
     cost: 360,
     palette: ['#ef4444', '#38bdf8'],
@@ -277,7 +277,7 @@ export const CARS = [
     id: 'tesla-cybertruck',
     name: '特斯拉 Cybertruck',
     en: 'Tesla Cybertruck',
-    rarity: 'legendary',
+    rarity: 'rare',
     unlockStage: 49,
     cost: 1820,
     palette: ['#cbd5e1', '#38bdf8'],

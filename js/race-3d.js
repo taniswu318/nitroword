@@ -22,6 +22,7 @@ import {
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel,
 } from './car-3d-glb-loader.js?v=10';
+import { Car3DCustomizer } from './car-3d-paint.js?v=3';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -1189,7 +1190,7 @@ export class Race3D {
     const materials = { flameOuter, flameInner, flameShock };
     let model;
     if (this.ctx.car.modelId === 'golden-rex') {
-      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=27');
+      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=28');
       model = buildGoldenRexModel();
     } else {
       const loader = GLB_LOADERS[this.ctx.car.modelId] || loadPaganiZondaRModel;
@@ -1197,6 +1198,16 @@ export class Race3D {
     }
     this.dom.loadingFill.style.width = '85%';
     this.carModel = model;
+
+    // 车库改装进 3D 赛道：涂装 + 尾焰（ctx.car.paint/flame 与 PARTS id 一致）
+    this.customizer = new Car3DCustomizer();
+    this.customizer.paintId = this.ctx.car.paint || 'factory';
+    this.customizer.flameId = this.ctx.car.flame || 'blue';
+    this.customizer.setModel(
+      model,
+      this.ctx.car.modelId,
+      model.materials || materials,
+    );
     this.wheelBaseY = model.wheelSpinGroups.map((w) => w.position.y);
 
     // 车头 +X → 转向 -Z（赛道前方）
@@ -1860,6 +1871,9 @@ export class Race3D {
     const blobScale = 1 - clamp(this.carY / 6, 0, 0.55);
     this.carBlob.scale.setScalar(blobScale);
     this.carBlob.material.opacity = 0.42 * blobScale;
+
+    // 渐变涂装 / 彩虹尾焰动态变色
+    this.customizer?.update(tNow);
 
     // 车轮与尾焰
     if (this.carModel) {

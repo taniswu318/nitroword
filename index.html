@@ -13,7 +13,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=40">
+  <link rel="stylesheet" href="./style.css?v=41">
 </head>
 <body>
 <div id="app">
@@ -142,7 +142,7 @@
         </div>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.29-17:53:12</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.29-18:47:42</div>
   </section>
 
   <!-- ==================== 3D 极速模式 ==================== -->
@@ -346,20 +346,9 @@
         </div>
 
         <div class="showroom-3d-dock" role="region" aria-label="3D 展车烤漆与动态开关">
-          <div class="s3d-dock-group" role="group" aria-label="金属车漆配色" data-s3d-paint-group>
-            <span class="s3d-dock-label">烤漆</span>
-            <button type="button" class="s3d-paint-btn active" data-s3d-paint="nio-blue">
-              <span class="s3d-swatch s3d-swatch-nio-blue" aria-hidden="true"></span>蔚来宝石蓝
-            </button>
-            <button type="button" class="s3d-paint-btn" data-s3d-paint="cyber-purple">
-              <span class="s3d-swatch s3d-swatch-purple" aria-hidden="true"></span>午夜赛博紫
-            </button>
-            <button type="button" class="s3d-paint-btn" data-s3d-paint="golden-rex">
-              <span class="s3d-swatch s3d-swatch-gold" aria-hidden="true"></span>暴龙电镀金
-            </button>
-            <button type="button" class="s3d-paint-btn" data-s3d-paint="titanium-cyan">
-              <span class="s3d-swatch s3d-swatch-silver" aria-hidden="true"></span>极光液态银
-            </button>
+          <div class="s3d-dock-group s3d-paint-group" role="group" aria-label="涂装配色（与车库涂装同步，点选仅展厅预览）" data-s3d-paint-group>
+            <span class="s3d-dock-label">涂装</span>
+            <span class="s3d-paint-btns" id="s3d-paint-btns"></span>
           </div>
           <div class="s3d-dock-sep" aria-hidden="true"></div>
           <div class="s3d-dock-group" role="group" aria-label="机械与特效控制">
@@ -572,6 +561,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script type="module" src="./js/main.js?v=66"></script>
+<script type="module" src="./js/main.js?v=67"></script>
 </body>
 </html>

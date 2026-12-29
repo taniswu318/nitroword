@@ -488,6 +488,19 @@
       border: 1.5px solid #00e5ff;
     }
 
+    .swatch-factory {
+      background: conic-gradient(from 210deg, #e2e8f0, #64748b, #0f172a, #e2e8f0);
+      border: 1.5px solid rgba(255, 255, 255, 0.65);
+    }
+
+    .paint-group { flex-wrap: nowrap; max-width: min(720px, calc(100vw - 380px)); }
+    .paint-btns {
+      display: inline-flex; align-items: center; gap: 8px;
+      overflow-x: auto; scrollbar-width: none; padding: 2px;
+    }
+    .paint-btns::-webkit-scrollbar { display: none; }
+    .paint-btns .paint-btn { flex-shrink: 0; }
+
     /* 功能开关按钮 */
     .toggle-btn {
       appearance: none;
@@ -611,8 +624,11 @@
         bottom: 12px;
         padding: 10px 12px;
         gap: 10px;
+        width: calc(100vw - 24px);
       }
       .dock-divider { display: none; }
+      .paint-group { max-width: 100%; flex: 1 1 100%; }
+      .paint-btns { flex: 1; min-width: 0; }
     }
   </style>
 </head>
@@ -656,20 +672,9 @@
   </div>
 
   <section class="control-dock" aria-label="车漆与套件控制台">
-    <div class="dock-group" role="group" aria-label="金属车漆配色" data-paint-group>
-      <span class="dock-label">烤漆</span>
-      <button type="button" class="paint-btn active" data-paint="nio-blue">
-        <span class="swatch swatch-nio-blue" aria-hidden="true"></span>蔚来宝石蓝
-      </button>
-      <button type="button" class="paint-btn" data-paint="cyber-purple">
-        <span class="swatch swatch-purple" aria-hidden="true"></span>午夜赛博紫
-      </button>
-      <button type="button" class="paint-btn" data-paint="golden-rex">
-        <span class="swatch swatch-gold" aria-hidden="true"></span>暴龙电镀金
-      </button>
-      <button type="button" class="paint-btn" data-paint="titanium-cyan">
-        <span class="swatch swatch-silver" aria-hidden="true"></span>极光液态银
-      </button>
+    <div class="dock-group paint-group" role="group" aria-label="涂装配色" data-paint-group>
+      <span class="dock-label">涂装</span>
+      <span class="paint-btns" id="paint-btns"></span>
     </div>
 
     <div class="dock-divider" aria-hidden="true"></div>
@@ -691,11 +696,14 @@
   </section>
 
   <script type="module">
-    import { HypercarGarage3D, SHOWROOM_MODELS } from './js/car-3d-prototype.js?v=27';
+    import { HypercarGarage3D, SHOWROOM_MODELS } from './js/car-3d-prototype.js?v=28';
+    import { PAINT_3D } from './js/car-3d-paint.js?v=3';
+    import { PARTS } from './js/store.js?v=21';
 
     const params = new URLSearchParams(window.location.search);
     const initialModel = SHOWROOM_MODELS[params.get('model')] ? params.get('model') : 'nio-ep9';
-    const initialPaint = SHOWROOM_MODELS[initialModel].defaultPaint;
+    const initialPaint = PAINT_3D[params.get('paint')] ? params.get('paint') : 'factory';
+    const initialFlame = params.get('flame') || 'blue';
 
     const viewport = document.getElementById('viewport-3d');
     const titleEl = document.getElementById('demo-car-title');
@@ -717,6 +725,7 @@
     const garage = new HypercarGarage3D(viewport, {
       model: initialModel,
       paint: initialPaint,
+      flame: initialFlame,
       spoilerVisible: true,
       flameVisible: true,
       wheelSpinning: false,
@@ -746,6 +755,16 @@
     const modelListToggle = document.getElementById('model-list-toggle');
     const modelListCount = document.getElementById('model-list-count');
     const modelListItems = document.getElementById('model-list-items');
+    const paintBtnsWrap = document.getElementById('paint-btns');
+    if (paintBtnsWrap) {
+      const sw = (c) => c === 'rainbow'
+        ? 'linear-gradient(135deg,#ff4d6d,#ff9e00,#7cff3f,#00bbf9,#9b5de5)' : c;
+      paintBtnsWrap.innerHTML =
+        `<button type="button" class="paint-btn" data-paint="factory"><span class="swatch swatch-factory" aria-hidden="true"></span>原厂</button>` +
+        PARTS.paint.map((pt) =>
+          `<button type="button" class="paint-btn" data-paint="${pt.id}"><span class="swatch" style="background:${sw(pt.color)}" aria-hidden="true"></span>${pt.name}</button>`
+        ).join('');
+    }
     const paintBtns = document.querySelectorAll('[data-paint]');
 
     const modelEntries = Object.values(SHOWROOM_MODELS);
@@ -785,8 +804,8 @@
       }
       const supportsPaint = m?.supportsPaint !== false;
       const supportsSpoiler = m?.supportsSpoilerToggle !== false;
-      const paintLockReason = m?.paintLockReason || '原厂涂装不可覆盖';
       const spoilerLockReason = m?.spoilerLockReason || '原厂固定式尾翼';
+      if (m?.paintNote) subEl.textContent = `${m.hint} · ${m.paintNote}`;
       if (paintGroupEl) paintGroupEl.classList.toggle('is-locked-group', !supportsPaint);
 
       const isCollapsed = modelListPanel?.classList.contains('is-collapsed');
@@ -799,9 +818,8 @@
         }
       });
       paintBtns.forEach((b) => {
-        b.disabled = !supportsPaint;
-        b.title = supportsPaint ? '' : paintLockReason;
-        b.classList.toggle('active', supportsPaint && b.dataset.paint === paintId);
+        b.disabled = !supportsPaint && b.dataset.paint !== 'factory';
+        b.classList.toggle('active', b.dataset.paint === paintId);
       });
       if (spoilerBtn) {
         spoilerBtn.disabled = !supportsSpoiler;
@@ -815,13 +833,8 @@
         const btn = e.target instanceof Element ? e.target.closest('[data-model]') : null;
         if (!btn) return;
         const nextModel = btn.dataset.model;
-        const meta = SHOWROOM_MODELS[nextModel];
-        const nextPaint = meta.defaultPaint;
         garage.setModel(nextModel);
-        if (meta?.supportsPaint !== false) {
-          garage.setPaint(nextPaint);
-        }
-        syncDemoUI(nextModel, nextPaint);
+        syncDemoUI(nextModel, garage.state.paint);
         if (window.innerWidth <= 820) {
           setModelListCollapsed(true);
         }

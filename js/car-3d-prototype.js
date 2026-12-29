@@ -28,6 +28,7 @@ import {
   loadDodgeChallengerDemonGlbModel,
   loadFordF150RaptorGlbModel,
 } from './car-3d-glb-loader.js?v=10';
+import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=3';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -50,12 +51,11 @@ export const SHOWROOM_MODELS = {
     name: '蔚来 EP9',
     accentHex: '#4d79d6',
     hint: '拖拽 360° 环视 LMP 低趴碳纤宽体 · 滚轮缩放检视花瓣轮毂与全息座舱细节',
-    defaultPaint: 'nio-blue',
     defaultLighting: 1.0,
     isGlb: true,
-    supportsPaint: false,
+    supportsPaint: true,
+    paintNote: '涂装将覆盖原厂宝石蓝拉花，点「原厂」恢复',
     supportsSpoilerToggle: false,
-    paintLockReason: '原厂蔚来宝石蓝漆面不可覆盖',
     spoilerLockReason: '原厂一体主动式尾翼',
     atmosphere: {
       neonColor: 0x4d79d6,
@@ -72,12 +72,11 @@ export const SHOWROOM_MODELS = {
     name: '帕加尼 Zonda R',
     accentHex: '#eab308',
     hint: '拖拽 360° 环视全裸碳纤单体壳 · 滚轮缩放检视金色锻造轮毂与四出中置排气',
-    defaultPaint: 'golden-rex',
     defaultLighting: 1.0,
     isGlb: true,
-    supportsPaint: false,
+    supportsPaint: true,
+    paintNote: '裸碳车身染成彩色碳纤，黑色空力套件保留',
     supportsSpoilerToggle: false,
-    paintLockReason: '原厂裸碳涂装不可覆盖',
     spoilerLockReason: '原厂固定式碳纤尾翼',
     atmosphere: {
       neonColor: 0xeab308,
@@ -94,12 +93,10 @@ export const SHOWROOM_MODELS = {
     name: '柯尼塞格 Jesko Attack',
     accentHex: '#22c55e',
     hint: '拖拽 360° 环视珍珠白清漆与碳纤套件 · 支持开关天鹅颈大尾翼与荧光绿卡钳检视',
-    defaultPaint: 'titanium-cyan',
     defaultLighting: 0.74,
     isGlb: true,
-    supportsPaint: false,
+    supportsPaint: true,
     supportsSpoilerToggle: true,
-    paintLockReason: '原厂珍珠白清漆与碳纤涂装不可覆盖',
     atmosphere: {
       neonColor: 0x22c55e,
       sideFillColor: 0xbbf7d0,
@@ -115,12 +112,10 @@ export const SHOWROOM_MODELS = {
     name: '乐高法拉利 FXX K',
     accentHex: '#ef4444',
     hint: '拖拽 360° 环视乐高机械组 42212 红黑积木结构 · 滚轮缩放检视分体尾翼与四轮旋转',
-    defaultPaint: 'golden-rex',
     defaultLighting: 0.95,
     isGlb: true,
-    supportsPaint: false,
+    supportsPaint: true,
     supportsSpoilerToggle: false,
-    paintLockReason: '乐高机械组原厂红黑积木涂装不可覆盖',
     spoilerLockReason: '原厂一体式分体积木尾翼',
     atmosphere: {
       neonColor: 0xef4444,
@@ -137,12 +132,11 @@ export const SHOWROOM_MODELS = {
     name: '乐高迈凯伦塞纳 GTR',
     accentHex: '#0ea5e9',
     hint: '拖拽 360° 环视乐高机械组 42123 蓝黄竞速涂装与孔梁结构 · 滚轮缩放检视赛道宽体与四轮旋转',
-    defaultPaint: 'titanium-cyan',
     defaultLighting: 0.95,
     isGlb: true,
-    supportsPaint: false,
+    supportsPaint: true,
+    paintNote: '涂装将覆盖原厂蓝黄竞速拉花，点「原厂」恢复',
     supportsSpoilerToggle: false,
-    paintLockReason: '乐高机械组原厂蓝黄竞速涂装不可覆盖',
     spoilerLockReason: '原厂一体式乐高赛道尾翼',
     atmosphere: {
       neonColor: 0x0ea5e9,
@@ -155,16 +149,15 @@ export const SHOWROOM_MODELS = {
   'tesla-cybertruck': {
     id: 'tesla-cybertruck',
     code: 'CYBERTRUCK // 3D',
-    rarityLabel: '未来机甲',
+    rarityLabel: '稀有 · 未来机甲',
     name: '特斯拉 Cybertruck',
     accentHex: '#94a3b8',
     hint: '拖拽 360° 环视冷轧不锈钢外骨骼几何折面 · 滚轮缩放检视贯穿式冰刃灯带与越野轮组',
-    defaultPaint: 'titanium-cyan',
     defaultLighting: 0.92,
     isGlb: true,
-    supportsPaint: false,
+    supportsPaint: true,
+    paintNote: '不锈钢外骨骼改色，点「原厂」恢复冷轧钢',
     supportsSpoilerToggle: false,
-    paintLockReason: '原厂冷轧不锈钢外骨骼不可覆盖',
     spoilerLockReason: '纯电赛博皮卡无 GT 尾翼',
     atmosphere: {
       neonColor: 0x38bdf8,
@@ -177,16 +170,14 @@ export const SHOWROOM_MODELS = {
   'lykan-hypersport': {
     id: 'lykan-hypersport',
     code: 'LYKAN HYPERSPORT NEON EDITION // 3D',
-    rarityLabel: '钻石棱角',
+    rarityLabel: '传奇 · 钻石棱角',
     name: '莱肯 Lykan HyperSport Neon Edition',
     accentHex: '#38bdf8',
     hint: '拖拽 360° 环视黑蓝霓虹钻石棱角车身 · 滚轮缩放检视霓虹轮毂与碳纤尾翼',
-    defaultPaint: 'titanium-cyan',
     defaultLighting: 0.95,
     isGlb: true,
-    supportsPaint: false,
+    supportsPaint: true,
     supportsSpoilerToggle: true,
-    paintLockReason: '原厂黑蓝霓虹涂装不可覆盖',
     atmosphere: {
       neonColor: 0x38bdf8,
       sideFillColor: 0xbae6fd,
@@ -202,12 +193,10 @@ export const SHOWROOM_MODELS = {
     name: '福特野马 GT',
     accentHex: '#f97316',
     hint: '拖拽 360° 环视 2005 款 S197 复古肌肉线条 · 滚轮缩放检视三圆尾灯与白色内饰',
-    defaultPaint: 'titanium-cyan',
     defaultLighting: 0.95,
     isGlb: true,
-    supportsPaint: false,
+    supportsPaint: true,
     supportsSpoilerToggle: false,
-    paintLockReason: '原厂黑色车漆不可覆盖',
     spoilerLockReason: '原厂无 GT 尾翼',
     atmosphere: {
       neonColor: 0xf97316,
@@ -224,12 +213,10 @@ export const SHOWROOM_MODELS = {
     name: '道奇挑战者 Demon',
     accentHex: '#ef4444',
     hint: '拖拽 360° 环视暗红宽体轮眉与机盖进气口 · 滚轮缩放检视直线加速宽胎',
-    defaultPaint: 'titanium-cyan',
     defaultLighting: 0.95,
     isGlb: true,
-    supportsPaint: false,
+    supportsPaint: true,
     supportsSpoilerToggle: false,
-    paintLockReason: '原厂暗红车漆不可覆盖',
     spoilerLockReason: '原厂鸭尾扰流烘焙在车身内',
     atmosphere: {
       neonColor: 0xef4444,
@@ -246,12 +233,10 @@ export const SHOWROOM_MODELS = {
     name: '福特 F-150 Raptor',
     accentHex: '#2563eb',
     hint: '拖拽 360° 环视蓝色猛禽皮卡与货斗盖 · 滚轮缩放检视全地形越野胎',
-    defaultPaint: 'titanium-cyan',
     defaultLighting: 0.95,
     isGlb: true,
-    supportsPaint: false,
+    supportsPaint: true,
     supportsSpoilerToggle: false,
-    paintLockReason: '原厂蓝色车漆不可覆盖',
     spoilerLockReason: '越野皮卡无 GT 尾翼',
     atmosphere: {
       neonColor: 0x2563eb,
@@ -268,51 +253,17 @@ export const SHOWROOM_MODELS = {
     name: '赛博暴龙 GT-X',
     accentHex: '#b54cff',
     hint: '拖拽 360° 环视清漆曲面 · 滚轮缩放检视卡钳与碳纤尾翼',
-    defaultPaint: 'cyber-purple',
     defaultLighting: 1.0,
+    supportsPaint: true,
   },
 };
 
 /* ------------------------------------------------------------------ */
-/* 4 套典藏级金属烤漆配色方案                                          */
+/* 黄金暴龙原厂配色（程序化模型材质套件的出厂状态；涂装改装见          */
+/* car-3d-paint.js，点「原厂」精确恢复到此配色）                        */
 /* ------------------------------------------------------------------ */
 
 export const PAINT_PRESETS = {
-  'nio-blue': {
-    id: 'nio-blue',
-    name: '蔚来宝石蓝 · NIO Blue',
-    bodyColor: 0x224594,
-    sheenColor: 0x1e40af,
-    accentColor: 0x222630,
-    caliperColor: 0x8b98ab,
-    rimColor: 0xe6ecf5,
-    drlColor: 0xffffff,
-    neonColor: 0x4d79d6,
-    metalness: 0.82,
-    roughness: 0.14,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    sheen: 0.04,
-    envMapIntensity: 1.52,
-    sideFillColor: 0xbad7ff,
-    flameOuter: [34, 69, 148],
-    flameMid: [77, 121, 214],
-    flameCore: [232, 246, 255],
-  },
-  'cyber-purple': {
-    id: 'cyber-purple',
-    name: '午夜赛博紫 · 鎏金',
-    bodyColor: 0x380d75,
-    sheenColor: 0xd8b4fe,
-    accentColor: 0xffd54a,     // 24K 鎏金饰条与背脊
-    caliperColor: 0x00e5ff,    // 电弧青六活塞卡钳
-    rimColor: 0xeab308,        // 香槟金锻造轮毂
-    drlColor: 0x00e5ff,
-    neonColor: 0xb54cff,
-    flameOuter: [168, 85, 247],
-    flameMid: [0, 229, 255],
-    flameCore: [235, 250, 255],
-  },
   'golden-rex': {
     id: 'golden-rex',
     name: '黄金暴龙 · 电镀金',
@@ -326,20 +277,6 @@ export const PAINT_PRESETS = {
     flameOuter: [249, 115, 22],
     flameMid: [253, 224, 71],
     flameCore: [255, 252, 235],
-  },
-  'titanium-cyan': {
-    id: 'titanium-cyan',
-    name: '极光液态银 · 青电弧',
-    bodyColor: 0x738296,
-    sheenColor: 0xf1f5f9,
-    accentColor: 0x00e5ff,     // 赛博青电弧饰条
-    caliperColor: 0xff6b00,    // 熔岩橙卡钳
-    rimColor: 0xdbe4ee,        // 切削拉丝银轮毂
-    drlColor: 0x38bdf8,
-    neonColor: 0x00e5ff,
-    flameOuter: [14, 165, 233],
-    flameMid: [56, 239, 255],
-    flameCore: [240, 253, 255],
   },
 };
 
@@ -437,42 +374,6 @@ function createDrilledRotorTexture() {
       ctx.stroke();
     }
   }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-/**
- * 生成柔和半透明等离子渐变纹理（喷口根部软淡入 -> 峰值能量 -> 尾端平滑归零，避免过曝死白）
- */
-function createPlasmaGradientTexture(outerRgb, midRgb, coreRgb, isInner = false) {
-  const w = 256;
-  const h = 64;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-
-  const rgba = (rgb, a) => `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`;
-  const grad = ctx.createLinearGradient(0, 0, w, 0);
-
-  if (isInner) {
-    grad.addColorStop(0.0, rgba(coreRgb, 0.20));
-    grad.addColorStop(0.10, rgba(coreRgb, 0.82));
-    grad.addColorStop(0.32, rgba(midRgb, 0.62));
-    grad.addColorStop(0.68, rgba(midRgb, 0.18));
-    grad.addColorStop(1.0, rgba(outerRgb, 0.0));
-  } else {
-    grad.addColorStop(0.0, rgba(midRgb, 0.12));
-    grad.addColorStop(0.12, rgba(midRgb, 0.58));
-    grad.addColorStop(0.42, rgba(outerRgb, 0.44));
-    grad.addColorStop(0.76, rgba(outerRgb, 0.14));
-    grad.addColorStop(1.0, rgba(outerRgb, 0.0));
-  }
-
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1694,6 +1595,7 @@ function buildHypercarModel(materials) {
     flamePlumes,
     flameLight,
     wheelSpinGroups,
+    materials,
   };
 }
 
@@ -2011,10 +1913,11 @@ export class HypercarGarage3D {
   constructor(container, options = {}) {
     this.container = container;
     const requestedModel = SHOWROOM_MODELS[options.model] ? options.model : 'nio-ep9';
-    const defaultPaint = SHOWROOM_MODELS[requestedModel].defaultPaint;
     this.state = {
       model: requestedModel,
-      paint: options.paint || defaultPaint,
+      // 涂装/尾焰 id 与 2D 车库 PARTS 一致；'factory' = 原厂漆面
+      paint: options.paint || 'factory',
+      flame: options.flame || 'blue',
       spoilerVisible: options.spoilerVisible !== false,
       flameVisible: options.flameVisible !== false,
       wheelSpinning: Boolean(options.wheelSpinning),
@@ -2112,7 +2015,9 @@ export class HypercarGarage3D {
   }
 
   _initAssets() {
-    const preset = PAINT_PRESETS[this.state.paint] || PAINT_PRESETS['nio-blue'];
+    // 材质套件恒以黄金暴龙原厂配色构建（bodyPaint 即暴龙原厂漆），
+    // 当前涂装/尾焰由 customizer 套到具体模型上
+    const preset = PAINT_PRESETS['golden-rex'];
 
     this.textures = {
       carbon: createCarbonFiberTexture(),
@@ -2130,6 +2035,10 @@ export class HypercarGarage3D {
     }
     this.setLighting(this.state.lighting);
 
+    this.customizer = new Car3DCustomizer();
+    this.customizer.paintId = this.state.paint;
+    this.customizer.flameId = this.state.flame;
+
     const initialMeta = SHOWROOM_MODELS[this.state.model];
     if (initialMeta?.isGlb) {
       this.car = null;
@@ -2140,15 +2049,10 @@ export class HypercarGarage3D {
     this.car = this._buildModelInstance(this.state.model);
     this._models[this.state.model] = this.car;
     this.scene.add(this.car.carRoot);
-
-    this.car.flameLight.color.setRGB(
-      preset.flameOuter[0] / 255,
-      preset.flameOuter[1] / 255,
-      preset.flameOuter[2] / 255
-    );
+    this._activateCachedModel(this.state.model);
   }
 
-  _applyStageAtmosphere(neonColor, sideFillColor, flameOuter, flameMid, flameCore) {
+  _applyStageAtmosphere(neonColor, sideFillColor) {
     if (this.stage?.sideFillLight) {
       this.stage.sideFillLight.color.setHex(sideFillColor);
     }
@@ -2156,24 +2060,19 @@ export class HypercarGarage3D {
     this.materials.stageNeon.emissive.setHex(neonColor);
     this.materials.stageNeonSubtle.color.setHex(neonColor);
     this.materials.stageNeonSubtle.emissive.setHex(neonColor);
+  }
 
-    const nextOuter = createPlasmaGradientTexture(flameOuter, flameMid, flameCore, false);
-    const nextInner = createPlasmaGradientTexture(flameOuter, flameMid, flameCore, true);
-    this.textures.plasmaOuter.dispose();
-    this.textures.plasmaInner.dispose();
-    this.textures.plasmaOuter = nextOuter;
-    this.textures.plasmaInner = nextInner;
-    this.materials.flameOuter.map = nextOuter;
-    this.materials.flameInner.map = nextInner;
-    this.materials.flameOuter.needsUpdate = true;
-    this.materials.flameInner.needsUpdate = true;
-
-    if (this.car?.flameLight) {
-      this.car.flameLight.color.setRGB(
-        flameOuter[0] / 255,
-        flameOuter[1] / 255,
-        flameOuter[2] / 255
-      );
+  /** 展台霓虹跟随涂装色；原厂漆时回车型氛围色 */
+  _syncStageNeonToPaint() {
+    const meta = SHOWROOM_MODELS[this.state.model];
+    const paintDef = PAINT_3D[this.state.paint];
+    if (paintDef) {
+      this._applyStageAtmosphere(paintDef.hex, meta?.atmosphere?.sideFillColor ?? 0xc084fc);
+    } else if (meta?.atmosphere) {
+      this._applyStageAtmosphere(meta.atmosphere.neonColor, meta.atmosphere.sideFillColor);
+    } else {
+      const preset = PAINT_PRESETS['golden-rex'];
+      this._applyStageAtmosphere(preset.neonColor, preset.sideFillColor ?? 0xc084fc);
     }
   }
 
@@ -2185,32 +2084,9 @@ export class HypercarGarage3D {
     this.car = this._models[targetId];
 
     const meta = SHOWROOM_MODELS[targetId];
-    if (meta?.isGlb) {
-      // GLB 车型仅调整展台霓虹、补光与尾焰氛围色，绝不覆盖原厂漆面与碳纤维材质
-      const atmo = meta.atmosphere || {
-        neonColor: 0xeab308,
-        sideFillColor: 0xfde68a,
-        flameOuter: [245, 158, 11],
-        flameMid: [253, 224, 71],
-        flameCore: [255, 252, 235],
-      };
-      this._applyStageAtmosphere(
-        atmo.neonColor,
-        atmo.sideFillColor,
-        atmo.flameOuter,
-        atmo.flameMid,
-        atmo.flameCore
-      );
-    } else {
-      const preset = PAINT_PRESETS[this.state.paint] || PAINT_PRESETS[meta?.defaultPaint] || PAINT_PRESETS['nio-blue'];
-      this._applyStageAtmosphere(
-        preset.neonColor,
-        preset.sideFillColor ?? 0xc084fc,
-        preset.flameOuter,
-        preset.flameMid,
-        preset.flameCore
-      );
-    }
+    // 当前涂装/尾焰套到新车（原厂则精确恢复该车出厂漆面）
+    this.customizer.setModel(this.car, targetId, this.materials);
+    this._syncStageNeonToPaint();
 
     // 切换车型时自动套用该车型的推荐默认光照
     this.setLighting(meta?.defaultLighting ?? 1.0);
@@ -2307,34 +2183,19 @@ export class HypercarGarage3D {
     this._rafId = requestAnimationFrame(this._animate);
   }
 
+  /** paintId 为车库涂装 id，或 'factory' 恢复原厂漆面 */
   setPaint(paintId) {
     const currentMeta = SHOWROOM_MODELS[this.state.model];
-    if (currentMeta?.supportsPaint === false) return;
-    const preset = PAINT_PRESETS[paintId];
-    if (!preset) return;
+    if (currentMeta?.supportsPaint === false && paintId !== 'factory') return;
     this.state.paint = paintId;
+    this.customizer.setPaint(paintId);
+    this._syncStageNeonToPaint();
+  }
 
-    this.materials.bodyPaint.color.setHex(preset.bodyColor);
-    this.materials.bodyPaint.sheenColor.setHex(preset.sheenColor);
-    this.materials.bodyPaint.metalness = preset.metalness ?? 0.75;
-    this.materials.bodyPaint.roughness = preset.roughness ?? 0.18;
-    this.materials.bodyPaint.clearcoat = preset.clearcoat ?? 1.0;
-    this.materials.bodyPaint.clearcoatRoughness = preset.clearcoatRoughness ?? 0.06;
-    this.materials.bodyPaint.sheen = preset.sheen ?? 0.35;
-    this.materials.bodyPaint.envMapIntensity = preset.envMapIntensity ?? 1.65;
-    this.materials.accentMetal.color.setHex(preset.accentColor);
-    this.materials.caliperPaint.color.setHex(preset.caliperColor);
-    this.materials.alloyRim.color.setHex(preset.rimColor);
-    this.materials.drlEmissive.color.setHex(preset.drlColor);
-    this.materials.drlEmissive.emissive.setHex(preset.drlColor);
-
-    this._applyStageAtmosphere(
-      preset.neonColor,
-      preset.sideFillColor ?? 0xc084fc,
-      preset.flameOuter,
-      preset.flameMid,
-      preset.flameCore
-    );
+  /** flameId 为车库尾焰 id */
+  setFlame(flameId) {
+    this.state.flame = flameId;
+    this.customizer.setFlame(flameId);
   }
 
   setSpoilerVisible(visible) {
@@ -2418,6 +2279,7 @@ export class HypercarGarage3D {
     const dt = Math.min(this._clock.getDelta(), 0.05);
     this._elapsed += dt;
     const t = this._elapsed;
+    this.customizer?.update(t);
 
     if (!this.car) {
       this.controls.update();
