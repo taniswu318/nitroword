@@ -27,7 +27,7 @@ import {
   loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel,
   loadFordF150RaptorGlbModel,
-} from './car-3d-glb-loader.js?v=9';
+} from './car-3d-glb-loader.js?v=10';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -176,9 +176,9 @@ export const SHOWROOM_MODELS = {
   },
   'lykan-hypersport': {
     id: 'lykan-hypersport',
-    code: 'LYKAN HYPERSPORT // 3D',
+    code: 'LYKAN HYPERSPORT NEON EDITION // 3D',
     rarityLabel: '钻石棱角',
-    name: '莱肯 Lykan HyperSport',
+    name: '莱肯 Lykan HyperSport Neon Edition',
     accentHex: '#38bdf8',
     hint: '拖拽 360° 环视黑蓝霓虹钻石棱角车身 · 滚轮缩放检视霓虹轮毂与碳纤尾翼',
     defaultPaint: 'titanium-cyan',

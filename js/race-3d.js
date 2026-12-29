@@ -21,7 +21,7 @@ import {
   loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel,
-} from './car-3d-glb-loader.js?v=9';
+} from './car-3d-glb-loader.js?v=10';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -1189,7 +1189,7 @@ export class Race3D {
     const materials = { flameOuter, flameInner, flameShock };
     let model;
     if (this.ctx.car.modelId === 'golden-rex') {
-      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=26');
+      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=27');
       model = buildGoldenRexModel();
     } else {
       const loader = GLB_LOADERS[this.ctx.car.modelId] || loadPaganiZondaRModel;

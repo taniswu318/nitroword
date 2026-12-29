@@ -59,13 +59,13 @@ export const CARS = [
   },
   {
     id: 'asphalt-lykan',
-    name: '莱肯星钻超跑',
-    en: 'Lykan Apex',
+    name: '莱肯 Lykan HyperSport Neon Edition',
+    en: 'Lykan HyperSport Neon Edition',
     rarity: 'rare',
     unlockStage: 10,
     cost: 360,
     palette: ['#ef4444', '#38bdf8'],
-    desc: '狂野飙车经典星钻神车 · 钻石切割多面体棱角 · 反向刀锋激光大灯',
+    desc: 'W Motors 莱肯 · 黑蓝霓虹 Neon Edition · 钻石切割棱角 · 3.7L 双涡轮平六',
     has3D: true,
   },
   {

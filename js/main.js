@@ -15,7 +15,7 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=19';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=20';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
 import { audio } from './audio.js?v=9';
 import { FX } from './fx.js?v=17';
@@ -1230,7 +1230,7 @@ const CAR_3D_MODELS = {
   'lego-mclaren-senna-gtr': { topSpeed: 340, modelId: 'lego-mclaren-senna-gtr', credit: '乐高迈凯伦塞纳 GTR 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
   'tesla-cybertruck': { topSpeed: 209, modelId: 'tesla-cybertruck', credit: 'Tesla Cybertruck 模型：geyges（Sketchfab）· Sketchfab Standard License' },
   'hw-dragon': { topSpeed: 388, modelId: 'golden-rex', credit: '赛博暴龙 GT-X：NitroWord 程序化模型' },
-  'asphalt-lykan': { topSpeed: 395, modelId: 'lykan-hypersport', credit: 'Lykan HyperSport 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'asphalt-lykan': { topSpeed: 395, modelId: 'lykan-hypersport', credit: 'Lykan HyperSport Neon Edition 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
   'hw-twinflame': { topSpeed: 240, modelId: 'ford-mustang-gt', credit: 'Ford Mustang GT 模型：Ricy（Sketchfab）· CC-BY 4.0' },
   'hw-boneshaker': { topSpeed: 270, modelId: 'dodge-challenger-demon', credit: 'Dodge Challenger Demon 模型：javadbayat（Sketchfab）· CC-BY 4.0' },
   'us-muscle-pickup': { topSpeed: 172, modelId: 'ford-f150-raptor', credit: 'Ford F-150 Raptor 模型：Galaxy Car Showroom（Sketchfab）· CC-BY 4.0' },
@@ -2638,7 +2638,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=26')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=27')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

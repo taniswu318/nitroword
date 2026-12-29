@@ -195,7 +195,9 @@ function splitMeshTrianglesToWheels(mesh, carRootInvMatrix, wheelSpecs, mode) {
     return geo;
   };
 
-  if (mode === 'pure-wheel') {
+  if (mode === 'pure-wheel' || keepBody.triCount === 0) {
+    // 全部三角面已拆入旋转轮组时必须隐藏原网格，否则静态副本与旋转轮重叠
+    // （Demon 轮毂两材质全在包络内，曾出现一个转一个不转的双层内轮）。
     mesh.visible = false;
   } else if (keepBody.triCount > 0) {
     const rootToMeshLocal = meshToRoot.clone().invert();
