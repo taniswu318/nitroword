@@ -1,3 +1,37 @@
 {
-  "files": []
+  "files": [
+    "kenney-commercial/building-g.glb",
+    "kenney-commercial/building-i.glb",
+    "kenney-commercial/building-skyscraper-a.glb",
+    "kenney-commercial/building-skyscraper-b.glb",
+    "kenney-commercial/building-skyscraper-c.glb",
+    "kenney-commercial/building-skyscraper-d.glb",
+    "kenney-commercial/building-skyscraper-e.glb",
+    "kenney-commercial/low-detail-building-c.glb",
+    "kenney-commercial/low-detail-building-wide-a.glb",
+    "kenney-nature/cactus_tall.glb",
+    "kenney-nature/cliff_large_rock.glb",
+    "kenney-nature/rock_largeA.glb",
+    "kenney-nature/rock_tallA.glb",
+    "kenney-nature/tent_detailedOpen.glb",
+    "kenney-nature/tree_palm.glb",
+    "kenney-nature/tree_pineDefaultA.glb",
+    "kenney-nature/tree_pineTallC_detailed.glb",
+    "kenney-roads/light-curved.glb",
+    "kenney-roads/sign-highway.glb",
+    "kenney-roads/traffic-light.glb",
+    "kkyqr/cell_tower.glb",
+    "kkyqr/dead_tree.glb",
+    "kkyqr/flag_pole.glb",
+    "kkyqr/floodlight_tower.glb",
+    "kkyqr/grandstand_with_spectators.glb",
+    "kkyqr/industrial_warehouse_1.glb",
+    "kkyqr/palm_tree.glb",
+    "kkyqr/sandstone_formation.glb",
+    "kkyqr/seafront_apartment_building.glb",
+    "kkyqr/service_tent.glb",
+    "kkyqr/street_light.glb",
+    "kkyqr/street_shop_1.glb",
+    "kkyqr/wooden_water_tower.glb"
+  ]
 }

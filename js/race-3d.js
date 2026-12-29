@@ -275,49 +275,49 @@ const SCENERY_BASE = './assets/models/scenery/';
 // [相对路径, 目标高度(m), 中心距赛道中心 |x| 范围, 每侧数量, 间距]
 const SCENERY_MODELS = {
   street: [
-    ['kenney-commercial/building-skyscraper-a.glb', 34, [30, 46], 5, 44],
-    ['kenney-commercial/building-skyscraper-c.glb', 28, [28, 42], 5, 44],
-    ['kenney-commercial/building-g.glb', 16, [22, 32], 6, 36],
-    ['kenney-commercial/building-i.glb', 14, [21, 30], 6, 36],
-    ['kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 8, 28],
-    ['kenney-roads/traffic-light.glb', 5.2, [9.8, 9.8], 4, 56],
-    ['kenney-roads/sign-highway.glb', 7, [11, 11], 4, 56],
+    ['kenney-commercial/building-skyscraper-a.glb', 34, [30, 46], 3, 73],
+    ['kenney-commercial/building-skyscraper-c.glb', 28, [28, 42], 3, 73],
+    ['kenney-commercial/building-g.glb', 16, [22, 32], 4, 54],
+    ['kenney-commercial/building-i.glb', 14, [21, 30], 4, 54],
+    ['kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 5, 45],
+    ['kenney-roads/traffic-light.glb', 5.2, [9.8, 9.8], 2, 112],
+    ['kenney-roads/sign-highway.glb', 7, [11, 11], 2, 112],
   ],
   cyber: [
-    ['kenney-commercial/building-skyscraper-b.glb', 46, [34, 52], 5, 44],
-    ['kenney-commercial/building-skyscraper-d.glb', 40, [32, 48], 5, 44],
-    ['kenney-commercial/building-skyscraper-e.glb', 52, [38, 56], 4, 56],
-    ['kenney-commercial/low-detail-building-c.glb', 30, [46, 66], 6, 38],
-    ['kenney-commercial/low-detail-building-wide-a.glb', 24, [44, 62], 6, 38],
-    ['kkyqr/cell_tower.glb', 26, [26, 34], 3, 76],
-    ['kkyqr/floodlight_tower.glb', 17, [15, 15], 5, 46],
+    ['kenney-commercial/building-skyscraper-b.glb', 46, [34, 52], 3, 73],
+    ['kenney-commercial/building-skyscraper-d.glb', 40, [32, 48], 3, 73],
+    ['kenney-commercial/building-skyscraper-e.glb', 52, [38, 56], 2, 112],
+    ['kenney-commercial/low-detail-building-c.glb', 30, [46, 66], 4, 57],
+    ['kenney-commercial/low-detail-building-wide-a.glb', 24, [44, 62], 4, 57],
+    ['kkyqr/cell_tower.glb', 26, [26, 34], 2, 114],
+    ['kkyqr/floodlight_tower.glb', 17, [15, 15], 3, 77],
   ],
   canyon: [
-    ['kenney-nature/tree_pineDefaultA.glb', 7, [12, 20], 9, 26],
-    ['kenney-nature/tree_pineTallC_detailed.glb', 10, [14, 24], 7, 34],
-    ['kenney-nature/cliff_large_rock.glb', 15, [22, 34], 5, 46],
-    ['kenney-nature/rock_tallA.glb', 6, [12, 18], 6, 38],
-    ['kenney-nature/cactus_tall.glb', 3.4, [10.5, 14], 6, 38],
-    ['kkyqr/sandstone_formation.glb', 18, [26, 38], 4, 58],
-    ['kkyqr/dead_tree.glb', 6, [11, 16], 5, 46],
+    ['kenney-nature/tree_pineDefaultA.glb', 7, [12, 20], 6, 39],
+    ['kenney-nature/tree_pineTallC_detailed.glb', 10, [14, 24], 4, 60],
+    ['kenney-nature/cliff_large_rock.glb', 10, [24, 36], 3, 77],
+    ['kenney-nature/rock_tallA.glb', 6, [12, 18], 4, 57],
+    ['kenney-nature/cactus_tall.glb', 3.4, [10.5, 14], 4, 57],
+    ['kkyqr/sandstone_formation.glb', 11, [30, 44], 2, 116],
+    ['kkyqr/dead_tree.glb', 6, [11, 16], 3, 77],
     ['kkyqr/wooden_water_tower.glb', 11, [18, 24], 2, 116],
   ],
   bay: [
-    ['kenney-nature/tree_palm.glb', 8, [11, 17], 8, 30],
-    ['kkyqr/palm_tree.glb', 9, [12, 19], 7, 34],
-    ['kkyqr/seafront_apartment_building.glb', 20, [28, 40], 5, 46],
-    ['kkyqr/street_shop_1.glb', 9, [20, 28], 5, 46],
-    ['kkyqr/street_light.glb', 6.5, [9.6, 9.6], 8, 28],
-    ['kenney-nature/rock_largeA.glb', 4, [12, 18], 5, 46],
+    ['kenney-nature/tree_palm.glb', 8, [11, 17], 5, 48],
+    ['kkyqr/palm_tree.glb', 9, [12, 19], 4, 60],
+    ['kkyqr/seafront_apartment_building.glb', 16, [34, 46], 3, 77, 1.57],
+    ['kkyqr/street_shop_1.glb', 7, [26, 34], 3, 77, 1.57],
+    ['kkyqr/street_light.glb', 6.5, [9.6, 9.6], 5, 45],
+    ['kenney-nature/rock_largeA.glb', 1.4, [13, 19], 3, 77],
   ],
   apex: [
-    ['kkyqr/grandstand_with_spectators.glb', 13, [24, 24], 6, 40],
-    ['kkyqr/service_tent.glb', 5, [14, 18], 5, 46],
-    ['kkyqr/floodlight_tower.glb', 18, [15.5, 15.5], 5, 46],
-    ['kkyqr/flag_pole.glb', 10, [11, 11], 6, 38],
-    ['kkyqr/industrial_warehouse_1.glb', 12, [30, 40], 4, 58],
-    ['kenney-nature/tree_pineDefaultA.glb', 7, [13, 20], 7, 34],
-    ['kenney-nature/tent_detailedOpen.glb', 3.2, [12, 16], 4, 58],
+    ['kkyqr/grandstand_with_spectators.glb', 9, [26, 26], 4, 60, 1.57],
+    ['kkyqr/service_tent.glb', 4.5, [16, 20], 3, 77, 1.57],
+    ['kkyqr/floodlight_tower.glb', 18, [15.5, 15.5], 3, 77],
+    ['kkyqr/flag_pole.glb', 10, [11, 11], 4, 57],
+    ['kkyqr/industrial_warehouse_1.glb', 9, [34, 44], 2, 116, 1.57],
+    ['kenney-nature/tree_pineDefaultA.glb', 7, [13, 20], 4, 60],
+    ['kenney-nature/tent_detailedOpen.glb', 3.2, [12, 16], 2, 116],
   ],
 };
 
@@ -903,7 +903,7 @@ export class Race3D {
     } catch { return; }
     if (!uploaded.size) return;
     const loader = new GLTFLoader();
-    for (const [rel, targetH, xRange, perSide, spacing] of list) {
+    for (const [rel, targetH, xRange, perSide, spacing, rotY = 0] of list) {
       if (this.disposed) return;
       if (!uploaded.has(rel)) continue;
       const url = SCENERY_BASE + rel;
@@ -916,13 +916,15 @@ export class Race3D {
         const size = box.getSize(new THREE.Vector3());
         if (!size.y || !isFinite(size.y)) continue;
         const scale = targetH / size.y;
-        const halfW = Math.max(size.x, size.z) * scale * 0.5;
+        const halfW = Math.max(...[rotY - 0.15, rotY, rotY + 0.15].map(
+          (a) => size.x * Math.abs(Math.cos(a)) + size.z * Math.abs(Math.sin(a)),
+        )) * scale * 0.5;
         for (const side of [-1, 1]) {
           for (let i = 0; i < perSide; i++) {
             const obj = src.clone(true);
             obj.traverse((o) => {
               if (!o.isMesh) return;
-              o.castShadow = true; o.receiveShadow = true;
+              o.castShadow = false; o.receiveShadow = true; // 路侧景物不投阴影，省一遍绘制
               const mats = Array.isArray(o.material) ? o.material : [o.material];
               for (const m of mats) {
                 // kkyqr 包用顶点色，不开会发灰
@@ -947,7 +949,7 @@ export class Race3D {
               side * cx, 0,
               12 - i * spacing - (side > 0 ? spacing * 0.5 : 0) - Math.random() * 6,
             );
-            wrap.rotation.y = (side > 0 ? Math.PI : 0) + (Math.random() - 0.5) * 0.3;
+            wrap.rotation.y = rotY + (side > 0 ? Math.PI : 0) + (Math.random() - 0.5) * 0.3;
             wrap.userData.factor = 0.97;
             this.scene.add(wrap);
             this.props.push(wrap);
