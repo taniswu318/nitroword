@@ -8,10 +8,12 @@
  *      洋红探针截图实测确认（见 shots/probe-*.png）。
  *   3. 「原厂」涂装精确恢复：首次上色前快照材质 color/map/metalness/roughness/
  *      sheenColor，恢复时逐项写回，不留残色。
- *   4. 贴图车身处理（实测证据 shots/paint3d-textured-compare.png）：
- *      - EP9 / 乐高 Senna GTR：乘色染色会被原厂蓝黄拉花吃成近黑脏色，改为
- *        上色时摘除车漆贴图换纯色（黑色碳纤/细节件是独立材质，不受影响），
- *        原厂按钮恢复贴图与拉花。
+ *   4. 贴图车身处理：
+ *      - EP9 / 乐高 Senna GTR / 乐高 FXX K：色相偏移（hue-shift shader）——
+ *        保留原厂拉花贴图与明暗图案，只把主色相旋转到目标涂装色相，
+ *        饱和/明度按目标漆缩放；纯色摘贴图会丢拉花且与黑白积木件违和。
+ *        无彩色漆（珍珠白/曜石黑/隐形碳）以强降饱和 + 明度缩放近似。
+ *        原厂按钮把偏移归零并精确恢复材质。
  *      - Zonda R：主车身 Meshpart4Mtl 是深色碳纤贴图，乘色得到彩色碳纤，
  *        colorScale 放大补偿贴图暗度；黑色空力套件 Meshpart3Mtl 保持原厂黑。
  *      - Cybertruck：不锈钢外骨骼无贴图，直接换色均匀，微调金属度避免死暗。
@@ -61,7 +63,7 @@ export const FLAME_3D = {
 
 /* ------------------------------------------------------------------ */
 /* 11 台 3D 车的车漆材质标定                                           */
-/* mode: replace = 无贴图材质直接换色；strip-map = 摘贴图换纯色；       */
+/* mode: replace = 无贴图材质直接换色；hue-shift = 保留贴图/拉花旋色相； */
 /*       tint-map = 保留贴图乘色（彩色碳纤）                           */
 /* ------------------------------------------------------------------ */
 
@@ -89,10 +91,10 @@ export const MODEL_PAINT_3D = {
   },
   'nio-ep9': {
     materials: ['nio_ep9_paint'],
-    mode: 'strip-map',
-    colorScale: 0.75,
+    mode: 'hue-shift',
+    baseHue: 0.58, // 原厂宝石蓝
     finish: { roughness: 0.28, envMapIntensity: 0.45 },
-    note: '涂装将覆盖原厂宝石蓝拉花，点「原厂」恢复',
+    note: '涂装以色相偏移保留原厂拉花图案，点「原厂」恢复',
   },
   'pagani-zonda-r': {
     materials: ['Meshpart4Mtl'],
@@ -115,15 +117,17 @@ export const MODEL_PAINT_3D = {
     note: '不锈钢外骨骼改色，点「原厂」恢复冷轧钢',
   },
   'lego-ferrari-fxxk': {
-    // 红色积木件换色，黑白积木与贴纸保留
+    // 红色积木件旋色相（保留原厂饱和/明暗），黑白积木与贴纸保留
     materials: ['carpaint.008'],
-    mode: 'replace',
+    mode: 'hue-shift',
+    baseHue: 0.0, // 法拉利红
+    note: '涂装以色相偏移保留积木拼搭与贴纸，点「原厂」恢复',
   },
   'lego-mclaren-senna-gtr': {
     materials: ['carpaint'],
-    mode: 'strip-map',
-    colorScale: 0.85,
-    note: '涂装将覆盖原厂蓝黄竞速拉花，点「原厂」恢复',
+    mode: 'hue-shift',
+    baseHue: 0.60, // 原厂竞速蓝（黄色拉花随之等量偏移保持对比）
+    note: '涂装以色相偏移保留原厂蓝黄竞速拉花，点「原厂」恢复',
   },
   'golden-rex': {
     // 程序化模型：材质套件的 bodyPaint 清漆层
@@ -216,6 +220,66 @@ function restoreFactory(material) {
   if (snap.clearcoatRoughness !== undefined) material.clearcoatRoughness = snap.clearcoatRoughness;
 }
 
+/* ------------------------------------------------------------------ */
+/* 色相偏移 shader：保留贴图拉花与明暗，只旋色相 + 缩放饱和/明度      */
+/* 明度缩放按像素饱和度加权：白色贴纸/黑色件不受珍珠白/曜石黑影响     */
+/* ------------------------------------------------------------------ */
+
+const hueUniforms = new WeakMap();
+
+function installHueShift(material) {
+  let uniforms = hueUniforms.get(material);
+  if (uniforms) return uniforms;
+  uniforms = {
+    uHueShift: { value: 0 },
+    uSatScale: { value: 1 },
+    uLightScale: { value: 1 },
+  };
+  hueUniforms.set(material, uniforms);
+  const prevOnBeforeCompile = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prevOnBeforeCompile) prevOnBeforeCompile(shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uHueShift;
+        uniform float uSatScale;
+        uniform float uLightScale;
+        vec3 nwRgb2Hsv(vec3 c) {
+          vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+          vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+          vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+          float d = q.x - min(q.w, q.y);
+          float e = 1.0e-10;
+          return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+        }
+        vec3 nwHsv2Rgb(vec3 c) {
+          vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+          vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+          return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+        }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec3 nwHsv = nwRgb2Hsv(diffuseColor.rgb);
+          float nwWeight = smoothstep(0.04, 0.35, nwHsv.y);
+          nwHsv.x = fract(nwHsv.x + uHueShift);
+          nwHsv.y = clamp(nwHsv.y * uSatScale, 0.0, 1.0);
+          nwHsv.z = clamp(nwHsv.z * mix(1.0, uLightScale, nwWeight), 0.0, 1.6);
+          diffuseColor.rgb = nwHsv2Rgb(nwHsv);
+        }`);
+  };
+  material.customProgramCacheKey = () => 'nw-hue-shift-paint';
+  material.needsUpdate = true;
+  return uniforms;
+}
+
+function setHueShift(material, shift, satScale, lightScale) {
+  const uniforms = installHueShift(material);
+  uniforms.uHueShift.value = shift;
+  uniforms.uSatScale.value = satScale;
+  uniforms.uLightScale.value = lightScale;
+}
+
 /** 动态涂装在 t 时刻的颜色（rainbow 全色相轮转 / galaxy 青紫粉往复） */
 function animatedPaintColor(kind, t, target) {
   if (kind === 'rainbow') {
@@ -289,6 +353,39 @@ export class Car3DCustomizer {
     this._applyFlame();
   }
 
+  /** 目标涂装的原始色（未做防洗白加深），色相偏移以此算 delta */
+  _rawPaintColorAt(t, target) {
+    const def = PAINT_3D[this.paintId];
+    if (!def) return null;
+    if (def.animated) animatedPaintColor(def.animated, t, target);
+    else target.setHex(def.hex);
+    return target;
+  }
+
+  /** 色相偏移参数：delta 色相 + 饱和/明度缩放（无彩色漆强降饱和） */
+  _hueParamsAt(t) {
+    const cfg = MODEL_PAINT_3D[this.modelId];
+    const raw = this._rawPaintColorAt(t, this._tmpColor);
+    if (!raw || !cfg) return null;
+    const hsl = {};
+    raw.getHSL(hsl);
+    let shift = hsl.h - (cfg.baseHue ?? 0);
+    shift -= Math.round(shift); // 取最短弧，避免绕远路
+    let satScale;
+    let lightScale;
+    if (this.paintId === 'pearl-white') { satScale = 0.10; lightScale = 1.9; }
+    else if (this.paintId === 'black-gold') { satScale = 0.22; lightScale = 0.07; }
+    else if (this.paintId === 'stealth-carbon') { satScale = 0.18; lightScale = 0.5; }
+    else {
+      satScale = Math.min(1.25, Math.max(0.72, hsl.s / 0.82));
+      lightScale = Math.min(1.3, Math.max(0.78, hsl.l / 0.5));
+      // ACES 色调映射会把高明度饱和红推向橙：暖红目标降明度并预旋回一点
+      if (hsl.h > 0.95 || hsl.h < 0.03) { shift -= 0.015; lightScale *= 0.88; }
+      else if (hsl.h < 0.09) { lightScale *= 0.88; }
+    }
+    return { shift, satScale, lightScale };
+  }
+
   _paintColorAt(t, target) {
     const def = PAINT_3D[this.paintId];
     if (!def) return null;
@@ -309,17 +406,29 @@ export class Car3DCustomizer {
     const cfg = MODEL_PAINT_3D[this.modelId];
     if (!cfg || !this.paintMaterials.length) return;
     if (this.paintId === 'factory') {
-      for (const mat of this.paintMaterials) restoreFactory(mat);
+      for (const mat of this.paintMaterials) {
+        restoreFactory(mat);
+        if (hueUniforms.has(mat)) setHueShift(mat, 0, 1, 1);
+      }
       return;
     }
     const def = PAINT_3D[this.paintId];
+    if (cfg.mode === 'hue-shift') {
+      const params = this._hueParamsAt(t);
+      for (const mat of this.paintMaterials) {
+        restoreFactory(mat); // 贴图/原色完整保留，只旋色相
+        if (params) setHueShift(mat, params.shift, params.satScale, params.lightScale);
+        const fin = cfg.finish || {};
+        if (mat.roughness !== undefined && fin.roughness !== undefined) mat.roughness = fin.roughness;
+        if (mat.envMapIntensity !== undefined && fin.envMapIntensity !== undefined) {
+          mat.envMapIntensity = fin.envMapIntensity;
+        }
+      }
+      return;
+    }
     const color = this._paintColorAt(t, this._tmpColor);
     for (const mat of this.paintMaterials) {
       const snap = snapshotFactory(mat);
-      if (cfg.mode === 'strip-map' && mat.map) {
-        mat.map = null;
-        mat.needsUpdate = true;
-      }
       if (mat.color) mat.color.copy(color);
       // 涂装漆面统一压制洗白来源：高金属度吃环境色、RoomEnvironment 白反射、
       // clearcoat 白高光、sheen 绒光。逐车 cfg.finish 可覆盖。
@@ -379,9 +488,18 @@ export class Car3DCustomizer {
   update(t) {
     const paintDef = PAINT_3D[this.paintId];
     if (paintDef?.animated && this.paintMaterials.length) {
-      const color = this._paintColorAt(t, this._tmpColor);
-      for (const mat of this.paintMaterials) {
-        if (mat.color) mat.color.copy(color);
+      if (MODEL_PAINT_3D[this.modelId]?.mode === 'hue-shift') {
+        const params = this._hueParamsAt(t);
+        if (params) {
+          for (const mat of this.paintMaterials) {
+            setHueShift(mat, params.shift, params.satScale, params.lightScale);
+          }
+        }
+      } else {
+        const color = this._paintColorAt(t, this._tmpColor);
+        for (const mat of this.paintMaterials) {
+          if (mat.color) mat.color.copy(color);
+        }
       }
     }
     const flameDef = FLAME_3D[this.flameId];

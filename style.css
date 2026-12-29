@@ -2796,7 +2796,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 .showroom-3d-loading {
   position: absolute;
   inset: 0;
-  z-index: 6;
+  z-index: 8;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2854,8 +2854,14 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   position: absolute;
   top: 108px;
   left: 14px;
-  z-index: 5;
+  /* 高于底部涂装 dock（z5）：平板上 dock 换行变高时绝不能盖住选车菜单 */
+  z-index: 7;
   width: 188px;
+  display: flex;
+  flex-direction: column;
+  /* 预留底部 dock 高度（平板两行约 90px + bottom 14 + 间距）+ 安全区，
+     列表超出部分内部滚动，后面的车永远选得到 */
+  max-height: calc(100% - 108px - 118px - env(safe-area-inset-bottom, 0px));
   background: rgba(14, 13, 30, 0.84);
   border: 1px solid var(--line-bright);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56);
@@ -2870,6 +2876,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 }
 .s3d-list-head {
   appearance: none;
+  flex: 0 0 auto;
   width: 100%;
   display: flex;
   align-items: center;
@@ -2914,8 +2921,13 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 .s3d-list-items {
   display: flex;
   flex-direction: column;
-  max-height: min(268px, calc(100% - 208px));
+  /* 高度由父级 max-height 约束后在此滚动；旧写法 max-height 的百分比
+     对照高度不定的父级会整条失效，导致 11 辆车全展开被 dock 盖住 */
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(0, 229, 255, 0.32) transparent;
@@ -3077,7 +3089,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 .showroom-3d-dock {
   position: absolute;
   left: 50%;
-  bottom: 14px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 5;
   display: flex;
@@ -3248,6 +3260,11 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .garage-sub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+@media (max-width: 900px) {
+  /* 窄平板 dock 可能换到三行，选车列表多预留一点底部空间 */
+  .showroom-3d-model-list { max-height: calc(100% - 108px - 158px - env(safe-area-inset-bottom, 0px)); }
+}
+
 @media (max-width: 680px) {
   .topbar { flex-direction: column; align-items: flex-start; gap: 14px; }
   .topbar-right { width: 100%; flex-direction: column; align-items: stretch; }
@@ -3300,13 +3317,12 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .garage-sub-grid { grid-template-columns: minmax(0, 1fr); }
   .showroom-3d-plate { top: 12px; left: 14px; }
   .s3d-model-hint { display: none; }
-  .showroom-3d-model-list { top: 76px; left: 12px; width: min(210px, calc(100% - 24px)); }
-  .s3d-list-items { max-height: 220px; }
+  .showroom-3d-model-list { top: 76px; left: 12px; width: min(210px, calc(100% - 24px)); max-height: calc(100% - 76px - 150px - env(safe-area-inset-bottom, 0px)); }
   .showroom-3d-cams { top: 12px; right: 12px; padding: 3px 5px; }
   .s3d-cam-btn { padding: 5px 8px; font-size: 11.5px; }
   .showroom-3d-lighting { top: 52px; right: 12px; padding: 5px 8px; gap: 6px; }
   .s3d-light-range { width: 84px; }
-  .showroom-3d-dock { bottom: 10px; padding: 8px 10px; gap: 8px; width: calc(100% - 20px); }
+  .showroom-3d-dock { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 8px 10px; gap: 8px; width: calc(100% - 20px); }
   .s3d-dock-sep { display: none; }
   .s3d-paint-group { max-width: 100%; flex: 1 1 100%; }
   .s3d-paint-btns { flex: 1; min-width: 0; }

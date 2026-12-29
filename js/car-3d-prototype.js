@@ -28,7 +28,7 @@ import {
   loadDodgeChallengerDemonGlbModel,
   loadFordF150RaptorGlbModel,
 } from './car-3d-glb-loader.js?v=10';
-import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=4';
+import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=5';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -54,7 +54,7 @@ export const SHOWROOM_MODELS = {
     defaultLighting: 1.0,
     isGlb: true,
     supportsPaint: true,
-    paintNote: '涂装将覆盖原厂宝石蓝拉花，点「原厂」恢复',
+    paintNote: '涂装以色相偏移保留原厂拉花，点「原厂」恢复',
     supportsSpoilerToggle: false,
     spoilerLockReason: '原厂一体主动式尾翼',
     atmosphere: {
@@ -135,7 +135,7 @@ export const SHOWROOM_MODELS = {
     defaultLighting: 0.95,
     isGlb: true,
     supportsPaint: true,
-    paintNote: '涂装将覆盖原厂蓝黄竞速拉花，点「原厂」恢复',
+    paintNote: '涂装以色相偏移保留蓝黄竞速拉花，点「原厂」恢复',
     supportsSpoilerToggle: false,
     spoilerLockReason: '原厂一体式乐高赛道尾翼',
     atmosphere: {
