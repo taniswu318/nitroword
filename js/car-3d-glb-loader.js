@@ -536,8 +536,12 @@ export async function loadShowroomGlbModel(materials, config) {
       wheelGroupMap[w.id] = pivot;
       wheelSpinGroups.push(pivot);
     }
+    const excludeMats = config.manualWheelExcludeMaterials || new Set();
     const meshes = [];
-    gltf.scene.traverse((obj) => { if (obj.isMesh) meshes.push(obj); });
+    gltf.scene.traverse((obj) => {
+      // 卡钳等静止件按材质排除，不进旋转组
+      if (obj.isMesh && !excludeMats.has(getMaterialName(obj.material))) meshes.push(obj);
+    });
     for (const mesh of meshes) {
       const splitResult = splitMeshTrianglesToWheels(mesh, carRootInvMatrix, wheelSpecs, 'tire-subset');
       const castShadow = isMeshShadowCaster(mesh, noCastShadowMaterials);
@@ -1130,8 +1134,11 @@ export function loadFordMustangGtGlbModel(materials, options = {}) {
 /**
  * 加载 Dodge Challenger Demon 成品 GLB（assets/models/dodge_challenger_demon__free_model.glb）
  * 作者 javadbayat（Sketchfab）· CC-BY 4.0；暗红宽体车身。
- * materialmerger 合并网格、无独立轮节点：按实测轮心手工标定四轮包络拆分旋转
- * （原始轮心 z=-1.61/+1.46、半径 0.298，归一化 4.72m 后换算）。
+ * materialmerger 合并网格、无独立轮节点：按几何实测轮心标定四轮包络拆分旋转。
+ * 轮心由轮辋外圈（pCube156SG2）与轮胎（pCylinder13SG）包围盒中心实测：
+ * 前轴 x=1.489、后轴 x=-1.375、cy=0.331（胎径 0.663，胎底贴地 y=0），
+ * 左右胎面中心 z=-0.739/+0.705（模型左右不对称）。旧标定偏 4~6cm 且
+ * 半径 0.282 截断胎顶，导致旋转轴偏心摆动，2026-12-29 按实测修正。
  * 车头朝 -Z，绕 Y 轴旋 -90° 对齐 +X。
  */
 export function loadDodgeChallengerDemonGlbModel(materials, options = {}) {
@@ -1145,11 +1152,13 @@ export function loadDodgeChallengerDemonGlbModel(materials, options = {}) {
     // pCube156SG2 是轮辋外圈，材质无 baseColor 默认纯白，看着像白边胎；
     // Demon 原厂轮毂为黑色，压暗到近黑。
     colorScaleRules: { pCube156SG2: 0.07 },
+    // pCube156SG 为红色卡钳，排除出旋转组保持静止
+    manualWheelExcludeMaterials: new Set(['pCube156SG']),
     manualWheelSpecs: [
-      { id: 'FL', cx: 1.552, cy: 0.278, cz: -0.765, r: 0.282, halfWidth: 0.175 },
-      { id: 'FR', cx: 1.552, cy: 0.278, cz: 0.765, r: 0.282, halfWidth: 0.175 },
-      { id: 'RL', cx: -1.414, cy: 0.278, cz: -0.765, r: 0.282, halfWidth: 0.175 },
-      { id: 'RR', cx: -1.414, cy: 0.278, cz: 0.765, r: 0.282, halfWidth: 0.175 },
+      { id: 'FL', cx: 1.489, cy: 0.331, cz: -0.739, r: 0.345, halfWidth: 0.17 },
+      { id: 'FR', cx: 1.489, cy: 0.331, cz: 0.705, r: 0.345, halfWidth: 0.17 },
+      { id: 'RL', cx: -1.375, cy: 0.331, cz: -0.739, r: 0.345, halfWidth: 0.17 },
+      { id: 'RR', cx: -1.375, cy: 0.331, cz: 0.705, r: 0.345, halfWidth: 0.17 },
     ],
     envMapRules: {
       pCube157SG: 1.05,

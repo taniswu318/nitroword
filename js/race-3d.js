@@ -21,7 +21,7 @@ import {
   loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel,
-} from './car-3d-glb-loader.js?v=8';
+} from './car-3d-glb-loader.js?v=9';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -75,6 +75,16 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 /** smootherstep：两端一阶导数均为 0，起止无速度突跳。 */
 const smootherstep = (t) => { const x = clamp(t, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); };
+/**
+ * 翻滚缓动：起点导数 s0>0（起飞瞬间已有角速度，承接爬坡时坡面拧倾的
+ * 角速度，无 smootherstep 的零导数「角度冻结」死区），终点导数 0
+ * （触地前角速度衰减到 0）。三次 Hermite：e(0)=0, e(1)=1, e'(0)=s0, e'(1)=0。
+ */
+function rollEase(t, s0) {
+  const x = clamp(t, 0, 1);
+  return (s0 - 2) * x * x * x + (3 - 2 * s0) * x * x + s0 * x;
+}
+
 /** 三次 Hermite 样条：给定两端位置与速度（对归一化 t 的导数），保证轨迹速度连续。 */
 function hermite(t, p0, m0, p1, m1) {
   const t2 = t * t, t3 = t2 * t;
@@ -129,26 +139,6 @@ function asphaltTexture() {
   });
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
-}
-
-function buildingTexture(hue) {
-  return makeCanvas(128, 256, (g, w, h) => {
-    g.fillStyle = '#0b0d1c'; g.fillRect(0, 0, w, h);
-    for (let y = 8; y < h - 10; y += 13) {
-      for (let x = 7; x < w - 10; x += 13) {
-        if (Math.random() < 0.46) {
-          const warm = Math.random() < 0.72;
-          g.fillStyle = warm
-            ? `rgba(255,${190 + Math.random() * 50 | 0},110,${0.75 + Math.random() * 0.25})`
-            : `hsla(${hue},90%,72%,${0.7 + Math.random() * 0.3})`;
-          g.fillRect(x, y, 7, 8);
-        } else {
-          g.fillStyle = 'rgba(90,110,160,0.16)';
-          g.fillRect(x, y, 7, 8);
-        }
-      }
-    }
-  });
 }
 
 /**
@@ -272,67 +262,77 @@ const ZONE_THEMES_3D = {
 /* ------------------------------------------------------------------ */
 
 const SCENERY_BASE = './assets/models/scenery/';
-// [相对路径, 目标高度(m), 中心距赛道中心 |x| 范围, 每侧数量, 间距]
+// [相对路径, 目标高度(m), 中心距赛道中心 |x| 范围, 每侧数量, 旋转Y]
+// 2026-12-29 起赛道景物只用 CC0 模型包搭建（Tanis 要求去掉程序化模型）：
+// 程序化楼群/峭壁/松林/集装箱/桥塔/看台/远山/路灯/龙门架全部移除，
+// 只保留天空、雾、灯光、路面、护栏等赛道本体与区域配色。密度较首版
+// 提高约一倍并加远景排（高楼/崖壁），间距按 380 回收跨度均分。
+// 包里没有的元素：湾岸海面/桥塔/集装箱/龙门吊（以仓库/商店/公寓近似港区）、
+// 霓虹招牌（以建筑本体+区域灯光保留氛围）、龙门架（以高速牌近似）。
 const SCENERY_MODELS = {
   street: [
-    ['kenney-commercial/building-skyscraper-a.glb', 34, [30, 46], 3, 73],
-    ['kenney-commercial/building-skyscraper-c.glb', 28, [28, 42], 3, 73],
-    ['kenney-commercial/building-g.glb', 16, [22, 32], 4, 54],
-    ['kenney-commercial/building-i.glb', 14, [21, 30], 4, 54],
-    ['kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 5, 45],
-    ['kenney-roads/traffic-light.glb', 5.2, [9.8, 9.8], 2, 112],
-    ['kenney-roads/sign-highway.glb', 7, [11, 11], 2, 112],
+    ['kenney-commercial/building-skyscraper-a.glb', 34, [30, 46], 4],
+    ['kenney-commercial/building-skyscraper-c.glb', 28, [28, 42], 4],
+    ['kenney-commercial/building-g.glb', 16, [21, 30], 6],
+    ['kenney-commercial/building-i.glb', 14, [20, 28], 6],
+    ['kenney-commercial/low-detail-building-wide-a.glb', 18, [42, 58], 4],
+    ['kkyqr/street_shop_1.glb', 7, [24, 32], 4, 1.57],
+    ['kkyqr/seafront_apartment_building.glb', 15, [36, 48], 3, 1.57],
+    ['kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 8],
+    ['kkyqr/street_light.glb', 6.5, [9.6, 9.6], 6],
+    ['kenney-roads/traffic-light.glb', 5.2, [9.8, 9.8], 3],
+    ['kenney-roads/sign-highway.glb', 7, [11, 11], 3],
   ],
   cyber: [
-    ['kenney-commercial/building-skyscraper-b.glb', 46, [34, 52], 3, 73],
-    ['kenney-commercial/building-skyscraper-d.glb', 40, [32, 48], 3, 73],
-    ['kenney-commercial/building-skyscraper-e.glb', 52, [38, 56], 2, 112],
-    ['kenney-commercial/low-detail-building-c.glb', 30, [46, 66], 4, 57],
-    ['kenney-commercial/low-detail-building-wide-a.glb', 24, [44, 62], 4, 57],
-    ['kkyqr/cell_tower.glb', 26, [26, 34], 2, 114],
-    ['kkyqr/floodlight_tower.glb', 17, [15, 15], 3, 77],
+    ['kenney-commercial/building-skyscraper-b.glb', 46, [34, 52], 4],
+    ['kenney-commercial/building-skyscraper-d.glb', 40, [32, 48], 4],
+    ['kenney-commercial/building-skyscraper-e.glb', 52, [38, 56], 3],
+    ['kenney-commercial/building-skyscraper-a.glb', 38, [30, 44], 3],
+    ['kenney-commercial/low-detail-building-c.glb', 30, [48, 68], 5],
+    ['kenney-commercial/low-detail-building-wide-a.glb', 24, [46, 64], 5],
+    ['kenney-commercial/building-g.glb', 18, [24, 34], 4],
+    ['kkyqr/cell_tower.glb', 26, [26, 34], 3],
+    ['kkyqr/floodlight_tower.glb', 17, [15, 15], 5],
+    ['kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 8],
   ],
   canyon: [
-    ['kenney-nature/tree_pineDefaultA.glb', 7, [12, 20], 6, 39],
-    ['kenney-nature/tree_pineTallC_detailed.glb', 10, [14, 24], 4, 60],
-    ['kenney-nature/cliff_large_rock.glb', 10, [24, 36], 3, 77],
-    ['kenney-nature/rock_tallA.glb', 6, [12, 18], 4, 57],
-    ['kenney-nature/cactus_tall.glb', 3.4, [10.5, 14], 4, 57],
-    ['kkyqr/sandstone_formation.glb', 11, [30, 44], 2, 116],
-    ['kkyqr/dead_tree.glb', 6, [11, 16], 3, 77],
-    ['kkyqr/wooden_water_tower.glb', 11, [18, 24], 2, 116],
+    ['kenney-nature/cliff_large_rock.glb', 20, [30, 46], 5],
+    ['kkyqr/sandstone_formation.glb', 15, [34, 50], 4],
+    ['kenney-nature/cliff_large_rock.glb', 12, [22, 32], 5],
+    ['kenney-nature/tree_pineDefaultA.glb', 7.5, [12, 20], 8],
+    ['kenney-nature/tree_pineTallC_detailed.glb', 10.5, [14, 24], 6],
+    ['kkyqr/dead_tree.glb', 6, [11, 16], 4],
+    ['kenney-nature/rock_tallA.glb', 6, [12, 18], 5],
+    ['kenney-nature/rock_largeA.glb', 2.2, [11, 16], 4],
+    ['kenney-nature/cactus_tall.glb', 3.4, [10.5, 14], 5],
+    ['kkyqr/wooden_water_tower.glb', 11, [19, 26], 2],
+    ['kenney-nature/tent_detailedOpen.glb', 3.2, [12, 16], 2],
   ],
   bay: [
-    ['kenney-nature/tree_palm.glb', 8, [11, 17], 5, 48],
-    ['kkyqr/palm_tree.glb', 9, [12, 19], 4, 60],
-    ['kkyqr/seafront_apartment_building.glb', 16, [34, 46], 3, 77, 1.57],
-    ['kkyqr/street_shop_1.glb', 7, [26, 34], 3, 77, 1.57],
-    ['kkyqr/street_light.glb', 6.5, [9.6, 9.6], 5, 45],
-    ['kenney-nature/rock_largeA.glb', 1.4, [13, 19], 3, 77],
+    ['kenney-nature/tree_palm.glb', 8, [11, 17], 7],
+    ['kkyqr/palm_tree.glb', 9, [12, 19], 6],
+    ['kkyqr/seafront_apartment_building.glb', 16, [34, 46], 4, 1.57],
+    ['kkyqr/street_shop_1.glb', 7, [25, 33], 5, 1.57],
+    ['kkyqr/industrial_warehouse_1.glb', 9, [32, 44], 3, 1.57],
+    ['kenney-commercial/building-i.glb', 14, [40, 52], 3],
+    ['kenney-commercial/building-g.glb', 16, [44, 56], 3],
+    ['kkyqr/street_light.glb', 6.5, [9.6, 9.6], 8],
+    ['kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 5],
+    ['kenney-roads/sign-highway.glb', 7, [11, 11], 3],
+    ['kenney-nature/rock_largeA.glb', 1.6, [12, 18], 4],
+    ['kkyqr/flag_pole.glb', 10, [12, 12], 3],
   ],
   apex: [
-    ['kkyqr/grandstand_with_spectators.glb', 9, [26, 26], 4, 60, 1.57],
-    ['kkyqr/service_tent.glb', 4.5, [16, 20], 3, 77, 1.57],
-    ['kkyqr/floodlight_tower.glb', 18, [15.5, 15.5], 3, 77],
-    ['kkyqr/flag_pole.glb', 10, [11, 11], 4, 57],
-    ['kkyqr/industrial_warehouse_1.glb', 9, [34, 44], 2, 116, 1.57],
-    ['kenney-nature/tree_pineDefaultA.glb', 7, [13, 20], 4, 60],
-    ['kenney-nature/tent_detailedOpen.glb', 3.2, [12, 16], 2, 116],
+    ['kkyqr/grandstand_with_spectators.glb', 9, [25, 25], 5, 1.57],
+    ['kkyqr/floodlight_tower.glb', 18, [15.5, 15.5], 6],
+    ['kkyqr/flag_pole.glb', 10, [11, 11], 6],
+    ['kkyqr/service_tent.glb', 4.5, [16, 20], 5, 1.57],
+    ['kkyqr/industrial_warehouse_1.glb', 9, [34, 44], 3, 1.57],
+    ['kenney-nature/tree_pineDefaultA.glb', 7.5, [13, 20], 6],
+    ['kenney-nature/tent_detailedOpen.glb', 3.2, [12, 16], 3],
+    ['kkyqr/street_light.glb', 6.5, [9.6, 9.6], 6],
   ],
 };
-
-function crowdTexture() {
-  return makeCanvas(256, 128, (g, w, h) => {
-    g.fillStyle = '#241a10'; g.fillRect(0, 0, w, h);
-    const cols = ['#ffd54a', '#ff3b5c', '#f8fafc', '#38bdf8', '#ff7a18', '#7cff3f'];
-    for (let i = 0; i < 2600; i++) {
-      g.fillStyle = cols[Math.floor(Math.random() * cols.length)];
-      g.globalAlpha = 0.35 + Math.random() * 0.6;
-      g.fillRect(Math.random() * w, Math.random() * h, 3, 4);
-    }
-    g.globalAlpha = 1;
-  });
-}
 
 function synthSunTexture() {
   const tex = makeCanvas(256, 256, (g, w, h) => {
@@ -866,7 +866,14 @@ export class Race3D {
       return false;
     }
     this.resetRun();
-    this.loadSceneryModels(); // 异步补景物模型，缺文件自动跳过，不阻塞开局
+    // 景物只靠模型包：等模型加载完再揭晓场景（上限 6 秒，超时先开局后补），
+    // 避免开局赛道两侧空无一物、景物中途弹出。首题面板已预渲染不受影响。
+    this.dom.loadingFill.style.width = '92%';
+    await Promise.race([
+      this.loadSceneryModels(),
+      new Promise((r) => setTimeout(r, 6000)),
+    ]);
+    if (this.disposed) return false;
     this.dom.loading.classList.add('hidden');
     this.showBanner(`🏁 ${this.theme.name}`, 'ramp');
     this.lastTime = performance.now();
@@ -887,9 +894,9 @@ export class Race3D {
   }
 
   /** 加载 CC0 路侧景物模型（assets/models/scenery/，Tanis 上传）。
-   *  按 manifest.json 清单加载：未上传的模型不请求，现有程序化景物照常显示，
-   *  不产生控制台错误。模型按目标高度归一化、贴地、边缘保持 |x|>=9.8
-   *  （护栏 6.9 / 斜坡外缘 7.0 之外），加入 props 回收循环。 */
+   *  赛道景物只用模型包（程序化景物已移除）。按 manifest.json 清单加载：
+   *  未上传的模型不请求、不产生控制台错误。模型按目标高度归一化、贴地、
+   *  边缘保持 |x|>=9.8（护栏 6.9 / 斜坡外缘 7.0 之外），加入回收循环。 */
   async loadSceneryModels() {
     const list = SCENERY_MODELS[this.theme.props] || [];
     if (!list.length) return;
@@ -903,7 +910,8 @@ export class Race3D {
     } catch { return; }
     if (!uploaded.size) return;
     const loader = new GLTFLoader();
-    for (const [rel, targetH, xRange, perSide, spacing, rotY = 0] of list) {
+    for (const [rel, targetH, xRange, perSide, rotY = 0] of list) {
+      const spacing = 380 / perSide; // 按回收跨度均分，全程无空档
       if (this.disposed) return;
       if (!uploaded.has(rel)) continue;
       const url = SCENERY_BASE + rel;
@@ -950,7 +958,9 @@ export class Race3D {
               12 - i * spacing - (side > 0 ? spacing * 0.5 : 0) - Math.random() * 6,
             );
             wrap.rotation.y = rotY + (side > 0 ? Math.PI : 0) + (Math.random() - 0.5) * 0.3;
-            wrap.userData.factor = 0.97;
+            wrap.userData.span = 380;
+            // 远景排视差更慢，近景与路面同速
+            wrap.userData.factor = clamp(1 - Math.max(0, xRange[0] - 10) * 0.0022, 0.9, 1);
             this.scene.add(wrap);
             this.props.push(wrap);
           }
@@ -1113,314 +1123,10 @@ export class Race3D {
     }
     this.railSegLen = SEG; this.railSegCount = COUNT;
 
-    // 路灯（交替两侧回收）
-    this.lamps = [];
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x232838, metalness: 0.85, roughness: 0.35 });
-    const lampHeadMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: this.theme.lamp, emissiveIntensity: 3 });
-    for (let i = 0; i < 16; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const lamp = new THREE.Group();
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 6.4, 10), poleMat);
-      pole.position.y = 3.2;
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.09, 0.09), poleMat);
-      arm.position.set(-side * 1.05, 6.35, 0);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.09, 0.3), lampHeadMat);
-      head.position.set(-side * 2.0, 6.3, 0);
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: this.glowTex, color: this.theme.lamp, transparent: true, opacity: 0.55,
-        blending: THREE.AdditiveBlending, depthWrite: false,
-      }));
-      glow.scale.setScalar(3.4);
-      glow.position.copy(head.position);
-      lamp.add(pole, arm, head, glow);
-      lamp.position.set(side * 8.6, 0, 10 - i * 21);
-      scene.add(lamp);
-      this.lamps.push(lamp);
-    }
-
-    // 龙门架
-    this.gantries = [];
-    const gantryMat = new THREE.MeshStandardMaterial({ color: 0x1c2030, metalness: 0.8, roughness: 0.4 });
-    const gantryGlow = new THREE.MeshStandardMaterial({ color: 0x0a0a12, emissive: this.theme.gantry, emissiveIntensity: 2.2 });
-    for (let i = 0; i < 4; i++) {
-      const g = new THREE.Group();
-      for (const sx of [-7.6, 7.6]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 6.8, 0.32), gantryMat);
-        leg.position.set(sx, 3.4, 0);
-        g.add(leg);
-      }
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.5, 0.4), gantryMat);
-      beam.position.y = 6.7;
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.12, 0.12), gantryGlow);
-      strip.position.set(0, 6.38, 0.18);
-      g.add(beam, strip);
-      g.position.z = -60 - i * 95;
-      scene.add(g);
-      this.gantries.push(g);
-    }
-
-    // 赛区专属路侧景物（回收循环，userData.factor 为视差速度系数）
+    // 路侧景物：只用 CC0 模型包（loadSceneryModels 异步加载后加入 props
+    // 回收循环）。程序化楼群/峭壁/松林/集装箱/桥塔/看台/远山/路灯/龙门架
+    // 已按 Tanis 要求移除；天空、雾、灯光、路面、护栏与区域配色保留。
     this.props = [];
-    const addProp = (obj, factor = 1) => {
-      obj.userData.factor = factor;
-      scene.add(obj);
-      this.props.push(obj);
-      return obj;
-    };
-    const kind = this.theme.props;
-    if (kind === 'street' || kind === 'cyber') {
-      // 楼群：街头商铺楼（矮、暖窗）/ 赛博摩天楼（高、霓虹窗）
-      const texA = buildingTexture(kind === 'cyber' ? 320 : 200);
-      const texB = buildingTexture(kind === 'cyber' ? 190 : 320);
-      const texC = buildingTexture(45);
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x0a0c18, roughness: 0.9 });
-      const signCols = kind === 'cyber'
-        ? [0xff2bd6, 0x00e5ff, 0xa855f7] : [0x35d6ff, 0xff4081, 0xffd54a, 0x38ff7a];
-      for (let i = 0; i < 44; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const w = 9 + Math.random() * 10;
-        const h = kind === 'cyber' ? 26 + Math.random() * 55 : 11 + Math.random() * 24;
-        const d = 9 + Math.random() * 8;
-        const tex = [texA, texB, texC][i % 3];
-        const wall = new THREE.MeshStandardMaterial({
-          map: tex, emissive: 0xffffff, emissiveMap: tex,
-          emissiveIntensity: kind === 'cyber' ? 0.85 : 0.55, roughness: 0.9,
-        });
-        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
-          [wall, wall, roofMat, roofMat, wall, wall]);
-        const grp = new THREE.Group();
-        grp.add(b);
-        // 竖向霓虹灯牌（街头）/ 全息光柱（赛博）
-        if (kind === 'street' && i % 2 === 0) {
-          const sign = new THREE.Mesh(
-            new THREE.BoxGeometry(0.35, 3.2 + Math.random() * 2.4, 1.1),
-            new THREE.MeshStandardMaterial({
-              color: 0x0a0a12, emissive: signCols[i % signCols.length], emissiveIntensity: 2.4,
-            }),
-          );
-          sign.position.set(-side * (w / 2 + 0.4), h * 0.32, 0);
-          grp.add(sign);
-        }
-        if (kind === 'cyber' && i % 3 === 0) {
-          const pillar = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.55, 0.9, 90, 10, 1, true),
-            new THREE.MeshBasicMaterial({
-              color: signCols[i % signCols.length], transparent: true, opacity: 0.16,
-              blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-            }),
-          );
-          pillar.position.y = h + 40;
-          grp.add(pillar);
-        }
-        grp.position.set(
-          side * (kind === 'cyber' ? 34 + Math.random() * 28 : 30 + Math.random() * 24),
-          h / 2 - 0.1, 16 - Math.floor(i / 2) * 17 - Math.random() * 8,
-        );
-        addProp(grp, 0.92);
-      }
-    } else if (kind === 'canyon') {
-      // 峡谷峭壁 + 松林
-      const rockMat = new THREE.MeshStandardMaterial({ color: 0x1d3a2e, roughness: 1, flatShading: true });
-      const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x2a4a34, roughness: 1, flatShading: true });
-      for (let i = 0; i < 36; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const h = 16 + Math.random() * 30;
-        const radius = 11 + Math.random() * 12;
-        const cliff = new THREE.Mesh(
-          new THREE.ConeGeometry(radius, h, 6),
-          i % 2 ? rockMat : rockMat2,
-        );
-        cliff.rotation.y = Math.random() * Math.PI;
-        cliff.scale.z = 1.7;
-        // 山脚绝不侵入赛道：圆锥底半径 + z 拉伸 + 随机旋转后的实际横向
-        // 半径可达 radius*1.7，必须按它反推中心位置。路面半宽 6.3、护栏
-        // 6.9、斜坡外缘 7.0，山脚边缘保持 |x| >= 9.5（留足余量）。
-        const xExtent = radius * Math.hypot(
-          Math.cos(cliff.rotation.y), 1.7 * Math.sin(cliff.rotation.y),
-        );
-        const edgeX = 9.5 + Math.random() * 7;
-        cliff.position.set(side * (edgeX + xExtent), h / 2 - 1.5,
-          14 - Math.floor(i / 2) * 19 - Math.random() * 8);
-        addProp(cliff, 0.95);
-      }
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 1 });
-      const pineMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.95, flatShading: true });
-      const pineMat2 = new THREE.MeshStandardMaterial({ color: 0x1d6b3a, roughness: 0.95, flatShading: true });
-      for (let i = 0; i < 56; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const tree = new THREE.Group();
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7), trunkMat);
-        trunk.position.y = 0.8;
-        tree.add(trunk);
-        const tiers = 3;
-        for (let t = 0; t < tiers; t++) {
-          const cone = new THREE.Mesh(
-            new THREE.ConeGeometry(1.5 - t * 0.38, 2.1, 8), t % 2 ? pineMat : pineMat2,
-          );
-          cone.position.y = 2.0 + t * 1.25;
-          tree.add(cone);
-        }
-        const s = 0.9 + Math.random() * 1.1;
-        tree.scale.setScalar(s);
-        // 树冠最大半径 1.5*2.0=3，中心 >=12.5 保证树冠边缘 |x| >= 9.5
-        tree.position.set(side * (12.5 + Math.random() * 9), 0,
-          12 - Math.floor(i / 2) * 13 - Math.random() * 7);
-        addProp(tree, 1);
-      }
-      // 萤火微粒
-      const ffGeo = new THREE.BufferGeometry();
-      const ffPos = [];
-      for (let i = 0; i < 260; i++) {
-        ffPos.push((Math.random() - 0.5) * 44, 0.4 + Math.random() * 5, -Math.random() * 170);
-      }
-      ffGeo.setAttribute('position', new THREE.Float32BufferAttribute(ffPos, 3));
-      this.fireflies = new THREE.Points(ffGeo, new THREE.PointsMaterial({
-        color: 0xb6ff7a, size: 0.14, transparent: true, opacity: 0.85,
-        blending: THREE.AdditiveBlending, depthWrite: false,
-      }));
-      scene.add(this.fireflies);
-    } else if (kind === 'bay') {
-      // 两侧海面（反光 + 波光条纹）
-      const seaMat = new THREE.MeshStandardMaterial({
-        color: 0x0a2a4d, roughness: 0.18, metalness: 0.75,
-        emissive: 0x0a2a4d, emissiveIntensity: 0.35,
-      });
-      for (const sx of [-1, 1]) {
-        const sea = new THREE.Mesh(new THREE.PlaneGeometry(150, 340), seaMat);
-        sea.rotation.x = -Math.PI / 2;
-        sea.position.set(sx * 88, -0.35, -140);
-        scene.add(sea);
-      }
-      // 港区集装箱堆 + 龙门吊剪影
-      const boxCols = [0xc23b2e, 0x2e6fc2, 0x2e9e6b, 0xd98a2b, 0x7a4fd8, 0xb8bcc6];
-      const craneMat = new THREE.MeshStandardMaterial({ color: 0x14203a, roughness: 0.8, metalness: 0.5 });
-      for (let i = 0; i < 30; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const grp = new THREE.Group();
-        if (i % 5 === 4) {
-          // 龙门吊：双腿 + 横梁 + 吊臂 + 警示灯
-          for (const lx of [-4.5, 4.5]) {
-            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.5, 15, 0.5), craneMat);
-            leg.position.set(lx, 7.5, 0);
-            grp.add(leg);
-          }
-          const beam = new THREE.Mesh(new THREE.BoxGeometry(17, 0.7, 0.7), craneMat);
-          beam.position.y = 15;
-          const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 2), craneMat);
-          cab.position.set(2.5, 13.6, 0);
-          const warn = new THREE.Mesh(
-            new THREE.SphereGeometry(0.32, 10, 8),
-            new THREE.MeshStandardMaterial({ color: 0x220a00, emissive: 0xff6b35, emissiveIntensity: 3 }),
-          );
-          warn.position.set(0, 15.8, 0);
-          grp.add(beam, cab, warn);
-          grp.position.set(side * 30, 0, 10 - Math.floor(i / 2) * 23);
-        } else {
-          const rows = 1 + Math.floor(Math.random() * 3);
-          for (let r = 0; r < rows; r++) {
-            const box = new THREE.Mesh(
-              new THREE.BoxGeometry(6.2, 2.5, 2.5),
-              new THREE.MeshStandardMaterial({
-                color: boxCols[(i + r) % boxCols.length], roughness: 0.65, metalness: 0.35,
-              }),
-            );
-            box.position.set((Math.random() - 0.5) * 1.2, 1.25 + r * 2.55, (Math.random() - 0.5) * 1.5);
-            grp.add(box);
-          }
-          grp.position.set(side * (19 + Math.random() * 13), 0,
-            12 - Math.floor(i / 2) * 21 - Math.random() * 8);
-          grp.rotation.y = (Math.random() - 0.5) * 0.24;
-        }
-        addProp(grp, 0.96);
-      }
-      // 桥塔 + 拉索（跨海大桥感）
-      const towerMat = new THREE.MeshStandardMaterial({ color: 0x2a3248, roughness: 0.5, metalness: 0.7 });
-      for (let i = 0; i < 5; i++) {
-        const grp = new THREE.Group();
-        for (const sx of [-9.5, 9.5]) {
-          const tower = new THREE.Mesh(new THREE.BoxGeometry(0.8, 21, 0.8), towerMat);
-          tower.position.set(sx, 10.5, 0);
-          grp.add(tower);
-          const cableMat = new THREE.LineBasicMaterial({ color: 0xffc98a, transparent: true, opacity: 0.75 });
-          const pts = [];
-          for (let c = 0; c < 5; c++) {
-            pts.push(new THREE.Vector3(sx, 20.4 - c * 1.6, 0));
-            pts.push(new THREE.Vector3(sx * 0.82, 0.8, (c + 1) * 7.5));
-            pts.push(new THREE.Vector3(sx, 20.4 - c * 1.6, 0));
-            pts.push(new THREE.Vector3(sx * 0.82, 0.8, -(c + 1) * 7.5));
-          }
-          grp.add(new THREE.LineSegments(
-            new THREE.BufferGeometry().setFromPoints(pts), cableMat,
-          ));
-        }
-        grp.position.z = -50 - i * 76;
-        addProp(grp, 1);
-      }
-    } else if (kind === 'apex') {
-      // 殿堂看台（阶梯 + 观众纹理）+ 泛光灯塔 + 黑白格横幅
-      const crowdTex = crowdTexture();
-      crowdTex.wrapS = crowdTex.wrapT = THREE.RepeatWrapping;
-      crowdTex.repeat.set(6, 1);
-      const standMat = new THREE.MeshStandardMaterial({ color: 0x2a2016, roughness: 0.9 });
-      const crowdMat = new THREE.MeshStandardMaterial({
-        map: crowdTex, emissive: 0xffffff, emissiveMap: crowdTex, emissiveIntensity: 0.5, roughness: 0.95,
-      });
-      for (let i = 0; i < 20; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const grp = new THREE.Group();
-        for (let step = 0; step < 4; step++) {
-          const tier = new THREE.Mesh(
-            new THREE.BoxGeometry(3.2, 2.1, 24),
-            step === 3 ? crowdMat : standMat,
-          );
-          tier.position.set(side * step * 3.0, 1.05 + step * 2.0, 0);
-          grp.add(tier);
-        }
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(13, 0.35, 25),
-          new THREE.MeshStandardMaterial({ color: 0x3a2c14, roughness: 0.6, metalness: 0.5 }));
-        roof.position.set(side * 4.5, 10.6, 0);
-        roof.rotation.z = -side * 0.1;
-        grp.add(roof);
-        grp.position.set(side * 21, 0, 8 - Math.floor(i / 2) * 27);
-        addProp(grp, 0.97);
-      }
-      const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c2620, metalness: 0.8, roughness: 0.4 });
-      for (let i = 0; i < 10; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const grp = new THREE.Group();
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 17, 10), poleMat);
-        pole.position.y = 8.5;
-        grp.add(pole);
-        const headBox = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 0.4),
-          new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffe9b0, emissiveIntensity: 2.6 }));
-        headBox.position.set(-side * 0.8, 17.2, 0);
-        headBox.rotation.z = side * 0.35;
-        grp.add(headBox);
-        const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: this.glowTex, color: 0xffd54a, transparent: true, opacity: 0.65,
-          blending: THREE.AdditiveBlending, depthWrite: false,
-        }));
-        glow.scale.setScalar(9);
-        glow.position.copy(headBox.position);
-        grp.add(glow);
-        grp.position.set(side * 15.5, 0, 6 - Math.floor(i / 2) * 52);
-        addProp(grp, 1);
-      }
-    }
-
-    // 远山剪影（峡谷/赛博保留，殿堂低矮丘陵）
-    this.mountains = [];
-    const mMat = new THREE.MeshBasicMaterial({ color: this.theme.mountain, fog: false });
-    for (let i = 0; i < 10; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const h = (kind === 'apex' ? 16 : 34) + Math.random() * 34;
-      const m = new THREE.Mesh(new THREE.ConeGeometry(46 + Math.random() * 30, h, 5), mMat);
-      m.position.set(side * (100 + Math.random() * 60), h / 2 - 2, -40 - i * 55);
-      m.rotation.y = Math.random() * Math.PI;
-      scene.add(m);
-      this.mountains.push(m);
-    }
-
 
     // 速度线粒子
     const lineCount = 240;
@@ -1474,7 +1180,7 @@ export class Race3D {
     const materials = { flameOuter, flameInner, flameShock };
     let model;
     if (this.ctx.car.modelId === 'golden-rex') {
-      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=25');
+      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=26');
       model = buildGoldenRexModel();
     } else {
       const loader = GLB_LOADERS[this.ctx.car.modelId] || loadPaganiZondaRModel;
@@ -1831,19 +1537,31 @@ export class Race3D {
   }
 
   startFlight(rolls, side) {
+    const duration = rolls >= 2 ? 2.05 : 1.55;
+    const bank = Math.atan(rampBankSlope(1, RAMP_CAR_U));
+    // 起飞瞬间角速度承接爬坡末端坡面拧倾速率：bank 对爬坡进度 p 的导数
+    // ≈1.24 rad，p 的推进速率 = 世界速度/坡长。换算为缓动起点导数 s0，
+    // 使 rollEase'(0) 恰好给出该角速度，角度从离地第一帧就连续变化。
+    const world = worldSpeedFor(this.speed, this.spec);
+    const launchRollRate = clamp(1.24 * world / RAMP_LENGTH, 1.7, 3.2); // rad/s
+    const rollS0 = clamp(
+      launchRollRate * duration / (Math.PI * 2 * rolls - bank), 0.3, 0.8,
+    );
     this.flight = {
       t: 0,
-      duration: rolls >= 2 ? 2.05 : 1.55,
+      duration,
       rolls,
       side,
       peak: rolls >= 2 ? 6.4 : 5.2,
       startX: side * RAMP_CAR_X,
       endX: side * 2.6, // 落在外侧车道内缘，落地后再渐进回正中道（不瞬移）
       launchY: rampHeight(1, RAMP_CAR_U),
-      bank: Math.atan(rampBankSlope(1, RAMP_CAR_U)), // 起飞时已被坡面拧倾的角度
+      bank, // 起飞时已被坡面拧倾的角度
+      rollS0,
       launchPitch: -Math.atan(rampPitchSlope(1, RAMP_CAR_U)), // 起飞俯仰与坡面出口一致
     };
-    this.inputHeld = true;
+    // 空中不锁答题：点击必须有反应。答对/答错的速度变化只影响世界滚动，
+    // 飞行轨迹按时间推进，落地物理不受影响；新斜坡只记 pending 落地后生成。
     this.nitroTime = Math.max(this.nitroTime, 0.8);
     this.showBanner(rolls >= 2 ? '🌪️ 空中 720° 双翻滚！！' : '🌀 空中 360° 翻滚！', 'ramp');
     if (typeof this.ctx.audio.raceLaunch === 'function') this.ctx.audio.raceLaunch();
@@ -1895,18 +1613,9 @@ export class Race3D {
       if (obj.position.z > backZ) obj.position.z -= span;
     };
     for (const seg of this.railSegments) recycle(seg, this.railSegLen * this.railSegCount, 24);
-    for (const lamp of this.lamps) recycle(lamp, 16 * 21, 24);
-    for (const g of this.gantries) recycle(g, 4 * 95, 30);
     for (const prop of this.props) {
       prop.position.z += world * (prop.userData.factor || 1) * dt;
-      if (prop.position.z > 40) prop.position.z -= 380;
-    }
-    if (this.fireflies) {
-      this.fireflies.position.z = (this.fireflies.position.z + world * dt) % 170;
-    }
-    for (const m of this.mountains) {
-      m.position.z += world * 0.22 * dt;
-      if (m.position.z > 60) m.position.z -= 10 * 55;
+      if (prop.position.z > 40) prop.position.z -= (prop.userData.span || 380);
     }
 
     // 速度线
@@ -2040,7 +1749,6 @@ export class Race3D {
         if (typeof this.ctx.audio.raceLanding === 'function') {
           this.ctx.audio.raceLanding(f.rolls >= 2 ? 1 : 0.75);
         }
-        this.inputHeld = false;
         const bonus = f.rolls >= 2 ? 220 : 120;
         this.score += bonus;
         this.showBanner(`🎯 完美落地 +${bonus}！`, 'ramp');
@@ -2055,14 +1763,15 @@ export class Race3D {
           const u = (t - peakT) / (1 - peakT);
           this.carY = hermite(u, f.peak, 0, 0, -4.2 * f.duration * (1 - peakT));
         }
-        // 横向：延迟后平滑滑向落点，两端横移速度为 0
-        const slide = smootherstep((t - 0.12) / 0.88);
+        // 横向：短暂延迟后平滑滑向落点，两端横移速度为 0
+        const slide = smootherstep((t - 0.05) / 0.95);
         this.carX = lerp(f.startX, f.endX, slide);
-        // 翻滚：smootherstep 使角速度在触地时衰减到 0，不硬停
-        const rollEase = smootherstep(t);
-        const rollZ = f.side * (f.bank + (Math.PI * 2 * f.rolls - f.bank) * rollEase);
+        // 翻滚：rollEase 起点导数 >0，离地即转（无角度冻结死区）；
+        // 终点导数 0，角速度在触地时衰减到 0，不硬停
+        const rollZ = f.side * (f.bank
+          + (Math.PI * 2 * f.rolls - f.bank) * rollEase(t, f.rollS0));
         // 俯仰：起飞上扬 → 下降低头 → 触地前拉平（flare），触地保留小角度交给悬挂振荡
-        const pitchX = f.launchPitch * (1 - smootherstep(t / 0.4))
+        const pitchX = f.launchPitch * (1 - rollEase(t / 0.4, 0.7))
           + 0.17 * smootherstep((t - 0.5) / 0.42)
           - 0.12 * smootherstep((t - 0.88) / 0.12);
         // 横摆：朝落点方向轻微指向，触地时回正
