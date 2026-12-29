@@ -261,76 +261,83 @@ const ZONE_THEMES_3D = {
 /* 来源：Kenney (kenney.nl, CC0) + kkyqr (itch.io, CC0)，清单见汇报。   */
 /* ------------------------------------------------------------------ */
 
-const SCENERY_BASE = './assets/models/scenery/';
-// [相对路径, 目标高度(m), 中心距赛道中心 |x| 范围, 每侧数量, 旋转Y]
-// 2026-12-29 起赛道景物只用 CC0 模型包搭建（Tanis 要求去掉程序化模型）：
-// 程序化楼群/峭壁/松林/集装箱/桥塔/看台/远山/路灯/龙门架全部移除，
-// 只保留天空、雾、灯光、路面、护栏等赛道本体与区域配色。密度较首版
-// 提高约一倍并加远景排（高楼/崖壁），间距按 380 回收跨度均分。
-// 包里没有的元素：湾岸海面/桥塔/集装箱/龙门吊（以仓库/商店/公寓近似港区）、
-// 霓虹招牌（以建筑本体+区域灯光保留氛围）、龙门架（以高速牌近似）。
+const SCENERY_BASE = './assets/models/';
+// [相对路径, 目标高度(m), 中心距赛道中心 |x| 范围, 每侧数量, 旋转Y, 按宽度缩放]
+// 2026-12-29 景物升级：主体换 Quaternius CC0 正常面数模型（scenery2/，
+// Tanis 上传，树 1.6k-10k 面、建筑 18k-45k 面），Kenney/kkyqr 低模只保留
+// 小道具（路灯/红绿灯/高速牌/旗杆/泛光灯塔/看台/帐篷/棕榈/信号塔）。
+// 建筑实例面数高，数量刻意压低（远景排只用 Small/Medium），靠间距+小道具
+// 填空档；边缘保持 |x|>=9.8。RockPath 是扁平石板，按宽度缩放作崖基石台。
+const S2N = 'scenery2/nature/', S2C = 'scenery2/city/';
 const SCENERY_MODELS = {
   street: [
-    ['kenney-commercial/building-skyscraper-a.glb', 34, [30, 46], 4],
-    ['kenney-commercial/building-skyscraper-c.glb', 28, [28, 42], 4],
-    ['kenney-commercial/building-g.glb', 16, [21, 30], 6],
-    ['kenney-commercial/building-i.glb', 14, [20, 28], 6],
-    ['kenney-commercial/low-detail-building-wide-a.glb', 18, [42, 58], 4],
-    ['kkyqr/street_shop_1.glb', 7, [24, 32], 4, 1.57],
-    ['kkyqr/seafront_apartment_building.glb', 15, [36, 48], 3, 1.57],
-    ['kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 8],
-    ['kkyqr/street_light.glb', 6.5, [9.6, 9.6], 6],
-    ['kenney-roads/traffic-light.glb', 5.2, [9.8, 9.8], 3],
-    ['kenney-roads/sign-highway.glb', 7, [11, 11], 3],
+    [S2C + 'Building_Large_2.glb', 38, [34, 44], 1],
+    [S2C + 'Building_Medium_2_001.glb', 30, [30, 40], 2],
+    [S2C + 'Building_Small_1.glb', 22, [26, 34], 3],
+    [S2C + 'Building_Small_1.glb', 26, [46, 60], 2],
+    [S2C + 'Building_Medium_2_001.glb', 34, [50, 64], 2],
+    [S2N + 'CommonTree_1.glb', 8, [13, 18], 3],
+    [S2N + 'CommonTree_3.glb', 9, [14, 20], 3],
+    ['scenery/kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 8],
+    ['scenery/kkyqr/street_light.glb', 6.5, [9.6, 9.6], 6],
+    ['scenery/kenney-roads/traffic-light.glb', 5.2, [9.8, 9.8], 3],
+    ['scenery/kenney-roads/sign-highway.glb', 7, [11, 11], 3],
   ],
   cyber: [
-    ['kenney-commercial/building-skyscraper-b.glb', 46, [34, 52], 4],
-    ['kenney-commercial/building-skyscraper-d.glb', 40, [32, 48], 4],
-    ['kenney-commercial/building-skyscraper-e.glb', 52, [38, 56], 3],
-    ['kenney-commercial/building-skyscraper-a.glb', 38, [30, 44], 3],
-    ['kenney-commercial/low-detail-building-c.glb', 30, [48, 68], 5],
-    ['kenney-commercial/low-detail-building-wide-a.glb', 24, [46, 64], 5],
-    ['kenney-commercial/building-g.glb', 18, [24, 34], 4],
-    ['kkyqr/cell_tower.glb', 26, [26, 34], 3],
-    ['kkyqr/floodlight_tower.glb', 17, [15, 15], 5],
-    ['kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 8],
+    [S2C + 'Building_Large_2.glb', 48, [38, 50], 1],
+    [S2C + 'Building_Medium_2_001.glb', 38, [32, 44], 2],
+    [S2C + 'Building_Small_1.glb', 28, [28, 36], 3],
+    [S2C + 'Building_Medium_2_001.glb', 42, [54, 70], 2],
+    [S2C + 'Building_Small_1.glb', 32, [50, 64], 2],
+    ['scenery/kkyqr/cell_tower.glb', 26, [26, 34], 3],
+    ['scenery/kkyqr/floodlight_tower.glb', 17, [15, 15], 5],
+    ['scenery/kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 8],
   ],
   canyon: [
-    ['kenney-nature/cliff_large_rock.glb', 20, [30, 46], 5],
-    ['kkyqr/sandstone_formation.glb', 15, [34, 50], 4],
-    ['kenney-nature/cliff_large_rock.glb', 12, [22, 32], 5],
-    ['kenney-nature/tree_pineDefaultA.glb', 7.5, [12, 20], 8],
-    ['kenney-nature/tree_pineTallC_detailed.glb', 10.5, [14, 24], 6],
-    ['kkyqr/dead_tree.glb', 6, [11, 16], 4],
-    ['kenney-nature/rock_tallA.glb', 6, [12, 18], 5],
-    ['kenney-nature/rock_largeA.glb', 2.2, [11, 16], 4],
-    ['kenney-nature/cactus_tall.glb', 3.4, [10.5, 14], 5],
-    ['kkyqr/wooden_water_tower.glb', 11, [19, 26], 2],
-    ['kenney-nature/tent_detailedOpen.glb', 3.2, [12, 16], 2],
+    [S2N + 'Pine_1.glb', 9, [13, 22], 3],
+    [S2N + 'Pine_2.glb', 10, [14, 24], 3],
+    [S2N + 'Pine_3.glb', 8.5, [12, 20], 3],
+    [S2N + 'Pine_4.glb', 11, [15, 26], 3],
+    [S2N + 'Pine_5.glb', 9.5, [16, 28], 2],
+    [S2N + 'DeadTree_1.glb', 8, [12, 18], 2],
+    [S2N + 'DeadTree_2.glb', 9, [13, 20], 2],
+    [S2N + 'TwistedTree_1.glb', 13, [24, 34], 1],
+    [S2N + 'TwistedTree_3.glb', 12, [26, 36], 1],
+    [S2N + 'Rock_Medium_1.glb', 4.5, [12, 18], 3],
+    [S2N + 'Rock_Medium_2.glb', 3.8, [11, 16], 3],
+    [S2N + 'Rock_Medium_3.glb', 5, [14, 22], 3],
+    [S2N + 'RockPath_Round_Wide.glb', 18, [24, 34], 2, 0, true],
+    [S2N + 'RockPath_Square_Wide.glb', 15, [20, 30], 2, 0, true],
+    [S2N + 'Bush_Common.glb', 1.6, [10.5, 14], 4],
+    ['scenery/kkyqr/wooden_water_tower.glb', 11, [19, 26], 2],
+    ['scenery/kenney-nature/tent_detailedOpen.glb', 3.2, [12, 16], 2],
+    ['scenery/kenney-nature/cactus_tall.glb', 3.4, [10.5, 14], 3],
   ],
   bay: [
-    ['kenney-nature/tree_palm.glb', 8, [11, 17], 7],
-    ['kkyqr/palm_tree.glb', 9, [12, 19], 6],
-    ['kkyqr/seafront_apartment_building.glb', 16, [34, 46], 4, 1.57],
-    ['kkyqr/street_shop_1.glb', 7, [25, 33], 5, 1.57],
-    ['kkyqr/industrial_warehouse_1.glb', 9, [32, 44], 3, 1.57],
-    ['kenney-commercial/building-i.glb', 14, [40, 52], 3],
-    ['kenney-commercial/building-g.glb', 16, [44, 56], 3],
-    ['kkyqr/street_light.glb', 6.5, [9.6, 9.6], 8],
-    ['kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 5],
-    ['kenney-roads/sign-highway.glb', 7, [11, 11], 3],
-    ['kenney-nature/rock_largeA.glb', 1.6, [12, 18], 4],
-    ['kkyqr/flag_pole.glb', 10, [12, 12], 3],
+    ['scenery/kenney-nature/tree_palm.glb', 8, [11, 17], 6],
+    ['scenery/kkyqr/palm_tree.glb', 9, [12, 19], 5],
+    [S2N + 'CommonTree_2.glb', 8.5, [15, 22], 3],
+    [S2N + 'CommonTree_4.glb', 9.5, [16, 24], 3],
+    [S2N + 'CommonTree_5.glb', 8, [14, 20], 2],
+    [S2C + 'Building_Small_1.glb', 20, [34, 46], 2],
+    [S2C + 'Building_Medium_2_001.glb', 26, [44, 58], 1],
+    [S2C + 'Building_Small_1.glb', 24, [52, 66], 2],
+    ['scenery/kkyqr/street_light.glb', 6.5, [9.6, 9.6], 8],
+    ['scenery/kenney-roads/light-curved.glb', 6.5, [9.6, 9.6], 5],
+    ['scenery/kenney-roads/sign-highway.glb', 7, [11, 11], 3],
+    ['scenery/kkyqr/flag_pole.glb', 10, [12, 12], 3],
   ],
   apex: [
-    ['kkyqr/grandstand_with_spectators.glb', 9, [25, 25], 5, 1.57],
-    ['kkyqr/floodlight_tower.glb', 18, [15.5, 15.5], 6],
-    ['kkyqr/flag_pole.glb', 10, [11, 11], 6],
-    ['kkyqr/service_tent.glb', 4.5, [16, 20], 5, 1.57],
-    ['kkyqr/industrial_warehouse_1.glb', 9, [34, 44], 3, 1.57],
-    ['kenney-nature/tree_pineDefaultA.glb', 7.5, [13, 20], 6],
-    ['kenney-nature/tent_detailedOpen.glb', 3.2, [12, 16], 3],
-    ['kkyqr/street_light.glb', 6.5, [9.6, 9.6], 6],
+    ['scenery/kkyqr/grandstand_with_spectators.glb', 9, [25, 25], 5, 1.57],
+    ['scenery/kkyqr/floodlight_tower.glb', 18, [15.5, 15.5], 6],
+    ['scenery/kkyqr/flag_pole.glb', 10, [11, 11], 6],
+    ['scenery/kkyqr/service_tent.glb', 4.5, [16, 20], 5, 1.57],
+    [S2N + 'Pine_2.glb', 10, [16, 24], 3],
+    [S2N + 'Pine_4.glb', 11, [18, 28], 2],
+    [S2N + 'CommonTree_1.glb', 8.5, [15, 22], 3],
+    [S2N + 'CommonTree_5.glb', 8, [14, 20], 2],
+    ['scenery/kenney-nature/tent_detailedOpen.glb', 3.2, [12, 16], 3],
+    ['scenery/kkyqr/street_light.glb', 6.5, [9.6, 9.6], 6],
   ],
 };
 
@@ -905,12 +912,14 @@ export class Race3D {
     // 把路径填进 manifest 即可激活（或由 Muse 更新 manifest 推送）。
     let uploaded = new Set();
     try {
-      const res = await fetch(SCENERY_BASE + 'manifest.json');
-      if (res.ok) uploaded = new Set((await res.json()).files || []);
+      for (const dir of ['scenery/', 'scenery2/']) {
+        const res = await fetch(SCENERY_BASE + dir + 'manifest.json');
+        if (res.ok) for (const f of (await res.json()).files || []) uploaded.add(dir + f);
+      }
     } catch { return; }
     if (!uploaded.size) return;
     const loader = new GLTFLoader();
-    for (const [rel, targetH, xRange, perSide, rotY = 0] of list) {
+    for (const [rel, targetH, xRange, perSide, rotY = 0, fitWidth = false] of list) {
       const spacing = 380 / perSide; // 按回收跨度均分，全程无空档
       if (this.disposed) return;
       if (!uploaded.has(rel)) continue;
@@ -923,7 +932,7 @@ export class Race3D {
         const box = new THREE.Box3().setFromObject(src);
         const size = box.getSize(new THREE.Vector3());
         if (!size.y || !isFinite(size.y)) continue;
-        const scale = targetH / size.y;
+        const scale = fitWidth ? targetH / Math.max(size.x, size.z) : targetH / size.y;
         const halfW = Math.max(...[rotY - 0.15, rotY, rotY + 0.15].map(
           (a) => size.x * Math.abs(Math.cos(a)) + size.z * Math.abs(Math.sin(a)),
         )) * scale * 0.5;

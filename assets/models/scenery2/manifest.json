@@ -1,0 +1,27 @@
+{
+  "files": [
+    "city/Building_Large_2.glb",
+    "city/Building_Medium_2_001.glb",
+    "city/Building_Small_1.glb",
+    "nature/Bush_Common.glb",
+    "nature/CommonTree_1.glb",
+    "nature/CommonTree_2.glb",
+    "nature/CommonTree_3.glb",
+    "nature/CommonTree_4.glb",
+    "nature/CommonTree_5.glb",
+    "nature/DeadTree_1.glb",
+    "nature/DeadTree_2.glb",
+    "nature/Pine_1.glb",
+    "nature/Pine_2.glb",
+    "nature/Pine_3.glb",
+    "nature/Pine_4.glb",
+    "nature/Pine_5.glb",
+    "nature/RockPath_Round_Wide.glb",
+    "nature/RockPath_Square_Wide.glb",
+    "nature/Rock_Medium_1.glb",
+    "nature/Rock_Medium_2.glb",
+    "nature/Rock_Medium_3.glb",
+    "nature/TwistedTree_1.glb",
+    "nature/TwistedTree_3.glb"
+  ]
+}
