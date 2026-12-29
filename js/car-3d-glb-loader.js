@@ -465,6 +465,12 @@ export async function loadShowroomGlbModel(materials, config) {
 
   const loader = new GLTFLoader();
   const gltf = await loader.loadAsync(config.url);
+  // 隐藏模型自带灯光辉光面等非车体件（如 lights_position 长条辉光面）
+  if (config.hideNodeIncludes?.length) {
+    gltf.scene.traverse((obj) => {
+      if (config.hideNodeIncludes.some((s) => obj.name?.includes(s))) obj.visible = false;
+    });
+  }
   gltf.scene.updateMatrixWorld(true);
 
   // 1. 控制台打印完整节点树与原始包围盒
@@ -514,6 +520,20 @@ export async function loadShowroomGlbModel(materials, config) {
       prefix,
       logTag
     );
+  } else if (Array.isArray(config.wheelNodePatterns) && config.wheelNodePatterns.length) {
+    const groups = config.wheelNodePatterns.map((g) => {
+      const names = [];
+      gltf.scene.traverse((obj) => {
+        if (!obj.name || obj.isMesh) return;
+        if (!g.patterns.some((re) => re.test(obj.name))) return;
+        // 只取最上层匹配节点，避免父子重复 attach
+        let p = obj.parent, nested = false;
+        while (p) { if (g.patterns.some((re) => re.test(p.name || ''))) { nested = true; break; } p = p.parent; }
+        if (!nested) names.push(obj.name);
+      });
+      return { id: g.id, nodeNames: [...new Set(names)] };
+    });
+    wheelSpinGroups = attachNamedWheelGroups(gltf.scene, carRoot, groups, prefix, logTag);
   } else if (namedWheels) {
     console.log(`${logTag} Using named wheel nodes:`, namedWheels.map((w) => w.name));
     wheelSpinGroups.push(...namedWheels);
@@ -1260,6 +1280,60 @@ export function loadFordF150RaptorGlbModel(materials, options = {}) {
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.36, 0),
+    },
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 2026-12-29 儿子清单第一批 12 辆（面数友好）：配置驱动通用加载        */
+/* ------------------------------------------------------------------ */
+
+const STD_WHEELS = ['FL', 'FR', 'BL', 'BR'].map((id) => ({
+  id,
+  patterns: [new RegExp(`^wheel[_]?${id}([._]|$)`, 'i'), new RegExp(`^wheel[_]?${id}_tire$`, 'i')],
+}));
+const BONE_WHEELS = ['FL', 'FR', 'BL', 'BR'].map((id) => ({
+  id,
+  patterns: [new RegExp(`^wheel[_]?${id}([._]|$)`, 'i')],
+}));
+
+export const GENERIC_GLB_CARS = {
+  'peugeot-inception': { url: './assets/models/2023_peugeot_inception_concept.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
+  'mazda-furai': { url: './assets/models/mazda_furai.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS },
+  'ford-gt': { url: './assets/models/2017_ford_gt.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: [{id:'FL',patterns:[/^Wheel_105$/]},{id:'FR',patterns:[/^Wheel[ _]\(1\)_118$/]},{id:'BL',patterns:[/^Rear[ _]Wheels_131$/]},{id:'BR',patterns:[/^Rear[ _]Wheels[ _]\(1\)_144$/]}] },
+  'de-tomaso-p72': { url: './assets/models/de_tomaso_p72.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS },
+  'porsche-918-asphalt': { url: './assets/models/2026_porsche_918_spyder_asphalt_edition.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('rims_wheel'+id+'_UV1_rims'),new RegExp('tires_wheel'+id+'_tire')]})) },
+  'apollo-evo': { url: './assets/models/apollo_project_evo.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS },
+  'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS },
+  'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})) },
+  'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
+  'nilu27': { url: './assets/models/2024_nilu_27_3000th_model.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
+  'jesko-sadairs-spear': { url: './assets/models/koenigsegg_sadairs_spear.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
+  'devel-sixteen': { url: './assets/models/devel_sixteen.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
+};
+
+export function loadGenericGlbModel(materials, modelId, options = {}) {
+  const cfg = GENERIC_GLB_CARS[modelId];
+  if (!cfg) return Promise.reject(new Error(`unknown generic GLB car: ${modelId}`));
+  const accent = options.accentHex ? parseInt(options.accentHex.slice(1), 16) : 0x38bdf8;
+  return loadShowroomGlbModel(materials, {
+    url: options.url || cfg.url,
+    logTag: `[${modelId} GLB]`,
+    rootName: `${modelId}Hypercar`,
+    prefix: modelId.replace(/[^a-zA-Z0-9]/g, ''),
+    targetLength: DEFAULT_TARGET_LENGTH,
+    rotationY: cfg.rotationY,
+    wheelNodePatterns: cfg.wheelNodePatterns,
+    hideNodeIncludes: ['lights_position'],
+    defaultEnvMapIntensity: 0.92,
+    flames: {
+      outerRadius: 0.034, outerLength: 0.6, innerRadius: 0.015, innerLength: 0.36,
+      shockRadius: 0.019, lightColor: accent,
+      nozzleOffsets: (box) => {
+        const x = box.min.x + 0.08;
+        return [new THREE.Vector3(x, 0.3, -0.34), new THREE.Vector3(x, 0.3, 0.34)];
+      },
+      lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.32, 0),
     },
   });
 }

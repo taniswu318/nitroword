@@ -129,6 +129,18 @@ export const MODEL_PAINT_3D = {
     baseHue: 0.60, // 原厂竞速蓝（黄色拉花随之等量偏移保持对比）
     note: '涂装以色相偏移保留原厂蓝黄竞速拉花，点「原厂」恢复',
   },
+  'peugeot-inception': { materials: ['carpaint', 'carpaint_custom01', 'carpaint_custom02', 'carpaint_custom03'], mode: 'replace' },
+  'mazda-furai': { materials: ['Material.001'], mode: 'hue-shift', baseHue: 0 },
+  'ford-gt': { materials: ['GT17_Paint'], mode: 'replace' },
+  'de-tomaso-p72': { materials: ['body'], mode: 'hue-shift', baseHue: 0 },
+  'porsche-918-asphalt': { materials: ['P1car_Mistery_Porsche_carpaint1', 'Internal_CarPaint'], mode: 'replace' },
+  'apollo-evo': { materials: ['Material.001'], mode: 'hue-shift', baseHue: 0 },
+  'ferrari-laferrari': { materials: ['Material.001'], mode: 'hue-shift', baseHue: 0 },
+  'mclaren-w1': { materials: ['Carpaint_Flakes_Ruby'], mode: 'replace' },
+  'ferrari-fxxk-real': { materials: ['carpaint.007', 'carpaint_custom01.005', 'carpaint_custom03.002'], mode: 'replace' },
+  'nilu27': { materials: ['carpaint.002', 'carpaint_custom01.002', 'carpaint_custom02.002'], mode: 'replace' },
+  'jesko-sadairs-spear': { materials: ['carpaint', 'carpaint_custom01', 'carpaint_custom02', 'carpaint_custom03'], mode: 'replace' },
+  'devel-sixteen': { materials: ['carpaint.001', 'carpaint_custom01'], mode: 'replace' },
   'golden-rex': {
     // 程序化模型：材质套件的 bodyPaint 清漆层
     materials: ['__bodyPaint'],

@@ -27,8 +27,10 @@ import {
   loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel,
   loadFordF150RaptorGlbModel,
-} from './car-3d-glb-loader.js?v=11';
-import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=5';
+  loadGenericGlbModel,
+  GENERIC_GLB_CARS,
+} from './car-3d-glb-loader.js?v=12';
+import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=6';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -245,6 +247,90 @@ export const SHOWROOM_MODELS = {
       flameMid: [56, 189, 248],
       flameCore: [239, 246, 255],
     },
+  },
+  'peugeot-inception': {
+    id: 'peugeot-inception', code: 'PEUGEOT INCEPTION // 3D', rarityLabel: '史诗 · 极速 250 km/h',
+    name: '标致 Inception 概念车', accentHex: '#38bdf8', hint: '拖拽 360° 环视标致 Inception 概念车 · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [28, 94, 124], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'mazda-furai': {
+    id: 'mazda-furai', code: 'MAZDA FURAI // 3D', rarityLabel: '史诗 · 极速 290 km/h',
+    name: '马自达 Furai', accentHex: '#dc2626', hint: '拖拽 360° 环视马自达 Furai · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xdc2626, sideFillColor: 0xe2e8f0, flameOuter: [110, 19, 19], flameMid: [220, 38, 38], flameCore: [248, 250, 252] },
+  },
+  'ford-gt': {
+    id: 'ford-gt', code: 'FORD GT // 3D', rarityLabel: '史诗 · 极速 347 km/h',
+    name: '福特 GT', accentHex: '#2563eb', hint: '拖拽 360° 环视福特 GT · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x2563eb, sideFillColor: 0xe2e8f0, flameOuter: [18, 49, 117], flameMid: [37, 99, 235], flameCore: [248, 250, 252] },
+  },
+  'de-tomaso-p72': {
+    id: 'de-tomaso-p72', code: 'DE TOMASO P72 // 3D', rarityLabel: '传奇 · 极速 340 km/h',
+    name: 'De Tomaso P72', accentHex: '#dc2626', hint: '拖拽 360° 环视De Tomaso P72 · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xdc2626, sideFillColor: 0xe2e8f0, flameOuter: [110, 19, 19], flameMid: [220, 38, 38], flameCore: [248, 250, 252] },
+  },
+  'porsche-918-asphalt': {
+    id: 'porsche-918-asphalt', code: 'PORSCHE 918 SPYDER ASPHALT EDITION // 3D', rarityLabel: '传奇 · 极速 345 km/h',
+    name: '保时捷 918 Spyder Asphalt Edition', accentHex: '#38bdf8', hint: '拖拽 360° 环视保时捷 918 Spyder Asphalt Edition · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [28, 94, 124], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'apollo-evo': {
+    id: 'apollo-evo', code: 'APOLLO EVO // 3D', rarityLabel: '传奇 · 极速 335 km/h',
+    name: '阿波罗 EVO', accentHex: '#e2e8f0', hint: '拖拽 360° 环视阿波罗 EVO · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xe2e8f0, sideFillColor: 0xe2e8f0, flameOuter: [113, 116, 120], flameMid: [226, 232, 240], flameCore: [248, 250, 252] },
+  },
+  'ferrari-laferrari': {
+    id: 'ferrari-laferrari', code: 'FERRARI LAFERRARI // 3D', rarityLabel: '传奇 · 极速 350 km/h',
+    name: '法拉利 LaFerrari', accentHex: '#dc2626', hint: '拖拽 360° 环视法拉利 LaFerrari · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xdc2626, sideFillColor: 0xe2e8f0, flameOuter: [110, 19, 19], flameMid: [220, 38, 38], flameCore: [248, 250, 252] },
+  },
+  'mclaren-w1': {
+    id: 'mclaren-w1', code: 'MCLAREN W1 // 3D', rarityLabel: '传奇 · 极速 350 km/h',
+    name: '迈凯伦 W1', accentHex: '#f97316', hint: '拖拽 360° 环视迈凯伦 W1 · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xf97316, sideFillColor: 0xe2e8f0, flameOuter: [124, 57, 11], flameMid: [249, 115, 22], flameCore: [248, 250, 252] },
+  },
+  'ferrari-fxxk-real': {
+    id: 'ferrari-fxxk-real', code: 'FERRARI FXX K // 3D', rarityLabel: '传奇 · 极速 350 km/h',
+    name: '法拉利 FXX K', accentHex: '#dc2626', hint: '拖拽 360° 环视法拉利 FXX K · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xdc2626, sideFillColor: 0xe2e8f0, flameOuter: [110, 19, 19], flameMid: [220, 38, 38], flameCore: [248, 250, 252] },
+  },
+  'nilu27': {
+    id: 'nilu27', code: 'NILU27 NILU // 3D', rarityLabel: '传奇 · 极速 400 km/h',
+    name: 'Nilu27', accentHex: '#f8fafc', hint: '拖拽 360° 环视Nilu27 · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xf8fafc, sideFillColor: 0xe2e8f0, flameOuter: [124, 125, 126], flameMid: [248, 250, 252], flameCore: [248, 250, 252] },
+  },
+  'jesko-sadairs-spear': {
+    id: 'jesko-sadairs-spear', code: 'KOENIGSEGG JESKO SADAIR\'S SPEAR // 3D', rarityLabel: '传奇 · 极速 360 km/h',
+    name: '柯尼塞格 Jesko Sadair\'s Spear', accentHex: '#d97706', hint: '拖拽 360° 环视柯尼塞格 Jesko Sadair\'s Spear · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xd97706, sideFillColor: 0xe2e8f0, flameOuter: [108, 59, 3], flameMid: [217, 119, 6], flameCore: [248, 250, 252] },
+  },
+  'devel-sixteen': {
+    id: 'devel-sixteen', code: 'DEVEL SIXTEEN // 3D', rarityLabel: '传奇 · 极速 560 km/h',
+    name: 'Devel Sixteen', accentHex: '#e2e8f0', hint: '拖拽 360° 环视Devel Sixteen · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xe2e8f0, sideFillColor: 0xe2e8f0, flameOuter: [113, 116, 120], flameMid: [226, 232, 240], flameCore: [248, 250, 252] },
   },
   'golden-rex': {
     id: 'golden-rex',
@@ -2011,6 +2097,7 @@ export class HypercarGarage3D {
     if (modelId === 'ford-mustang-gt') return loadFordMustangGtGlbModel(this.materials);
     if (modelId === 'dodge-challenger-demon') return loadDodgeChallengerDemonGlbModel(this.materials);
     if (modelId === 'ford-f150-raptor') return loadFordF150RaptorGlbModel(this.materials);
+    if (GENERIC_GLB_CARS[modelId]) return loadGenericGlbModel(this.materials, modelId, { accentHex: SHOWROOM_MODELS[modelId]?.accentHex });
     return loadPaganiZondaRModel(this.materials);
   }
 

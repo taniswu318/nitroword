@@ -20,9 +20,9 @@ import {
   loadNioEp9GlbModel, loadPaganiZondaRModel, loadJeskoAttackGlbModel,
   loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
-  loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel,
-} from './car-3d-glb-loader.js?v=11';
-import { Car3DCustomizer } from './car-3d-paint.js?v=5';
+  loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
+} from './car-3d-glb-loader.js?v=12';
+import { Car3DCustomizer } from './car-3d-paint.js?v=6';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -68,7 +68,20 @@ const CAR_SPECS_3D = {
   'ford-mustang-gt': { topSpeed: 240, engine: 'v8na', gears: 5 },
   'dodge-challenger-demon': { topSpeed: 270, engine: 'v8sc', gears: 8 },
   'ford-f150-raptor': { topSpeed: 172, engine: 'v6tt', gears: 10 },
+  'peugeot-inception': { topSpeed: 250, engine: 'electric', gears: 1 },
+  'mazda-furai': { topSpeed: 290, engine: 'rotary', gears: 6 },
+  'ford-gt': { topSpeed: 347, engine: 'v6tt', gears: 7 },
+  'de-tomaso-p72': { topSpeed: 340, engine: 'v8sc', gears: 6 },
+  'porsche-918-asphalt': { topSpeed: 345, engine: 'v8', gears: 7 },
+  'apollo-evo': { topSpeed: 335, engine: 'v12', gears: 6 },
+  'ferrari-laferrari': { topSpeed: 350, engine: 'v12', gears: 7 },
+  'mclaren-w1': { topSpeed: 350, engine: 'v8', gears: 8 },
+  'ferrari-fxxk-real': { topSpeed: 350, engine: 'v12', gears: 7 },
+  'nilu27': { topSpeed: 400, engine: 'v12', gears: 7 },
+  'jesko-sadairs-spear': { topSpeed: 360, engine: 'v8', gears: 9 },
+  'devel-sixteen': { topSpeed: 560, engine: 'v16', gears: 8 },
 };
+for (const id of Object.keys(GENERIC_GLB_CARS)) GLB_LOADERS[id] = (m) => loadGenericGlbModel(m, id);
 /** 连对阶梯占极速的比例（巡航约 47% → 连对 7 触顶真实极速） */
 const COMBO_SPEED_FRACS = [0.472, 0.559, 0.646, 0.733, 0.814, 0.894, 0.957, 1];
 
@@ -1190,7 +1203,7 @@ export class Race3D {
     const materials = { flameOuter, flameInner, flameShock };
     let model;
     if (this.ctx.car.modelId === 'golden-rex') {
-      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=30');
+      const { buildGoldenRexModel } = await import('./car-3d-prototype.js?v=32');
       model = buildGoldenRexModel();
     } else {
       const loader = GLB_LOADERS[this.ctx.car.modelId] || loadPaganiZondaRModel;

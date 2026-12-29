@@ -15,9 +15,9 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=24';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=25';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
-import { audio } from './audio.js?v=9';
+import { audio } from './audio.js?v=10';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=24';
@@ -1236,6 +1236,18 @@ const CAR_3D_MODELS = {
   'hw-twinflame': { topSpeed: 240, modelId: 'ford-mustang-gt', credit: 'Ford Mustang GT 模型：Ricy（Sketchfab）· CC-BY 4.0' },
   'hw-boneshaker': { topSpeed: 270, modelId: 'dodge-challenger-demon', credit: 'Dodge Challenger Demon 模型：javadbayat（Sketchfab）· CC-BY 4.0' },
   'us-muscle-pickup': { topSpeed: 172, modelId: 'ford-f150-raptor', credit: 'Ford F-150 Raptor 模型：Galaxy Car Showroom（Sketchfab）· CC-BY 4.0' },
+  'peugeot-inception': { topSpeed: 250, modelId: 'peugeot-inception', credit: 'Peugeot Inception 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'mazda-furai': { topSpeed: 290, modelId: 'mazda-furai', credit: 'Mazda Furai 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'ford-gt': { topSpeed: 347, modelId: 'ford-gt', credit: 'Ford GT 模型：adrianaflak09（Sketchfab）· CC-BY 4.0' },
+  'de-tomaso-p72': { topSpeed: 340, modelId: 'de-tomaso-p72', credit: 'De Tomaso P72 模型：JUST GAME（Sketchfab）· CC-BY 4.0' },
+  'porsche-918-asphalt': { topSpeed: 345, modelId: 'porsche-918-asphalt', credit: 'Porsche 918 Spyder Asphalt Edition 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'apollo-evo': { topSpeed: 335, modelId: 'apollo-evo', credit: 'Apollo EVO 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'ferrari-laferrari': { topSpeed: 350, modelId: 'ferrari-laferrari', credit: 'Ferrari LaFerrari 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'mclaren-w1': { topSpeed: 350, modelId: 'mclaren-w1', credit: 'McLaren W1 模型：Ricy（Sketchfab）· CC-BY 4.0' },
+  'ferrari-fxxk-real': { topSpeed: 350, modelId: 'ferrari-fxxk-real', credit: 'Ferrari FXX K 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'nilu27': { topSpeed: 400, modelId: 'nilu27', credit: 'Nilu27 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'jesko-sadairs-spear': { topSpeed: 360, modelId: 'jesko-sadairs-spear', credit: 'Koenigsegg Jesko Sadair\'s Spear 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'devel-sixteen': { topSpeed: 560, modelId: 'devel-sixteen', credit: 'Devel Sixteen 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
 };
 
 let pendingStart = null; // { mode, stage } 等待 2D/3D 选择
@@ -1252,6 +1264,18 @@ const CAR_3D_MODEL_FILES = {
   'ford-mustang-gt': './assets/models/2005_ford_mustang_gt.glb',
   'dodge-challenger-demon': './assets/models/dodge_challenger_demon__free_model.glb',
   'ford-f150-raptor': './assets/models/2018_ford_f-150_raptor.glb',
+  'peugeot-inception': './assets/models/2023_peugeot_inception_concept.glb',
+  'mazda-furai': './assets/models/mazda_furai.glb',
+  'ford-gt': './assets/models/2017_ford_gt.glb',
+  'de-tomaso-p72': './assets/models/de_tomaso_p72.glb',
+  'porsche-918-asphalt': './assets/models/2026_porsche_918_spyder_asphalt_edition.glb',
+  'apollo-evo': './assets/models/apollo_project_evo.glb',
+  'ferrari-laferrari': './assets/models/ferrari_laferrari.glb',
+  'mclaren-w1': './assets/models/mclaren_w1.glb',
+  'ferrari-fxxk-real': './assets/models/ferrari_fxx-k.glb',
+  'nilu27': './assets/models/2024_nilu_27_3000th_model.glb',
+  'jesko-sadairs-spear': './assets/models/koenigsegg_sadairs_spear.glb',
+  'devel-sixteen': './assets/models/devel_sixteen.glb',
 };
 let race3dPreloadStarted = false;
 /** 后台预加载 race-3d 模块（含 Three.js）与当前座驾 GLB 进 HTTP 缓存。
@@ -1265,7 +1289,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=20'),
+    import('./race-3d.js?v=21'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1622,7 +1646,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=20');
+    const { Race3D } = await import('./race-3d.js?v=21');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2663,7 +2687,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=31')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=32')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

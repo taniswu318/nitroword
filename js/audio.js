@@ -1057,7 +1057,7 @@ export class AudioEngine {
   /* -------------------------------------------------------------- */
 
   /**
-   * 启动持续引擎声。kind: 'v12'|'v8'|'v10'|'flat6'|'v8na'|'v8sc'|'v6tt'|'electric'|'rex'
+   * 启动持续引擎声。kind: 'v12'|'v16'|'rotary'|'v8'|'v10'|'flat6'|'v8na'|'v8sc'|'v6tt'|'electric'|'rex'
    * 燃油车 = 锯齿基频 + 方波谐波 + 正弦次低音 + 排气噪声，经动态低通；
    * 电车 = 高频正弦啸叫 + 三角谐波 + 风噪。转速由 updateRaceEngine 驱动。
    */
@@ -1168,7 +1168,7 @@ export class AudioEngine {
       if (e.noiseGain) e.noiseGain.gain.setTargetAtTime(0.03 + rpm * 0.1, t, 0.1);
       e.out.gain.setTargetAtTime((0.07 + load * 0.1) * duck, t, duck < 1 ? 0.012 : 0.09);
     } else {
-      const base = (e.kind === 'rex' ? 40 : e.kind === 'v8na' ? 42 : e.kind === 'v8' || e.kind === 'v8sc' ? 46 : e.kind === 'v6tt' ? 52 : e.kind === 'flat6' ? 54 : 62) + rpm * (e.kind === 'v8na' ? 132 : e.kind === 'v8' || e.kind === 'v8sc' ? 150 : e.kind === 'v6tt' ? 160 : e.kind === 'flat6' ? 168 : 185);
+      const base = (e.kind === 'v16' ? 68 : e.kind === 'rotary' ? 72 : e.kind === 'rex' ? 40 : e.kind === 'v8na' ? 42 : e.kind === 'v8' || e.kind === 'v8sc' ? 46 : e.kind === 'v6tt' ? 52 : e.kind === 'flat6' ? 54 : 62) + rpm * (e.kind === 'v8na' ? 132 : e.kind === 'v8' || e.kind === 'v8sc' ? 150 : e.kind === 'v6tt' ? 160 : e.kind === 'flat6' ? 168 : 185);
       const mult = e.kind === 'flat6' ? [1, 2, 0.5, 3, 16] : e.kind === 'v8sc' ? [1, 2, 0.5, 3, 25] : e.kind === 'v6tt' ? [1, 2, 0.5, 3, 18] : e.layers.length >= 5 ? [1, 2, 0.5, 3, 4] : [1, 2, 0.5, 3];
       e.layers.forEach((l, i) => l.o.frequency.setTargetAtTime(base * mult[i], t, 0.045));
       e.filter.frequency.setTargetAtTime(520 + rpm * 3400 + load * 700, t, 0.06);
