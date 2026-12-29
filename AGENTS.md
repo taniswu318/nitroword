@@ -6,6 +6,7 @@
    - 位置：`index.html` 中的 `<div class="app-version" id="app-version" aria-label="版本号">...</div>`
    - 格式：`vYYYY.MM.DD-HH:MM:SS`（使用当前本地时间，例如 `v2026.11.29-21:18:45`）
 2. **同步资源缓存参数**：若修改了 `style.css`、`js/main.js` 或其他静态模块，按需递增 `index.html` 及导入语句中的 `?v=` 查询参数，避免浏览器读取旧缓存。
+3. **同步 `version.json`**：其 `version` 字段必须与 `#app-version` 完全一致。页面每分钟及切回前台时以 `cache: no-store` 拉取它，发现更新后在非比赛画面显示「有新版本，点击刷新」横幅；漏更新此文件会让已打开的旧页面永远收不到更新提示。
 
 ## 新增 3D GLB 车模与 2D SVG 规范
 

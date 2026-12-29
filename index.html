@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#090814">
+  <!-- GitHub Pages 固定发送 max-age=600 且不支持自定义响应头；meta 只能辅助，
+       真正的新版本发现靠下方 version.json 的 no-store 轮询。 -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>NitroWord · 极速词力</title>
   <script type="importmap">
   {
@@ -142,7 +147,7 @@
         </div>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.29-21:30:45</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.29-21:44:10</div>
   </section>
 
   <!-- ==================== 3D 极速模式 ==================== -->
@@ -561,6 +566,104 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
+<script>
+/* 新版本检测：独立于 main.js，旧缓存页面只要载入本版 index 即可持续发现后续更新。
+   version.json 用 no-store + 时间戳绕过浏览器缓存；服务器仍是旧版（部署未完成）时
+   版本相同，不会误报。比赛进行中只记录待更新，回到非比赛画面才显示横幅，
+   绝不自动刷新打断答题。 */
+(() => {
+  const currentVersion = (document.getElementById('app-version')?.textContent || '').trim();
+  if (!currentVersion) return;
+  let pendingVersion = '';
+  let banner = null;
+  let lastCheckAt = 0;
+  let checking = false;
+
+  const isRacing = () => {
+    const active = document.querySelector('.screen.active');
+    return active && (active.id === 'screen-race' || active.id === 'screen-race3d');
+  };
+
+  const ensureBanner = () => {
+    if (banner) return banner;
+    banner = document.createElement('button');
+    banner.type = 'button';
+    banner.id = 'version-update-banner';
+    banner.setAttribute('aria-live', 'polite');
+    banner.style.cssText = [
+      'position:fixed', 'left:50%', 'top:calc(12px + env(safe-area-inset-top, 0px))',
+      'transform:translateX(-50%)', 'z-index:9999', 'display:none',
+      'max-width:min(92vw,560px)', 'padding:12px 18px', 'border:2px solid #00e5ff',
+      'border-radius:14px', 'background:rgba(10,10,28,.96)', 'color:#fff',
+      'font:800 15px/1.35 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
+      'box-shadow:0 12px 36px rgba(0,0,0,.55)', 'cursor:pointer', 'text-align:center',
+    ].join(';');
+    banner.addEventListener('click', () => {
+      const url = new URL(window.location.href);
+      url.searchParams.set('_nw', `${pendingVersion}-${Date.now()}`);
+      window.location.replace(url.toString());
+    });
+    document.body.appendChild(banner);
+    return banner;
+  };
+
+  const refreshBanner = () => {
+    if (!pendingVersion) return;
+    const el = ensureBanner();
+    if (isRacing()) {
+      el.style.display = 'none';
+      return;
+    }
+    el.textContent = `🏎️ 有新版本 ${pendingVersion}，点击刷新`;
+    el.style.display = 'block';
+  };
+
+  const checkNow = async (force = false) => {
+    const now = Date.now();
+    if (checking || (!force && now - lastCheckAt < 15000)) return pendingVersion;
+    checking = true;
+    lastCheckAt = now;
+    try {
+      const res = await fetch(`./version.json?_=${now}`, {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache' },
+      });
+      if (!res.ok) return pendingVersion;
+      const data = await res.json();
+      const remoteVersion = String(data?.version || '').trim();
+      // 版本号格式 vYYYY.MM.DD-HH:MM:SS，字典序即时间序。
+      if (remoteVersion && remoteVersion > currentVersion) {
+        pendingVersion = remoteVersion;
+        refreshBanner();
+      }
+    } catch {
+      // 离线或部署间隙静默失败，下个周期再查。
+    } finally {
+      checking = false;
+    }
+    return pendingVersion;
+  };
+
+  // 画面切换后重新判断横幅是否该出现（比赛结束回主页时弹出）。
+  const screenObserver = new MutationObserver(refreshBanner);
+  document.querySelectorAll('.screen').forEach((el) => {
+    screenObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+  });
+  window.__nitroVersionCheck = {
+    currentVersion,
+    checkNow: () => checkNow(true),
+    get pendingVersion() { return pendingVersion; },
+    refreshBanner,
+  };
+  setTimeout(() => checkNow(true), 1200);
+  setInterval(() => { if (!document.hidden) checkNow(); }, 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkNow();
+  });
+  window.addEventListener('focus', () => checkNow());
+  window.addEventListener('pageshow', () => checkNow());
+})();
+</script>
 <script type="module" src="./js/main.js?v=71"></script>
 </body>
 </html>
