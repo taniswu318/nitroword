@@ -15,7 +15,7 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=22';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=23';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
 import { audio } from './audio.js?v=9';
 import { FX } from './fx.js?v=17';
@@ -2663,7 +2663,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=30')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=31')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

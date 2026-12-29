@@ -629,11 +629,25 @@ export async function loadShowroomGlbModel(materials, config) {
 
   // 5. 保留原厂贴图与材质，开启阴影并温和微调 envMapIntensity 融合影棚光影
   const seenMaterials = new Set();
+  const nodeColorRules = config.nodeMaterialColorScaleRules || [];
   carRoot.traverse((obj) => {
     if (!obj.isMesh || !obj.visible) return;
     const cast = isMeshShadowCaster(obj, noCastShadowMaterials);
     obj.castShadow = cast;
     obj.receiveShadow = cast;
+    // 按节点克隆材质压色（如轮组刹车盘与车身共用材质时只压轮组）
+    for (const rule of nodeColorRules) {
+      if (!obj.name.includes(rule.nodeIncludes)) continue;
+      const applyRule = (mat) => {
+        if (!mat || mat.name !== rule.material) return mat;
+        const cloned = mat.clone();
+        if (cloned.color) cloned.color.multiplyScalar(rule.scale);
+        return cloned;
+      };
+      obj.material = Array.isArray(obj.material)
+        ? obj.material.map(applyRule)
+        : applyRule(obj.material);
+    }
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const mat of mats) {
       if (mat && !seenMaterials.has(mat)) {
@@ -1056,12 +1070,21 @@ export function loadLykanHyperSportGlbModel(materials, options = {}) {
       tiled_carbon: 1.0,
       glass: 1.2,
       glass_lens: 1.15,
-      rims: 1.1,
-      rims_colour: 1.1,
+      rims: 0.7,
+      rims_colour: 0.7,
       wheel_neon: 1.2,
       calipers_garage: 1.0,
       tires: 0.62,
     },
+    // Tanis 要求：轮毂白色部分改黑色（保留蓝色霓虹圈 wheel_neon 与轮胎原样）
+    colorScaleRules: {
+      rims: 0.06,
+      rims_colour: 0.06,
+      calipers_garage: 0.08,
+    },
+    nodeMaterialColorScaleRules: [
+      { nodeIncludes: 'wheel', material: 'details_normal', scale: 0.08 },
+    ],
     defaultEnvMapIntensity: 0.92,
     flames: {
       outerRadius: 0.034,

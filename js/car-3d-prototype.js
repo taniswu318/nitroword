@@ -27,7 +27,7 @@ import {
   loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel,
   loadFordF150RaptorGlbModel,
-} from './car-3d-glb-loader.js?v=10';
+} from './car-3d-glb-loader.js?v=11';
 import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=5';
 
 const BASE_STUDIO_LIGHTING = {
