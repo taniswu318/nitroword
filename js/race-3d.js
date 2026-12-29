@@ -1074,14 +1074,22 @@ export class Race3D {
       for (let i = 0; i < 36; i++) {
         const side = i % 2 === 0 ? -1 : 1;
         const h = 16 + Math.random() * 30;
+        const radius = 11 + Math.random() * 12;
         const cliff = new THREE.Mesh(
-          new THREE.ConeGeometry(11 + Math.random() * 12, h, 6),
+          new THREE.ConeGeometry(radius, h, 6),
           i % 2 ? rockMat : rockMat2,
         );
-        cliff.position.set(side * (24 + Math.random() * 20), h / 2 - 1.5,
-          14 - Math.floor(i / 2) * 19 - Math.random() * 8);
         cliff.rotation.y = Math.random() * Math.PI;
         cliff.scale.z = 1.7;
+        // 山脚绝不侵入赛道：圆锥底半径 + z 拉伸 + 随机旋转后的实际横向
+        // 半径可达 radius*1.7，必须按它反推中心位置。路面半宽 6.3、护栏
+        // 6.9、斜坡外缘 7.0，山脚边缘保持 |x| >= 9.5（留足余量）。
+        const xExtent = radius * Math.hypot(
+          Math.cos(cliff.rotation.y), 1.7 * Math.sin(cliff.rotation.y),
+        );
+        const edgeX = 9.5 + Math.random() * 7;
+        cliff.position.set(side * (edgeX + xExtent), h / 2 - 1.5,
+          14 - Math.floor(i / 2) * 19 - Math.random() * 8);
         addProp(cliff, 0.95);
       }
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 1 });
@@ -1103,7 +1111,8 @@ export class Race3D {
         }
         const s = 0.9 + Math.random() * 1.1;
         tree.scale.setScalar(s);
-        tree.position.set(side * (11.5 + Math.random() * 9), 0,
+        // 树冠最大半径 1.5*2.0=3，中心 >=12.5 保证树冠边缘 |x| >= 9.5
+        tree.position.set(side * (12.5 + Math.random() * 9), 0,
           12 - Math.floor(i / 2) * 13 - Math.random() * 7);
         addProp(tree, 1);
       }
