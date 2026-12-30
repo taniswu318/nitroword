@@ -140,7 +140,12 @@ export const MODEL_PAINT_3D = {
   'ferrari-fxxk-real': { materials: ['carpaint.007', 'carpaint_custom01.005', 'carpaint_custom03.002'], mode: 'replace' },
   'nilu27': { materials: ['carpaint.002', 'carpaint_custom01.002', 'carpaint_custom02.002'], mode: 'replace' },
   'jesko-sadairs-spear': { materials: ['carpaint', 'carpaint_custom01', 'carpaint_custom02', 'carpaint_custom03'], mode: 'replace' },
-  'devel-sixteen': { materials: ['carpaint.001', 'carpaint_custom01'], mode: 'replace' },
+  // custom02 是车尾顶盖、custom03 是尾翼嵌件（探针实测），漏掉会留白尾；
+  // carpaint_stickers 是黑色碳纤饰件、details 是排气/灯组，保留不染
+  'devel-sixteen': {
+    materials: ['carpaint.001', 'carpaint_custom01', 'carpaint_custom02', 'carpaint_custom03'],
+    mode: 'replace',
+  },
   // 第二批 5 辆（2026-12-30 洋红探针实测）：
   // Fenomeno Paint 无贴图黄漆；Tourbillon Paint 为浅蓝前/侧身（深蓝后身
   // col_2 与 Coloured 饰条保留双色）；F80 paint 红漆；F1 SG1 整车白漆；
