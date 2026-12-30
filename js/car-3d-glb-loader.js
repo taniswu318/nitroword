@@ -1127,10 +1127,10 @@ export function loadJeskoAttackGlbModel(materials, options = {}) {
       shockRadius: 0.020,
       lightColor: 0x22c55e,
       nozzleOffsets: (box) => {
-        const x = box.min.x + 0.06;
+        const x = box.min.x + 0.14;
         return [
-          new THREE.Vector3(x, 0.55, -0.09),
-          new THREE.Vector3(x, 0.55, 0.09),
+          new THREE.Vector3(x, 0.60, -0.11),
+          new THREE.Vector3(x, 0.60, 0.11),
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.30, 0.52, 0),
@@ -1181,10 +1181,10 @@ export function loadLegoFxxkGlbModel(materials, options = {}) {
       shockRadius: 0.020,
       lightColor: 0xef4444,
       nozzleOffsets: (box) => {
-        const x = box.min.x + 0.10;
+        const x = box.min.x + 0.24;
         return [
-          new THREE.Vector3(x, 0.34, -0.68),
-          new THREE.Vector3(x, 0.34, 0.68),
+          new THREE.Vector3(x, 0.38, -0.64),
+          new THREE.Vector3(x, 0.38, 0.64),
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.30, 0.38, 0),
@@ -1232,10 +1232,10 @@ export function loadLegoSennaGtrGlbModel(materials, options = {}) {
       shockRadius: 0.020,
       lightColor: 0x0ea5e9,
       nozzleOffsets: (box) => {
-        const x = box.min.x + 0.30;
+        const x = box.min.x + 0.42;
         return [
-          new THREE.Vector3(x, 0.30, -0.24),
-          new THREE.Vector3(x, 0.30, 0.24),
+          new THREE.Vector3(x, 0.37, -0.22),
+          new THREE.Vector3(x, 0.37, 0.22),
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.10, 0.30, 0),
@@ -1372,10 +1372,10 @@ export function loadLykanHyperSportGlbModel(materials, options = {}) {
       shockRadius: 0.019,
       lightColor: 0x38bdf8,
       nozzleOffsets: (box) => {
-        const x = box.min.x + 0.08;
+        const x = box.min.x + 0.20;
         return [
-          new THREE.Vector3(x, 0.31, -0.50),
-          new THREE.Vector3(x, 0.31, 0.50),
+          new THREE.Vector3(x, 0.38, -0.46),
+          new THREE.Vector3(x, 0.38, 0.46),
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.32, 0),
@@ -1423,10 +1423,10 @@ export function loadFordMustangGtGlbModel(materials, options = {}) {
       shockRadius: 0.02,
       lightColor: 0xf97316,
       nozzleOffsets: (box) => {
-        const x = box.min.x + 0.16;
+        const x = box.min.x + 0.28;
         return [
-          new THREE.Vector3(x, 0.32, -0.55),
-          new THREE.Vector3(x, 0.32, 0.55),
+          new THREE.Vector3(x, 0.30, -0.55),
+          new THREE.Vector3(x, 0.30, 0.55),
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.3, 0),
@@ -1477,10 +1477,10 @@ export function loadDodgeChallengerDemonGlbModel(materials, options = {}) {
       shockRadius: 0.021,
       lightColor: 0xef4444,
       nozzleOffsets: (box) => {
-        const x = box.min.x + 0.08;
+        const x = box.min.x + 0.22;
         return [
-          new THREE.Vector3(x, 0.23, -0.53),
-          new THREE.Vector3(x, 0.23, 0.53),
+          new THREE.Vector3(x, 0.26, -0.53),
+          new THREE.Vector3(x, 0.26, 0.53),
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.28, 0),
@@ -1531,10 +1531,10 @@ export function loadFordF150RaptorGlbModel(materials, options = {}) {
       shockRadius: 0.022,
       lightColor: 0x38bdf8,
       nozzleOffsets: (box) => {
-        const x = box.min.x + 0.08;
+        const x = box.min.x + 0.20;
         return [
-          new THREE.Vector3(x, 0.32, -0.50),
-          new THREE.Vector3(x, 0.32, 0.50),
+          new THREE.Vector3(x, 0.35, -0.60),
+          new THREE.Vector3(x, 0.35, 0.60),
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.36, 0),
@@ -1557,29 +1557,29 @@ const BONE_WHEELS = ['FL', 'FR', 'BL', 'BR'].map((id) => ({
 
 export const GENERIC_GLB_CARS = {
   'peugeot-inception': { url: './assets/models/2023_peugeot_inception_concept.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [] }, // 纯电无排气
-  'mazda-furai': { url: './assets/models/mazda_furai.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[0.30,-0.07],[0.30,0.07]], },
-  'ford-gt': { url: './assets/models/2017_ford_gt.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: [{id:'FL',patterns:[/^Wheel_105$/]},{id:'FR',patterns:[/^Wheel[ _]\(1\)_118$/]},{id:'BL',patterns:[/^Rear[ _]Wheels_131$/]},{id:'BR',patterns:[/^Rear[ _]Wheels[ _]\(1\)_144$/]}], exhaust: [[0.60,-0.14],[0.60,0.14]], },
-  'de-tomaso-p72': { url: './assets/models/de_tomaso_p72.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[0.27,-0.42],[0.27,0.42]], },
-  'porsche-918-asphalt': { url: './assets/models/2026_porsche_918_spyder_asphalt_edition.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('rims_wheel'+id+'_UV1_rims'),new RegExp('tires_wheel'+id+'_tire')]})), exhaust: [[-1.65,1.00,-0.12],[-1.65,1.00,0.12]] }, // 顶出排气
-  'apollo-evo': { url: './assets/models/apollo_project_evo.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[0.60,-0.11],[0.60,0.11]], },
+  'mazda-furai': { url: './assets/models/mazda_furai.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.20,0.36,-0.07],[-2.20,0.36,0.07]], },
+  'ford-gt': { url: './assets/models/2017_ford_gt.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: [{id:'FL',patterns:[/^Wheel_105$/]},{id:'FR',patterns:[/^Wheel[ _]\(1\)_118$/]},{id:'BL',patterns:[/^Rear[ _]Wheels_131$/]},{id:'BR',patterns:[/^Rear[ _]Wheels[ _]\(1\)_144$/]}], exhaust: [[-2.24,0.65,-0.14],[-2.24,0.65,0.14]], },
+  'de-tomaso-p72': { url: './assets/models/de_tomaso_p72.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.14,0.32,-0.46],[-2.14,0.32,0.46]], },
+  'porsche-918-asphalt': { url: './assets/models/2026_porsche_918_spyder_asphalt_edition.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('rims_wheel'+id+'_UV1_rims'),new RegExp('tires_wheel'+id+'_tire')]})), exhaust: [[-2.02,1.02,-0.12],[-2.02,1.02,0.12]] }, // 顶出排气
+  'apollo-evo': { url: './assets/models/apollo_project_evo.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.20,0.58,-0.11],[-2.20,0.58,0.11]], },
   'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[0.23,-0.65],[0.23,-0.53],[0.23,0.53],[0.23,0.65]], },
-  'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})), exhaust: [[0.57,-0.13],[0.57,0.13]], },
-  'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[0.34,-0.71],[0.34,0.71]], },
-  'nilu27': { url: './assets/models/2024_nilu_27_3000th_model.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.05,0.80,-0.08],[-2.05,0.80,0.08]], },
+  'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})), exhaust: [[-2.24,0.60,-0.13],[-2.24,0.60,0.13]], },
+  'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.14,0.37,-0.66],[-2.14,0.37,0.66]], },
+  'nilu27': { url: './assets/models/2024_nilu_27_3000th_model.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.18,0.82,-0.09],[-2.18,0.82,0.09]], },
   // Jesko Sadair's Spear 轮胎贴图在上传时截断损坏（文件尾缺 47KB），运行时
   // 剔除后材质无 baseColor 变纯白；压黑为橡胶黑。Tanis 用电脑重传完好版后
   // 贴图恢复，此压色对深色胎纹仍成立。
   'jesko-sadairs-spear': {
     url: './assets/models/koenigsegg_sadairs_spear.glb', rotationY: -Math.PI * 0.5,
     wheelNodePatterns: STD_WHEELS, colorScaleRules: { tires: 0.035 },
-    exhaust: [[0.50,-0.09],[0.50,0.09]],
+    exhaust: [[-2.22,0.55,-0.10],[-2.22,0.55,0.10]],
   },
   // Devel Sixteen：儿子要求轮毂除金色部分外改黑（白银轮辐压黑、金色点缀保留）
   'devel-sixteen': {
     url: './assets/models/devel_sixteen.glb', rotationY: -Math.PI * 0.5,
     wheelNodePatterns: STD_WHEELS, goldKeepDarkenMaterials: ['rims.001'],
     nodeMaterialColorScaleRules: [{ nodeIncludes: 'wheel', material: 'details_normal.001', scale: 0.08 }],
-    exhaust: [[0.55,-0.25],[0.55,0.25]], flameRadius: 0.05,
+    exhaust: [[-2.24,0.58,-0.28],[-2.24,0.58,0.28]], flameRadius: 0.05,
   },
   /* 第二批 5 辆（2026-12-30）：替换最后 4 个虚构槽位 + 新增 F80 */
   // Fenomeno 为蒙皮模型：轮网格绑 Wheel_* 骨骼（车头 +Z），卡钳独立骨骼静止
@@ -1592,7 +1592,7 @@ export const GENERIC_GLB_CARS = {
       { id: 'BR', patterns: [/^Wheel[ _]Rear[ _]R/] },
     ],
     noCastShadowMaterials: ['GlassMtl', 'GlassRed'],
-    exhaust: [[0.67,-0.11],[0.67,0.11]],
+    exhaust: [[-2.22,0.73,-0.13],[-2.22,0.73,0.13]],
   },
   // Ddiaz 两台：3DWheel Front/Rear L/R 独立轮组，Calliper 组独立静止（车头 +Z）
   'bugatti-tourbillon': {
@@ -1603,7 +1603,7 @@ export const GENERIC_GLB_CARS = {
       { id: 'BL', patterns: [/^3DWheel[ _]Rear[ _]L$/] },
       { id: 'BR', patterns: [/^3DWheel[ _]Rear[ _]R$/] },
     ],
-    exhaust: [[0.52,-0.12],[0.52,0.12],[0.42,-0.12],[0.42,0.12]],
+    exhaust: [[-2.18,0.48,-0.10],[-2.18,0.48,0.10],[-2.18,0.38,-0.10],[-2.18,0.38,0.10]],
   },
   'pagani-huayra-r-evo': {
     url: './assets/models/2025_pagani_huayra_r_evo_roadster.glb', rotationY: Math.PI * 0.5,
@@ -1613,7 +1613,7 @@ export const GENERIC_GLB_CARS = {
       { id: 'BL', patterns: [/^3DWheel[ _]Rear[ _]L$/] },
       { id: 'BR', patterns: [/^3DWheel[ _]Rear[ _]R$/] },
     ],
-    exhaust: [[0.47,-0.065],[0.47,0.065],[0.38,-0.065],[0.38,0.065]],
+    exhaust: [[-2.24,0.50,-0.065],[-2.24,0.50,0.065],[-2.24,0.41,-0.065],[-2.24,0.41,0.065]],
   },
   // McLaren F1：WHEELS 下散布 polySurface，按象限归组；BREMBO 卡钳静止，
   // BREAKS 刹车盘随轮转；phong1 白胎压黑（车头 +Z）
@@ -1621,7 +1621,7 @@ export const GENERIC_GLB_CARS = {
     url: './assets/models/1993_mclaren_f1.glb', rotationY: Math.PI * 0.5,
     wheelQuadrantNodes: { parentName: 'WHEELS', excludeMaterials: ['BREMBO'] },
     colorScaleRules: { phong1: 0.05 },
-    exhaust: [[0.27,-0.18],[0.27,-0.06],[0.27,0.06],[0.27,0.18]],
+    exhaust: [[-2.16,0.33,-0.20],[-2.16,0.33,-0.07],[-2.16,0.33,0.07],[-2.16,0.33,0.20]],
   },
   // Ferrari F80：车长沿 X、车头 -X，绕 Y 旋 180°；轮件按材质象限归组
   // （RIMM 轮毂 + Wheel1A 轮胎，卡钳 CLAIP/CalliperGloss 不入组静止），
@@ -1637,7 +1637,7 @@ export const GENERIC_GLB_CARS = {
       'Material.002': 0.12,
     },
     hideNodePatterns: [/^polySurface(27|248|260|466|535|678)_RIMM/],
-    exhaust: [[0.48,-0.11],[0.48,0.11]],
+    exhaust: [[-2.20,0.53,-0.11],[-2.20,0.53,0.11]],
   },
 };
 
