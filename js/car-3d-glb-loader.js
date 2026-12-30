@@ -33,23 +33,41 @@ function visibleBox3(root) {
 }
 
 /**
- * 贴图黑底丢弃：个别模型灯组贴图是 RGB 无 alpha、黑底圆灯
- * （LaFerrari chassis_rear_lights__0），不透明材质渲染成黑色正方形。
- * 对指定材质在 map 采样后丢弃近黑像素，只留灯体本身。
+ * 灯组黑底贴图加色混合（Unity Particle Additive 等价）：个别模型灯组
+ * 贴图是 RGB 无 alpha、黑底灯带（Battista Material.003、LaFerrari
+ * Material.006）。近黑 discard 阈值边缘会留黑边；改 AdditiveBlending
+ * 后黑色像素相加为零天然透明、灯体颜色直接叠加，无阈值无黑边。
+ * 用 emissiveMap 承载贴图使灯体不受光照压暗，diffuse 置黑避免双重叠加。
  */
-function applyDarkDiscard(material, threshold = 0.12) {
+function applyAdditiveGlow(material, threshold = 0.22) {
+  if (material.map && 'emissiveMap' in material) {
+    material.emissiveMap = material.map;
+    material.emissive?.setRGB(1, 1, 1);
+    material.emissiveIntensity = 1.15;
+    material.color?.setRGB(0, 0, 0);
+    material.map = null;
+  }
+  // 软阈值扣除贴图暗灰底（辉光面雾感），灯体颜色线性保留、无硬边
   const prev = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     if (prev) prev(shader, renderer);
     shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `#include <map_fragment>
-       if (max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b) < ${threshold.toFixed(3)}) discard;`
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+       totalEmissiveRadiance = max(totalEmissiveRadiance - vec3(${threshold.toFixed(3)}), vec3(0.0)) * 1.60;`
     );
   };
-  material.customProgramCacheKey = () => `nw-dark-discard-${threshold}`;
+  material.customProgramCacheKey = () => `nw-additive-glow-${threshold}`;
+  if ('metalness' in material) material.metalness = 0;
+  if ('roughness' in material) material.roughness = 1;
+  material.envMapIntensity = 0;
+  material.transparent = true;
+  material.blending = THREE.AdditiveBlending;
+  material.depthWrite = false;
+  material.side = THREE.DoubleSide;
   material.needsUpdate = true;
 }
+
 
 /* ------------------------------------------------------------------ */
 /* 损坏贴图剔除：部分 Sketchfab 导出/减面 GLB 内含空贴图（全零字节）、 */
@@ -735,6 +753,12 @@ function attachQuadrantWheelNodes(gltfScene, carRoot, cfg, prefix, logTag) {
     const union = new THREE.Box3();
     for (const i of kept) union.union(i.bounds);
     const center = union.getCenter(new THREE.Vector3());
+    // 指定枢轴材质（如轮毂）时以其包围盒中心为真轮心 x/y：
+    // 轮胎包围盒中心会因胎面/减面偏差几毫米，转动时肉眼可见摆动
+    if (cfg.pivotMaterial) {
+      const ref = kept.find((i) => getMaterialName(i.node.material) === cfg.pivotMaterial);
+      if (ref) { center.x = ref.center.x; center.y = ref.center.y; }
+    }
     const size = union.getSize(new THREE.Vector3());
     const pivot = new THREE.Group();
     pivot.name = `${prefix}_Wheel_${id}`;
@@ -1011,13 +1035,31 @@ export async function loadShowroomGlbModel(materials, config) {
         ? obj.material.map(applyRule)
         : applyRule(obj.material);
     }
+    // 镜像侧轮毂内壁被影棚光照成浅色月牙：该侧克隆轮毂材质压暗
+    if (config.doubleSideMaterials?.length && !obj.userData.nwWheelDarkened) {
+      const names = (Array.isArray(obj.material) ? obj.material : [obj.material]).map((m) => m?.name);
+      if (names.includes(config.doubleSideMaterials[0])) {
+        obj.userData.nwWheelDarkened = true;
+        const c = new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3());
+        if (c.z < 0) {
+          const darken = (m) => {
+            if (!m || m.name !== config.doubleSideMaterials[0]) return m;
+            const cl = m.clone();
+            cl.color?.multiplyScalar(0.45);
+            cl.envMapIntensity = 0.30;
+            return cl;
+          };
+          obj.material = Array.isArray(obj.material) ? obj.material.map(darken) : darken(obj.material);
+        }
+      }
+    }
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const mat of mats) {
       if (mat && !seenMaterials.has(mat)) {
         seenMaterials.add(mat);
         tuneMaterialForStudio(mat, envMapRules, defaultEnvMapIntensity, colorScaleRules, config.materialTintRules);
         if (config.goldKeepDarkenMaterials?.includes(mat.name)) applyGoldKeepDarken(mat);
-        if (config.darkDiscardMaterials?.includes(mat.name)) applyDarkDiscard(mat);
+        if (config.additiveGlowMaterials?.[mat.name] !== undefined) { applyAdditiveGlow(mat, config.additiveGlowMaterials[mat.name]); obj.castShadow = false; obj.receiveShadow = false; obj.renderOrder = 10; }
         if (config.doubleSideMaterials?.includes(mat.name)) { mat.side = THREE.DoubleSide; mat.needsUpdate = true; }
       }
     }
@@ -1653,7 +1695,7 @@ export const GENERIC_GLB_CARS = {
   'apollo-evo': { url: './assets/models/apollo_project_evo.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, colorScaleRules: { 'Material.012': 0.07 }, exhaust: [[-2.19,0.74,-0.13],[-2.19,0.74,0.13],[-2.19,0.60,0]], }, // 三出品字形（儿子红圈）
   // 刹车/倒车辉光面贴图 RGB 黑底无 alpha（Material.006），不丢弃近黑
   // 像素会在尾灯处渲染成黑色正方形（儿子反馈，逐网格隐藏实测定位）
-  'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, darkDiscardMaterials: ['Material.006'], exhaust: [[0.28,-0.78],[0.28,-0.64],[0.28,0.64],[0.28,0.78]], },
+  'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, additiveGlowMaterials: { 'Material.006': 0.38 }, exhaust: [[0.28,-0.78],[0.28,-0.64],[0.28,0.64],[0.28,0.78]], },
   'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, staticWheelChildPatterns: [/^brake\d*$/i], keepWheelChildPatterns: [/^brake_disc\d*$/i], wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})), exhaust: [[-2.24,0.60,-0.13],[-2.24,0.60,0.13]], },
   // underside.007 未设 baseColorFactor 纯白（同族车车底全深色），压暗为深灰
   'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, colorScaleRules: { 'underside.007': 0.08 }, exhaust: [[-2.14,0.37,-0.66],[-2.14,0.37,0.66]], },
@@ -1751,7 +1793,7 @@ export const GENERIC_GLB_CARS = {
   'vw-idr': {
     url: './assets/models/2019_volkswagen_id.r.glb', rotationY: Math.PI * 0.5,
     wheelQuadrantNodes: { materials: ['2019_volkswagen_idr_wheel.etc.png', 'car_tyre_tread.etc.png', 'car_rotor_03.etc.png'] },
-    // 右侧前后轮法线反了（镜像件），轮胎/轮毂/碟盘材质双面渲染修复
+    // 一侧前后轮法线反了（镜像件）双面渲染；该侧轮毂克隆压暗修复内壁浅色月牙
     doubleSideMaterials: ['2019_volkswagen_idr_wheel.etc.png', 'car_tyre_tread.etc.png', 'car_rotor_03.etc.png'],
     exhaust: [],
   },
@@ -1768,8 +1810,8 @@ export const GENERIC_GLB_CARS = {
   'pininfarina-battista': {
     url: './assets/models/automobili_pininfarina_battista.glb', rotationY: Math.PI * 0.5,
     wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation$')]})),
-    // 尾灯带贴图黑底无 alpha（Material.003），丢弃近黑像素只留灯带
-    darkDiscardMaterials: ['Material.003'],
+    // 尾灯带贴图黑底无 alpha（Material.003），加色混合黑底天然透明无黑边
+    additiveGlowMaterials: { 'Material.003': 0.22 },
     exhaust: [],
   },
   'lamborghini-countach-lpi': {
@@ -1796,7 +1838,7 @@ export const GENERIC_GLB_CARS = {
   },
   'ferrari-499p': {
     url: './assets/models/ferrari_499p.glb', rotationY: Math.PI * 0.5,
-    wheelQuadrantNodes: { materials: ['EXT_Tyre.001', 'Wheels.001', 'RIMS.001', 'brake_disk.001'] },
+    wheelQuadrantNodes: { materials: ['EXT_Tyre.001', 'Wheels.001', 'RIMS.001', 'brake_disk.001'], pivotMaterial: 'RIMS.001' },
     exhaust: [[-2.30,0.55,-0.12],[-2.30,0.55,0.12]],
   },
   'rimac-nevera-r': {
@@ -1830,7 +1872,7 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     staticWheelChildPatterns: cfg.staticWheelChildPatterns,
     keepWheelChildPatterns: cfg.keepWheelChildPatterns,
     goldKeepDarkenMaterials: cfg.goldKeepDarkenMaterials,
-    darkDiscardMaterials: cfg.darkDiscardMaterials,
+    additiveGlowMaterials: cfg.additiveGlowMaterials,
     doubleSideMaterials: cfg.doubleSideMaterials,
     nodeMaterialColorScaleRules: cfg.nodeMaterialColorScaleRules,
     envMapRules: cfg.envMapRules,
