@@ -29,8 +29,8 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=36';
-import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=13';
+} from './car-3d-glb-loader.js?v=37';
+import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=14';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -458,6 +458,13 @@ export const SHOWROOM_MODELS = {
     defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
     spoilerLockReason: '原厂尾翼一体成型',
     atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [28, 94, 124], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'ford-mustang-rtr': {
+    id: 'ford-mustang-rtr', code: 'FORD MUSTANG RTR SPEC 5-FD // 3D', rarityLabel: '史诗 · 极速 300 km/h',
+    name: '福特野马 RTR Spec 5-FD', accentHex: '#f59e0b', hint: '拖拽 360° 环视福特野马 RTR Spec 5-FD · 涂装条可切换 RTR拉花 皮肤',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xf59e0b, sideFillColor: 0xfde68a, flameOuter: [146, 64, 14], flameMid: [245, 158, 11], flameCore: [255, 251, 235] },
   },
 };
 

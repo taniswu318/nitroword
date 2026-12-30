@@ -21,6 +21,19 @@
  */
 
 import * as THREE from 'three';
+import { MODEL_SKINS } from './car-3d-skins.js?v=1';
+
+export { MODEL_SKINS };
+const skinTextureCache = new Map();
+function loadSkinTexture(skin) {
+  if (!skinTextureCache.has(skin.id)) {
+    const tex = new THREE.TextureLoader().load(skin.texture);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;
+    skinTextureCache.set(skin.id, tex);
+  }
+  return skinTextureCache.get(skin.id);
+}
 
 /* ------------------------------------------------------------------ */
 /* 13 款涂装的 3D 表现（id 与 store.js PARTS.paint 一致）              */
@@ -182,6 +195,8 @@ export const MODEL_PAINT_3D = {
   'nissan-gtr-r35': { materials: ['NNissan_GTRTNR0_2017PaintTNR_Material1'], mode: 'tint-map', colorScale: 1.18 },
   'ferrari-499p': { materials: ['Vehicle_Exterior_mm_ext'], mode: 'hue-shift', baseHue: 0.0, note: '涂装以色相偏移保留勒芒拉花，点「原厂」恢复' },
   'rimac-nevera-r': { materials: ['neveraRimac_NeveraR_2025Paint_Material1'], mode: 'tint-map', colorScale: 1.18 },
+  // Mustang RTR：纯色原厂深灰；皮肤按钮换 livery01 贴图（同几何双皮肤）
+  'ford-mustang-rtr': { materials: ['car_Ford_Mustang_RTR_Spec_5-FD_carpaint'], mode: 'replace', finish: { roughness: 0.3, envMapIntensity: 0.5 }, note: '涂装条可切换 RTR拉花 皮肤，点「原厂」恢复纯色' },
 };
 
 /* ------------------------------------------------------------------ */
@@ -367,6 +382,7 @@ export class Car3DCustomizer {
 
     const cfg = MODEL_PAINT_3D[modelId];
     const wanted = new Set(cfg?.materials || []);
+    for (const skin of MODEL_SKINS[modelId] || []) for (const n of skin.materials) wanted.add(n);
     const found = [];
     const seen = new Set();
     if (wanted.has('__bodyPaint') && model?.materials?.bodyPaint) {
@@ -392,7 +408,8 @@ export class Car3DCustomizer {
 
   /** paintId 为 PARTS.paint 的 id，或 'factory' 恢复原厂 */
   setPaint(paintId) {
-    this.paintId = paintId === 'factory' || PAINT_3D[paintId] ? paintId : 'factory';
+    const isSkin = (MODEL_SKINS[this.modelId] || []).some((s) => s.id === paintId);
+    this.paintId = paintId === 'factory' || PAINT_3D[paintId] || isSkin ? paintId : 'factory';
     this._applyPaint();
   }
 
@@ -465,6 +482,25 @@ export class Car3DCustomizer {
   _applyPaint(t = 0) {
     const cfg = MODEL_PAINT_3D[this.modelId];
     if (!cfg || !this.paintMaterials.length) return;
+    const skin = (MODEL_SKINS[this.modelId] || []).find((s) => s.id === this.paintId);
+    if (skin) {
+      const tex = loadSkinTexture(skin);
+      for (const mat of this.paintMaterials) {
+        restoreFactory(mat);
+        if (hueUniforms.has(mat)) setHueShift(mat, 0, 1, 1);
+        if (skin.materials.includes(mat.name)) {
+          mat.map = tex;
+          if (mat.color) mat.color.setHex(0xffffff);
+          mat.needsUpdate = true;
+        }
+      }
+      return;
+    }
+    // 非皮肤路径先恢复原厂贴图（皮肤 map 不残留到涂装/原厂）
+    for (const mat of this.paintMaterials) {
+      const snap = snapshotFactory(mat);
+      if (mat.map !== snap.map) { mat.map = snap.map; mat.needsUpdate = true; }
+    }
     if (this.paintId === 'factory') {
       const factoryColor = this._factoryColor(this._tmpColor);
       for (const mat of this.paintMaterials) {

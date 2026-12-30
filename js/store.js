@@ -466,6 +466,17 @@ export const CARS = [
     has3D: true,
     desc: '四电机纯电 2078 马力 · 宣称极速 431 km/h',
   },
+  {
+    id: 'ford-mustang-rtr',
+    name: '福特野马 RTR Spec 5-FD',
+    en: 'Ford Mustang RTR Spec 5-FD',
+    rarity: 'epic',
+    unlockStage: 20,
+    cost: 640,
+    palette: ['#1f2937', '#f59e0b'],
+    has3D: true,
+    desc: '漂移赛车 · 5.0L 机械增压 V8 · 纯色/RTR拉花双皮肤',
+  },
 ];
 
 /* ------------------------------------------------------------------ */

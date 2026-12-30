@@ -1933,6 +1933,12 @@ export const GENERIC_GLB_CARS = {
     ],
     exhaust: [],
   },
+  // Mustang RTR Spec 5-FD 漂移赛车：纯色/livery01 双皮肤同几何，骨骼轮组
+  'ford-mustang-rtr': {
+    url: './assets/models/ford_mustang_rtr_spec_5-fd.glb', rotationY: Math.PI * 0.5,
+    wheelNodePatterns: ['FL', 'FR', 'BL', 'BR'].map((id) => ({ id, patterns: [new RegExp('^bone_wheel_' + id + '_rotation(_\\d+)?$')] })),
+    exhaust: [[-2.28, 0.27, -0.70], [-2.28, 0.27, -0.58], [-2.28, 0.27, 0.58], [-2.28, 0.27, 0.70]],
+  },
 };
 
 export function loadGenericGlbModel(materials, modelId, options = {}) {
