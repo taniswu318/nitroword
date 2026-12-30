@@ -502,7 +502,7 @@ export class Car3DCustomizer {
     if (!skin?.decal || !this.carRoot) return;
     if (!this._decalMesh || this._decalSkinId !== skin.id) {
       const d = skin.decal;
-      const segX = 24, segZ = 16;
+      const segX = 32, segZ = 24;
       const geo = new THREE.PlaneGeometry(1, 1, segX, segZ);
       const pos = geo.attributes.position;
       const yAt = (x) => {
@@ -516,13 +516,46 @@ export class Car3DCustomizer {
         }
         return pr[pr.length - 1][1];
       };
+      // 逐顶点射线采样真实车体表面贴合（旧版 profile+crown+6mm 间隙最高约 18mm，
+      // 拉近看明显浮空）。采样后只留 1.2mm 间隙，靠 polygonOffset 防 z-fighting。
+      const GAP = 0.0012;
+      const targets = [];
+      this.carRoot.traverse((obj) => { if (obj.isMesh && obj.visible) targets.push(obj); });
+      this.carRoot.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster();
+      const down = new THREE.Vector3(0, -1, 0)
+        .applyQuaternion(this.carRoot.getWorldQuaternion(new THREE.Quaternion()));
+      const grid = [];
       for (let i = 0; i < pos.count; i++) {
         const u = pos.getX(i) + 0.5; // 0..1 沿车长（0=机盖后缘/挡风玻璃侧）
         const v = pos.getY(i) + 0.5; // 0..1 沿车宽
         const x = d.x[0] + u * (d.x[1] - d.x[0]);
         const z = d.z[0] + v * (d.z[1] - d.z[0]);
-        const crown = 0.012 * (1 - Math.pow((z / Math.max(Math.abs(d.z[0]), Math.abs(d.z[1]))), 2));
-        pos.setXYZ(i, x, yAt(x) + crown + 0.006, z);
+        let y = null;
+        ray.set(this.carRoot.localToWorld(new THREE.Vector3(x, 2.5, z)), down);
+        ray.far = 3;
+        for (const hit of ray.intersectObjects(targets, false)) {
+          const local = this.carRoot.worldToLocal(hit.point.clone());
+          if (local.y > 0.55 && local.y < 1.15) { y = local.y; break; }
+        }
+        // 上限钳制：雨刮等凸起件采样会顶出尖刺，机盖面不会高于中心线 profile+8mm
+        grid.push({ x, z, y: Math.min(y ?? yAt(x), yAt(x) + 0.008) });
+      }
+      // 3x3 平滑去采样尖刺（边缘翼子板骤降等），再贴回顶点
+      const cols = segX + 1;
+      const smooth = grid.map((p, i) => {
+        const cx = i % cols, cy = Math.floor(i / cols);
+        let sum = 0, n = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx > segX || ny > segZ) continue;
+          sum += grid[ny * cols + nx].y; n++;
+        }
+        // 以采样值为准、平滑只压尖刺：取两者较高者避免穿进机盖
+        return Math.max(p.y, sum / n - 0.004);
+      });
+      for (let i = 0; i < pos.count; i++) {
+        pos.setXYZ(i, grid[i].x, smooth[i] + GAP, grid[i].z);
       }
       geo.computeVertexNormals();
       // UV：人物头朝挡风玻璃（x 小端），从车头看正立
@@ -532,8 +565,9 @@ export class Car3DCustomizer {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 8;
       const mat = new THREE.MeshStandardMaterial({
-        map: tex, transparent: true, roughness: 0.35, metalness: 0.05,
-        polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false, side: THREE.DoubleSide,
+        map: tex, transparent: true, alphaTest: 0.02, roughness: 0.35, metalness: 0.05,
+        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+        depthWrite: false, side: THREE.DoubleSide,
       });
       this._decalMesh = new THREE.Mesh(geo, mat);
       this._decalMesh.renderOrder = 3;
