@@ -1657,12 +1657,11 @@ export const GENERIC_GLB_CARS = {
   // underside.007 未设 baseColorFactor 纯白（同族车车底全深色），压暗为深灰
   'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, colorScaleRules: { 'underside.007': 0.08 }, exhaust: [[-2.14,0.37,-0.66],[-2.14,0.37,0.66]], },
   'nilu27': { url: './assets/models/2024_nilu_27_3000th_model.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.20,0.88,-0.09],[-2.20,0.88,0.09],[-2.20,0.76,0]], },
-  // Jesko Sadair's Spear 轮胎贴图在上传时截断损坏（文件尾缺 47KB），运行时
-  // 剔除后材质无 baseColor 变纯白；压黑为橡胶黑。Tanis 用电脑重传完好版后
-  // 贴图恢复，此压色对深色胎纹仍成立。
+  // Jesko Sadair's Spear 轮胎贴图已重传恢复（2026-12-30 核验 8/8 完好），
+  // 显示轮胎原色/胎纹，不再压黑。
   'jesko-sadairs-spear': {
     url: './assets/models/koenigsegg_sadairs_spear.glb', rotationY: -Math.PI * 0.5,
-    wheelNodePatterns: STD_WHEELS, colorScaleRules: { tires: 0.035 },
+    wheelNodePatterns: STD_WHEELS,
     // 儿子指定：轮辐改照片里的深青铜棕金属色（与车身同色系），碳纤轮唇保留
     materialTintRules: { rims: { color: 0x5e3a21, metalness: 0.85, roughness: 0.42, envMapIntensity: 1.15 } },
     exhaust: [[-2.22,0.55,-0.10],[-2.22,0.55,0.10]],
@@ -1709,25 +1708,20 @@ export const GENERIC_GLB_CARS = {
     exhaust: [[-2.24,0.50,-0.065],[-2.24,0.50,0.065],[-2.24,0.41,-0.065],[-2.24,0.41,0.065]],
   },
   // McLaren F1：WHEELS 下散布 polySurface，按象限归组；BREMBO 卡钳静止，
-  // BREAKS 刹车盘随轮转；phong1 白胎压黑（车头 +Z）
+  // BREAKS 刹车盘随轮转；轮胎贴图已重传恢复（25/25 完好），显示原色（车头 +Z）
   'mclaren-f1': {
     url: './assets/models/1993_mclaren_f1.glb', rotationY: Math.PI * 0.5,
     wheelQuadrantNodes: { parentName: 'WHEELS', excludeMaterials: ['BREMBO'] },
-    colorScaleRules: { phong1: 0.05 },
     exhaust: [[-2.16,0.33,-0.20],[-2.16,0.33,-0.07],[-2.16,0.33,0.07],[-2.16,0.33,0.20]],
   },
   // Ferrari F80：车长沿 X、车头 -X，绕 Y 旋 180°；轮件按材质象限归组
   // （RIMM 轮毂 + Wheel1A 轮胎，卡钳 CLAIP/CalliperGloss 不入组静止），
-  // Wheel1A 白胎压黑；隐藏原点杂散 RIMM 小件（在车身下方）
+  // 贴图已随完好原模减面恢复（6/6 完好），轮胎/格栅显示原色；
+  // 隐藏原点杂散 RIMM 小件（在车身下方）
   'ferrari-f80': {
     url: './assets/models/ferrari_f80.glb', rotationY: Math.PI,
     wheelQuadrantNodes: {
       materials: ['RIMM', 'Ferrari_LaFerrariAperta70thAnniversary_2017_Wheel1A_3D_3DWheel1A_Material'],
-    },
-    colorScaleRules: {
-      'Ferrari_LaFerrariAperta70thAnniversary_2017_Wheel1A_3D_3DWheel1A_Material': 0.05,
-      // 前进气口面板贴图已损坏剔除，压暗为碳纤维黑（原贴图应为格栅纹理）
-      'Material.002': 0.12,
     },
     hideNodePatterns: [/^polySurface(27|248|260|466|535|678)_RIMM/],
     exhaust: [[-2.24,0.50,-0.11],[-2.24,0.50,0.11]],
