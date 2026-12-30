@@ -431,7 +431,7 @@ function computeWheelSpecsFromRims(rimMeshes, carRootInvMatrix, config) {
     });
 }
 
-function tuneMaterialForStudio(material, envMapRules, defaultIntensity, colorScaleRules) {
+function tuneMaterialForStudio(material, envMapRules, defaultIntensity, colorScaleRules, materialTintRules) {
   if (!material) return;
   const list = Array.isArray(material) ? material : [material];
   for (const mat of list) {
@@ -444,6 +444,15 @@ function tuneMaterialForStudio(material, envMapRules, defaultIntensity, colorSca
     }
     if (colorScaleRules && mat.color && Object.prototype.hasOwnProperty.call(colorScaleRules, name)) {
       mat.color.multiplyScalar(colorScaleRules[name]);
+    }
+    // 材质染色（如 Jesko Sadair's Spear 轮辐改青铜棕）：乘色保留贴图明暗，
+    // 可选同步金属度/粗糙度做出金属质感
+    if (materialTintRules && mat.color && Object.prototype.hasOwnProperty.call(materialTintRules, name)) {
+      const rule = materialTintRules[name];
+      mat.color.set(rule.color);
+      if (rule.metalness !== undefined && 'metalness' in mat) mat.metalness = rule.metalness;
+      if (rule.roughness !== undefined && 'roughness' in mat) mat.roughness = rule.roughness;
+      if (rule.envMapIntensity !== undefined && 'envMapIntensity' in mat) mat.envMapIntensity = rule.envMapIntensity;
     }
     mat.needsUpdate = true;
   }
@@ -938,6 +947,37 @@ export async function loadShowroomGlbModel(materials, config) {
     );
   }
 
+  // 3b. 轮组内混入的静止件（如 McLaren W1 的 brake 卡钳节点挂在 tire 组下）
+  // 摘出旋转组挂回 carRoot 保持静止，刹车盘 brake_disc 留在组内随轮转
+  if (config.staticWheelChildPatterns?.length && wheelSpinGroups.length) {
+    carRoot.updateMatrixWorld(true);
+    const statics = [];
+    for (const grp of wheelSpinGroups) {
+      grp.traverse((obj) => {
+        if (obj !== grp && config.staticWheelChildPatterns.some((re) => re.test(obj.name || ''))) {
+          statics.push(obj);
+        }
+      });
+    }
+    // 只摘最上层匹配节点，避免父子重复 attach
+    const top = statics.filter((o) => !statics.some((p) => p !== o && p.children?.length && (() => { let q = o.parent; while (q) { if (q === p) return true; q = q.parent; } return false; })()));
+    // 静止件内混挂的碟盘等旋转件（如 W1 brake 节点下的 brake_disc）先留回轮组
+    if (config.keepWheelChildPatterns?.length) {
+      for (const node of top) {
+        let grp = node.parent;
+        while (grp && !wheelSpinGroups.includes(grp)) grp = grp.parent;
+        if (!grp) continue;
+        const keeps = [];
+        node.traverse((o) => {
+          if (o !== node && config.keepWheelChildPatterns.some((re) => re.test(o.name || ''))) keeps.push(o);
+        });
+        for (const k of keeps) grp.attach(k);
+      }
+    }
+    for (const node of top) carRoot.attach(node);
+    if (top.length) console.log(`${logTag} Static wheel children detached:`, top.map((n) => n.name));
+  }
+
   // 4. 绑定独立尾翼节点（若模型存在独立尾翼）
   let spoilerGroup = new THREE.Group();
   if (config.spoilerNodeName) {
@@ -975,7 +1015,7 @@ export async function loadShowroomGlbModel(materials, config) {
     for (const mat of mats) {
       if (mat && !seenMaterials.has(mat)) {
         seenMaterials.add(mat);
-        tuneMaterialForStudio(mat, envMapRules, defaultEnvMapIntensity, colorScaleRules);
+        tuneMaterialForStudio(mat, envMapRules, defaultEnvMapIntensity, colorScaleRules, config.materialTintRules);
         if (config.goldKeepDarkenMaterials?.includes(mat.name)) applyGoldKeepDarken(mat);
         if (config.darkDiscardMaterials?.includes(mat.name)) applyDarkDiscard(mat);
       }
@@ -1294,11 +1334,12 @@ export function loadTeslaCybertruckGlbModel(materials, options = {}) {
     targetLength: DEFAULT_TARGET_LENGTH,
     // 原始模型车头朝 -Z，绕 Y 轴旋 -90° 对齐展厅车头朝向 +X
     rotationY: -Math.PI * 0.5,
+    // Rotor 碟盘随轮转；Caliper 卡钳是 Brake_* 下的独立节点，不入组保持静止
     wheelNodeGroups: [
-      { id: 'FL', nodeNames: ['Wheel_LF_190'] },
-      { id: 'FR', nodeNames: ['Wheel_RF_192'] },
-      { id: 'RL', nodeNames: ['Wheel_LR_194'] },
-      { id: 'RR', nodeNames: ['Wheel_RR_196'] },
+      { id: 'FL', nodeNames: ['Wheel_LF_190', 'Rotor_Std_F_LF_200'] },
+      { id: 'FR', nodeNames: ['Wheel_RF_192', 'Rotor_Std_F_RF_203'] },
+      { id: 'RL', nodeNames: ['Wheel_LR_194', 'Rotor_Std_R_LR_206'] },
+      { id: 'RR', nodeNames: ['Wheel_RR_196', 'Rotor_Std_R_RR_209'] },
     ],
     noCastShadowMaterials: new Set([
       'Glass_Interior',
@@ -1585,13 +1626,16 @@ export function loadFordF150RaptorGlbModel(materials, options = {}) {
 /* 2026-12-29 儿子清单第一批 12 辆（面数友好）：配置驱动通用加载        */
 /* ------------------------------------------------------------------ */
 
+// 注意：卡钳是 wheelFL_caliper 这样的同级节点，旧正则 ^wheelFL([._]|$)
+// 会把 _caliper 一起匹配进旋转组（标致/FXX K/Nilu27/Jesko/Devel 五辆
+// 卡钳跟着转，儿子反馈后全车审计定位）。只认轮组与轮胎的精确节点名。
 const STD_WHEELS = ['FL', 'FR', 'BL', 'BR'].map((id) => ({
   id,
-  patterns: [new RegExp(`^wheel[_]?${id}([._]|$)`, 'i'), new RegExp(`^wheel[_]?${id}_tire$`, 'i')],
+  patterns: [new RegExp(`^wheel[_]?${id}$`, 'i'), new RegExp(`^wheel[_]?${id}_tire$`, 'i')],
 }));
 const BONE_WHEELS = ['FL', 'FR', 'BL', 'BR'].map((id) => ({
   id,
-  patterns: [new RegExp(`^wheel[_]?${id}([._]|$)`, 'i')],
+  patterns: [new RegExp(`^wheel[_]?${id}([._]\\d+)?$`, 'i')],
 }));
 
 export const GENERIC_GLB_CARS = {
@@ -1606,7 +1650,7 @@ export const GENERIC_GLB_CARS = {
   // 刹车/倒车辉光面贴图 RGB 黑底无 alpha（Material.006），不丢弃近黑
   // 像素会在尾灯处渲染成黑色正方形（儿子反馈，逐网格隐藏实测定位）
   'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, darkDiscardMaterials: ['Material.006'], exhaust: [[0.28,-0.78],[0.28,-0.64],[0.28,0.64],[0.28,0.78]], },
-  'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})), exhaust: [[-2.24,0.60,-0.13],[-2.24,0.60,0.13]], },
+  'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, staticWheelChildPatterns: [/^brake\d*$/i], keepWheelChildPatterns: [/^brake_disc\d*$/i], wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})), exhaust: [[-2.24,0.60,-0.13],[-2.24,0.60,0.13]], },
   // underside.007 未设 baseColorFactor 纯白（同族车车底全深色），压暗为深灰
   'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, colorScaleRules: { 'underside.007': 0.08 }, exhaust: [[-2.14,0.37,-0.66],[-2.14,0.37,0.66]], },
   'nilu27': { url: './assets/models/2024_nilu_27_3000th_model.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.20,0.88,-0.09],[-2.20,0.88,0.09],[-2.20,0.76,0]], },
@@ -1616,6 +1660,8 @@ export const GENERIC_GLB_CARS = {
   'jesko-sadairs-spear': {
     url: './assets/models/koenigsegg_sadairs_spear.glb', rotationY: -Math.PI * 0.5,
     wheelNodePatterns: STD_WHEELS, colorScaleRules: { tires: 0.035 },
+    // 儿子指定：轮辐改照片里的深青铜棕金属色（与车身同色系），碳纤轮唇保留
+    materialTintRules: { rims: { color: 0x5e3a21, metalness: 0.85, roughness: 0.42, envMapIntensity: 1.15 } },
     exhaust: [[-2.22,0.55,-0.10],[-2.22,0.55,0.10]],
   },
   // Devel Sixteen：儿子要求轮毂除金色部分外改黑（白银轮辐压黑、金色点缀保留）
@@ -1700,6 +1746,9 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     wheelBonePatterns: cfg.wheelBonePatterns,
     wheelQuadrantNodes: cfg.wheelQuadrantNodes,
     colorScaleRules: cfg.colorScaleRules,
+    materialTintRules: cfg.materialTintRules,
+    staticWheelChildPatterns: cfg.staticWheelChildPatterns,
+    keepWheelChildPatterns: cfg.keepWheelChildPatterns,
     goldKeepDarkenMaterials: cfg.goldKeepDarkenMaterials,
     darkDiscardMaterials: cfg.darkDiscardMaterials,
     nodeMaterialColorScaleRules: cfg.nodeMaterialColorScaleRules,
