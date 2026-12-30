@@ -21,13 +21,23 @@ const DEFAULT_TARGET_LENGTH = 4.72;
  * 车长算大、真车身压小且偏心（Furai/Apollo/LaFerrari 实测可见车长
  * 只有 3.74–3.97m，其余车 4.72m，儿子反馈三辆明显偏小）。
  */
-function visibleBox3(root) {
+function visibleBox3(root, precise = false) {
   const box = new THREE.Box3();
+  const v = new THREE.Vector3();
   root.traverse((obj) => {
     if (!obj.isMesh) return;
     let p = obj;
     while (p) { if (!p.visible) return; p = p.parent; }
-    box.expandByObject(obj);
+    if (!precise) { box.expandByObject(obj); return; }
+    // 精确顶点包围盒：expandByObject 用几何 AABB 八角变换，旋转+非均匀/
+    // 负缩放节点（如狂野飙车系 RTR）会把包围盒撑大数倍，导致车偏小、
+    // 悬空离地、尾焰锚点相对车身漂移。逐顶点变换才是真尺寸。
+    const pos = obj.geometry?.attributes?.position;
+    if (!pos) { box.expandByObject(obj); return; }
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+      box.expandByPoint(v);
+    }
   });
   return box;
 }
@@ -119,9 +129,56 @@ function isImageIntact(bytes, start, length, mimeType) {
   return true;
 }
 
+// GLB 下载健壮性：模型 3–13MB，GitHub Pages 跨境网络易抖动/截断，
+/* 旧实现 fetch 一次失败（或截断后 parse 失败）就直接报「加载失败」。
+   现在：最多 3 次重试（退避 0.8s/2s，重试强制绕缓存）、单次 60s 超时、
+   校验 HTTP 状态与 Content-Length 截断、全局最多 2 个 GLB 并发下载
+   （快速切车时排队，避免带宽互抢全部超时）。 */
+let glbFetchActive = 0;
+const glbFetchQueue = [];
+function acquireGlbSlot() {
+  if (glbFetchActive < 2) { glbFetchActive++; return Promise.resolve(); }
+  return new Promise((resolve) => glbFetchQueue.push(resolve));
+}
+function releaseGlbSlot() {
+  const next = glbFetchQueue.shift();
+  if (next) next(); else glbFetchActive--;
+}
+async function fetchGlbBuffer(url, logTag) {
+  await acquireGlbSlot();
+  try {
+    let lastErr;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 60000);
+        const res = await fetch(url, {
+          signal: ctrl.signal,
+          cache: attempt === 0 ? 'default' : 'reload',
+        }).finally(() => clearTimeout(timer));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        const declared = Number(res.headers.get('content-length') || 0);
+        if (declared && buf.byteLength < declared) {
+          throw new Error(`truncated ${buf.byteLength}/${declared}`);
+        }
+        if (buf.byteLength < 20) throw new Error('empty GLB');
+        return buf;
+      } catch (err) {
+        lastErr = err;
+        console.warn(`${logTag} GLB fetch attempt ${attempt + 1}/3 failed:`, err?.message || err);
+        if (attempt < 2) await new Promise((r) => setTimeout(r, attempt === 0 ? 800 : 2000));
+      }
+    }
+    throw lastErr;
+  } finally {
+    releaseGlbSlot();
+  }
+}
+
 async function loadGltfSanitized(loader, url, logTag) {
   try {
-    const buf = await (await fetch(url)).arrayBuffer();
+    const buf = await fetchGlbBuffer(url, logTag);
     const view = new DataView(buf);
     if (buf.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67) {
       return loader.parseAsync(buf, '');
@@ -188,7 +245,8 @@ async function loadGltfSanitized(loader, url, logTag) {
     return loader.parseAsync(out, '');
   } catch (err) {
     console.warn(`${logTag} Sanitized load failed, falling back:`, err);
-    return loader.loadAsync(url);
+    const buf = await fetchGlbBuffer(url, logTag);
+    return loader.parseAsync(buf, '');
   }
 }
 
@@ -909,7 +967,7 @@ export async function loadShowroomGlbModel(materials, config) {
 
   // 1. 控制台打印完整节点树与原始包围盒（只算可见件，见 visibleBox3）
   logNodeTree(logTag, gltf.scene);
-  const rawBox = visibleBox3(gltf.scene);
+  const rawBox = visibleBox3(gltf.scene, config.preciseBounds);
   const { size: rawSize } = logBox3(logTag, 'Raw Box3', rawBox);
 
   // 2. 自动归一化缩放、车头朝向（+X）与精确贴地（y = 0）
@@ -931,13 +989,13 @@ export async function loadShowroomGlbModel(materials, config) {
   modelAnchor.rotation.y = rotationY;
 
   carRoot.updateMatrixWorld(true);
-  const alignedBox = visibleBox3(modelAnchor);
+  const alignedBox = visibleBox3(modelAnchor, config.preciseBounds);
   modelAnchor.position.x -= (alignedBox.min.x + alignedBox.max.x) * 0.5;
   modelAnchor.position.z -= (alignedBox.min.z + alignedBox.max.z) * 0.5;
   modelAnchor.position.y -= alignedBox.min.y;
 
   carRoot.updateMatrixWorld(true);
-  const finalBox = visibleBox3(modelAnchor);
+  const finalBox = visibleBox3(modelAnchor, config.preciseBounds);
   logBox3(logTag, 'Normalized Box3 (min.y=0)', finalBox);
 
   // 3. 绑定独立四轮旋转枢轴
@@ -1988,6 +2046,9 @@ export const GENERIC_GLB_CARS = {
   // 按 glTF 解读全车变镜面铬（透明翻面灾难）；摘除 PBR 贴图改标量 + 双面渲染。
   'ford-mustang-rtr': {
     url: './assets/models/ford_mustang_rtr_spec_5-fd.glb', rotationY: Math.PI * 0.5,
+    // 节点带负缩放+旋转，几何 AABB 膨胀数倍，必须逐顶点算真包围盒，
+    // 否则车偏小、悬空 0.125m、尾焰离车尾很远（2026-12-30 实测）
+    preciseBounds: true,
     wheelNodePatterns: ['FL', 'FR', 'BL', 'BR'].map((id) => ({ id, patterns: [new RegExp('^bone_wheel_' + id + '_rotation(_\\d+)?$')] })),
     materialTintRules: Object.fromEntries([
       ['car_Ford_Mustang_RTR_Spec_5-FD_details', { metalness: 0.05, roughness: 0.55 }],
@@ -2013,10 +2074,16 @@ export const GENERIC_GLB_CARS = {
       'car_Ford_Mustang_RTR_Spec_5-FD_stripes',
       'car_Ford_Mustang_RTR_Spec_5-FD_stickers',
       'car_Ford_Mustang_RTR_Spec_5-FD_tiled_carbon',
+      'car_Ford_Mustang_RTR_Spec_5-FD_tiled_grid',
       'car_Ford_Mustang_RTR_Spec_5-FD_glass',
       'shared_underside_chassis',
+      // 负缩放节点绕序翻转，轮胎/卡钳/刹车盘单面渲染法线反了（胎面发亮穿帮）
+      'shared_tires_racing',
+      'shared_calipers_01',
+      'car_Ford_Mustang_RTR_Spec_5-FD_emissive_mesh_brakesonly',
+      'shared_licenseplate',
     ],
-    exhaust: [[-2.28, 0.27, -0.70], [-2.28, 0.27, -0.58], [-2.28, 0.27, 0.58], [-2.28, 0.27, 0.70]],
+    exhaust: [[-2.34, 0.35, -0.63], [-2.34, 0.35, -0.51], [-2.34, 0.35, 0.51], [-2.34, 0.35, 0.63]],
   },
 };
 
@@ -2042,6 +2109,7 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     additiveGlowMaterials: cfg.additiveGlowMaterials,
     doubleSideMaterials: cfg.doubleSideMaterials,
     wheelSideTune: cfg.wheelSideTune,
+    preciseBounds: cfg.preciseBounds,
     nodeMaterialColorScaleRules: cfg.nodeMaterialColorScaleRules,
     envMapRules: cfg.envMapRules,
     noCastShadowMaterials: cfg.noCastShadowMaterials

@@ -21,20 +21,22 @@
  */
 
 import * as THREE from 'three';
-import { MODEL_SKINS } from './car-3d-skins.js?v=2';
+import { MODEL_SKINS } from './car-3d-skins.js?v=3';
 
 export { MODEL_SKINS };
 const skinTextureCache = new Map();
-function loadSkinTexture(skin) {
-  if (!skinTextureCache.has(skin.id)) {
-    const tex = new THREE.TextureLoader().load(skin.texture);
+function loadSkinTexture(skin, materialName) {
+  const src = (materialName && skin.textures?.[materialName]) || skin.texture;
+  const cacheKey = `${skin.id}|${materialName || ''}`;
+  if (!skinTextureCache.has(cacheKey)) {
+    const tex = new THREE.TextureLoader().load(src);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.flipY = false; // glTF UV 原点左上，与内嵌贴图一致
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping; // 与原模型 sampler 一致
     tex.anisotropy = 8;
-    skinTextureCache.set(skin.id, tex);
+    skinTextureCache.set(cacheKey, tex);
   }
-  return skinTextureCache.get(skin.id);
+  return skinTextureCache.get(cacheKey);
 }
 
 /* ------------------------------------------------------------------ */
@@ -379,6 +381,7 @@ export class Car3DCustomizer {
    */
   setModel(model, modelId, flameMaterials) {
     this.modelId = modelId;
+    this.carRoot = model?.carRoot || null;
     this.flameMaterials = flameMaterials || model?.materials || null;
     this.flameLight = model?.flameLight || null;
 
@@ -481,17 +484,78 @@ export class Car3DCustomizer {
     return target;
   }
 
+  _applySkinVisibility(skin) {
+    // 皮肤可隐藏覆盖层网格（如 AE86 碳纤机盖盖住下方烘焙了人物的机盖面）
+    const hide = new Set(skin?.hideMaterials || []);
+    this.carRoot?.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const names = (Array.isArray(obj.material) ? obj.material : [obj.material]).map((m) => m?.name);
+      if (names.some((n) => hide.has(n))) { obj.visible = false; obj.userData.nwSkinHidden = true; }
+      else if (obj.userData.nwSkinHidden) { obj.visible = true; obj.userData.nwSkinHidden = false; }
+    });
+  }
+
+  _applySkinDecal(skin) {
+    // 投影贴花面片：机盖等 UV 平铺/无展开的曲面无法烘焙贴图，
+    // 用贴合表面高度曲线的透明面片承载图案（AE86 机盖动漫人物）
+    if (this._decalMesh) this._decalMesh.visible = false;
+    if (!skin?.decal || !this.carRoot) return;
+    if (!this._decalMesh || this._decalSkinId !== skin.id) {
+      const d = skin.decal;
+      const segX = 24, segZ = 16;
+      const geo = new THREE.PlaneGeometry(1, 1, segX, segZ);
+      const pos = geo.attributes.position;
+      const yAt = (x) => {
+        const pr = d.profile;
+        if (x <= pr[0][0]) return pr[0][1];
+        for (let i = 1; i < pr.length; i++) {
+          if (x <= pr[i][0]) {
+            const [x0, y0] = pr[i - 1], [x1, y1] = pr[i];
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+          }
+        }
+        return pr[pr.length - 1][1];
+      };
+      for (let i = 0; i < pos.count; i++) {
+        const u = pos.getX(i) + 0.5; // 0..1 沿车长（0=机盖后缘/挡风玻璃侧）
+        const v = pos.getY(i) + 0.5; // 0..1 沿车宽
+        const x = d.x[0] + u * (d.x[1] - d.x[0]);
+        const z = d.z[0] + v * (d.z[1] - d.z[0]);
+        const crown = 0.012 * (1 - Math.pow((z / Math.max(Math.abs(d.z[0]), Math.abs(d.z[1]))), 2));
+        pos.setXYZ(i, x, yAt(x) + crown + 0.006, z);
+      }
+      geo.computeVertexNormals();
+      // UV：人物头朝挡风玻璃（x 小端），从车头看正立
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), 1 - uv.getX(i));
+      const tex = new THREE.TextureLoader().load(d.texture);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex, transparent: true, roughness: 0.35, metalness: 0.05,
+        polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false, side: THREE.DoubleSide,
+      });
+      this._decalMesh = new THREE.Mesh(geo, mat);
+      this._decalMesh.renderOrder = 3;
+      this._decalSkinId = skin.id;
+      this.carRoot.add(this._decalMesh);
+    }
+    if (this._decalMesh.parent !== this.carRoot) this.carRoot.add(this._decalMesh);
+    this._decalMesh.visible = true;
+  }
+
   _applyPaint(t = 0) {
     const cfg = MODEL_PAINT_3D[this.modelId];
     if (!cfg || !this.paintMaterials.length) return;
     const skin = (MODEL_SKINS[this.modelId] || []).find((s) => s.id === this.paintId);
+    this._applySkinVisibility(skin);
+    this._applySkinDecal(skin);
     if (skin) {
-      const tex = loadSkinTexture(skin);
       for (const mat of this.paintMaterials) {
         restoreFactory(mat);
         if (hueUniforms.has(mat)) setHueShift(mat, 0, 1, 1);
         if (skin.materials.includes(mat.name)) {
-          mat.map = tex;
+          mat.map = loadSkinTexture(skin, mat.name);
           if (mat.color) mat.color.setHex(0xffffff);
           mat.needsUpdate = true;
         }
