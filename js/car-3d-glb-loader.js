@@ -804,6 +804,49 @@ function attachQuadrantWheelNodes(gltfScene, carRoot, cfg, prefix, logTag) {
         }
       }
     }
+    // 逐部件圆化+对齐（499P 实测）：胎面/轮毂/刹车盘各自椭圆率不同
+    // （半径随角度差 4/8/15mm）且刹车盘圆心偏离轮心 ~7mm，单一枢轴
+    // 或父级非均匀缩放无法同时校正，转动必抖。把每个部件顶点在
+    // carRoot 空间按材质系数缩放成圆、圆拟合中心平移到轮心。
+    if (cfg.wheelCircularize) {
+      carRoot.updateMatrixWorld(true);
+      for (const i of kept) {
+        i.node.traverse((obj) => {
+          if (!obj.isMesh || !obj.geometry?.attributes?.position) return;
+          const scale = cfg.wheelCircularize[getMaterialName(obj.material)];
+          if (!scale) return;
+          obj.geometry = obj.geometry.clone();
+          const m = new THREE.Matrix4().multiplyMatrices(carRootInvMatrix, obj.matrixWorld);
+          const mInv = m.clone().invert();
+          const pos = obj.geometry.attributes.position;
+          const v = new THREE.Vector3();
+          const pts = [];
+          for (let k = 0; k < pos.count; k++) {
+            v.fromBufferAttribute(pos, k).applyMatrix4(m);
+            pts.push([v.x, v.y]);
+          }
+          // 部件自身中心：顶点包围盒中心（圆拟合会被盘面钻孔/辐条分布带偏）
+          let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
+          for (const [x, y] of pts) {
+            mnx = Math.min(mnx, x); mxx = Math.max(mxx, x);
+            mny = Math.min(mny, y); mxy = Math.max(mxy, y);
+          }
+          let fx = (mnx + mxx) / 2; let fy = (mny + mxy) / 2;
+          if (Math.hypot(fx - center.x, fy - center.y) >= 0.03) { fx = center.x; fy = center.y; }
+          for (let k = 0; k < pos.count; k++) {
+            v.fromBufferAttribute(pos, k).applyMatrix4(m);
+            v.x = center.x + (v.x - fx) * scale[0];
+            v.y = center.y + (v.y - fy) * scale[1];
+            v.applyMatrix4(mInv);
+            pos.setXYZ(k, v.x, v.y, v.z);
+          }
+          pos.needsUpdate = true;
+          obj.geometry.computeBoundingBox();
+          obj.geometry.computeBoundingSphere();
+        });
+      }
+      carRoot.updateMatrixWorld(true);
+    }
     const size = union.getSize(new THREE.Vector3());
     const pivot = new THREE.Group();
     pivot.name = `${prefix}_Wheel_${id}`;
@@ -1892,8 +1935,9 @@ export const GENERIC_GLB_CARS = {
   'pininfarina-battista': {
     url: './assets/models/automobili_pininfarina_battista.glb', rotationY: Math.PI * 0.5,
     wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation$')]})),
-    // 尾灯带贴图黑底无 alpha（Material.003），加色混合黑底天然透明无黑边
-    additiveGlowMaterials: { 'Material.003': 0.50 },
+    // Material.003 全是辉光面（lights_*_glows），加色混合仍留淡淡薄片；
+    // 直接隐藏辉光面，灯带本体是其他材质不受影响
+    hideNodeIncludes: ['glows'],
     exhaust: [],
   },
   'lamborghini-countach-lpi': {
@@ -1920,7 +1964,9 @@ export const GENERIC_GLB_CARS = {
   },
   'ferrari-499p': {
     url: './assets/models/ferrari_499p.glb', rotationY: Math.PI * 0.5,
-    wheelQuadrantNodes: { materials: ['EXT_Tyre.001', 'Wheels.001', 'RIMS.001', 'brake_disk.001'], pivotFitMaterial: 'EXT_Tyre.001', wheelEllipseScale: { x: 1.0057, y: 0.9941 } },
+    wheelQuadrantNodes: { materials: ['EXT_Tyre.001', 'Wheels.001', 'RIMS.001', 'brake_disk.001'], pivotFitMaterial: 'EXT_Tyre.001',
+      // 逐部件圆化系数（半径随角度实测：胎面差4mm/轮毂差8mm，刹车盘偏心对齐）
+      wheelCircularize: { 'EXT_Tyre.001': [1.0049, 0.9948], 'RIMS.001': [1.0134, 0.9866], 'brake_disk.001': [1, 1], 'Wheels.001': [1, 1] } },
     exhaust: [[-2.30,0.55,-0.12],[-2.30,0.55,0.12]],
   },
   'rimac-nevera-r': {
