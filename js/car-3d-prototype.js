@@ -29,8 +29,8 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=27';
-import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=9';
+} from './car-3d-glb-loader.js?v=28';
+import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=10';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,

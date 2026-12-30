@@ -130,14 +130,17 @@ export const MODEL_PAINT_3D = {
     note: '涂装以色相偏移保留原厂蓝黄竞速拉花，点「原厂」恢复',
   },
   'peugeot-inception': { materials: ['carpaint', 'carpaint_custom01', 'carpaint_custom02', 'carpaint_custom03'], mode: 'replace' },
-  'mazda-furai': { materials: ['Material.001'], mode: 'hue-shift', baseHue: 0 },
+  // Apollo/LaFerrari/Furai 原厂是银白灰漆贴图：hue-shift 旋色相对无彩色
+  // 像素无效（2026-12-30 审计实测换色车身纹丝不动），改 tint-map 乘色——
+  // 白漆区染成目标色，黑色拉花/字标乘色后仍黑；colorScale 补偿贴图灰度
+  'mazda-furai': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
   'ford-gt': { materials: ['GT17_Paint'], mode: 'replace' },
   // 洋红探针实测：整车红色是无贴图材质 0021_DarkRed，名为 body 的材质
   // 是不可见内部件，登记 body 时改色毫无变化（娃实测反馈）
   'de-tomaso-p72': { materials: ['0021_DarkRed'], mode: 'replace' },
   'porsche-918-asphalt': { materials: ['P1car_Mistery_Porsche_carpaint1', 'Internal_CarPaint'], mode: 'replace' },
-  'apollo-evo': { materials: ['Material.001'], mode: 'hue-shift', baseHue: 0 },
-  'ferrari-laferrari': { materials: ['Material.001'], mode: 'hue-shift', baseHue: 0 },
+  'apollo-evo': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
+  'ferrari-laferrari': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
   'mclaren-w1': { materials: ['Carpaint_Flakes_Ruby'], mode: 'replace' },
   'ferrari-fxxk-real': { materials: ['carpaint.007', 'carpaint_custom01.005', 'carpaint_custom03.002'], mode: 'replace' },
   'nilu27': { materials: ['carpaint.002', 'carpaint_custom01.002', 'carpaint_custom02.002'], mode: 'replace' },

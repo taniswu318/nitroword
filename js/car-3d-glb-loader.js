@@ -1566,7 +1566,8 @@ export const GENERIC_GLB_CARS = {
   'apollo-evo': { url: './assets/models/apollo_project_evo.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.22,0.62,-0.11],[-2.22,0.62,0.11],[-2.22,0.50,0]], }, // 三出品字形（儿子红圈）
   'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[0.23,-0.65],[0.23,-0.53],[0.23,0.53],[0.23,0.65]], },
   'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})), exhaust: [[-2.24,0.60,-0.13],[-2.24,0.60,0.13]], },
-  'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.14,0.37,-0.66],[-2.14,0.37,0.66]], },
+  // underside.007 未设 baseColorFactor 纯白（同族车车底全深色），压暗为深灰
+  'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, colorScaleRules: { 'underside.007': 0.08 }, exhaust: [[-2.14,0.37,-0.66],[-2.14,0.37,0.66]], },
   'nilu27': { url: './assets/models/2024_nilu_27_3000th_model.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.20,0.88,-0.09],[-2.20,0.88,0.09],[-2.20,0.76,0]], },
   // Jesko Sadair's Spear 轮胎贴图在上传时截断损坏（文件尾缺 47KB），运行时
   // 剔除后材质无 baseColor 变纯白；压黑为橡胶黑。Tanis 用电脑重传完好版后
