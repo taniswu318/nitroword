@@ -2497,7 +2497,12 @@ function syncShowroom3DLightingUI(scale) {
 
 function renderShowroom3DModelList(modelsMap) {
   if (!dom.s3dModelListItems || !modelsMap) return;
-  const entries = Object.values(modelsMap);
+  const entries = Object.values(modelsMap).sort((a, b) => {
+    const carA = CAR_BY_MODEL_ID[a.id];
+    const carB = CAR_BY_MODEL_ID[b.id];
+    if (carA && carB) return compareCarsByRarity(carA, carB);
+    return carA ? -1 : carB ? 1 : 0;
+  });
   if (dom.s3dModelListCount) dom.s3dModelListCount.textContent = String(entries.length);
   dom.s3dModelListItems.innerHTML = entries.map((m) => `
     <button type="button" class="s3d-list-item" role="option" aria-selected="false" data-s3d-model="${m.id}" style="--dot-color:${m.accentHex || '#00e5ff'}">
@@ -2769,8 +2774,24 @@ function formatLockLabel(status, isEquipped, equipWord = '点击出战') {
   return `🔒 ⚡${status.meta.cost} EP（还差 ${status.meta.cost - store.energy}）`;
 }
 
+/* 车库/展厅显示顺序：稀有度升序（普通→稀有→史诗→传奇），同档按解锁关卡、EP。
+   仅显示排序，不改 CARS 原序与任何 id/解锁/EP/存档。 */
+const RARITY_ORDER = { common: 0, rare: 1, epic: 2, legendary: 3 };
+function compareCarsByRarity(a, b) {
+  return (RARITY_ORDER[a.rarity] ?? 0) - (RARITY_ORDER[b.rarity] ?? 0)
+    || (a.unlockStage || 0) - (b.unlockStage || 0)
+    || (a.cost || 0) - (b.cost || 0);
+}
+const CARS_BY_RARITY = [...CARS].sort(compareCarsByRarity);
+/* 展厅 modelId → 对应车库座驾（取其稀有度/解锁排序键） */
+const CAR_BY_MODEL_ID = {};
+for (const car of CARS) {
+  const modelId = CAR_3D_MODELS[car.id]?.modelId;
+  if (modelId) CAR_BY_MODEL_ID[modelId] = car;
+}
+
 function getCategoryList(catId) {
-  return catId === 'car' ? CARS : (PARTS[catId] || []);
+  return catId === 'car' ? CARS_BY_RARITY : (PARTS[catId] || []);
 }
 
 function isPreviewingUnowned() {
