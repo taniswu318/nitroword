@@ -30,7 +30,7 @@ import {
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
 } from './car-3d-glb-loader.js?v=22';
-import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=8';
+import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=9';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -49,7 +49,7 @@ export const SHOWROOM_MODELS = {
   'nio-ep9': {
     id: 'nio-ep9',
     code: 'NIO EP9 // 3D',
-    rarityLabel: '传奇藏品',
+    rarityLabel: '传奇藏品 · 极速 313 km/h',
     name: '蔚来 EP9',
     accentHex: '#4d79d6',
     hint: '拖拽 360° 环视 LMP 低趴碳纤宽体 · 滚轮缩放检视花瓣轮毂与全息座舱细节',
@@ -70,7 +70,7 @@ export const SHOWROOM_MODELS = {
   'pagani-zonda-r': {
     id: 'pagani-zonda-r',
     code: 'PAGANI ZONDA R // 3D',
-    rarityLabel: '传奇赛道版',
+    rarityLabel: '传奇赛道版 · 极速 375 km/h',
     name: '帕加尼 Zonda R',
     accentHex: '#eab308',
     hint: '拖拽 360° 环视全裸碳纤单体壳 · 滚轮缩放检视金色锻造轮毂与四出中置排气',
@@ -91,7 +91,7 @@ export const SHOWROOM_MODELS = {
   'koenigsegg-jesko-attack': {
     id: 'koenigsegg-jesko-attack',
     code: 'JESKO ATTACK // 3D',
-    rarityLabel: '传奇赛道版',
+    rarityLabel: '传奇赛道版 · 极速 482 km/h',
     name: '柯尼塞格 Jesko Attack',
     accentHex: '#22c55e',
     hint: '拖拽 360° 环视珍珠白清漆与碳纤套件 · 支持开关天鹅颈大尾翼与荧光绿卡钳检视',
@@ -110,7 +110,7 @@ export const SHOWROOM_MODELS = {
   'lego-ferrari-fxxk': {
     id: 'lego-ferrari-fxxk',
     code: 'LEGO 42212 FXX K // 3D',
-    rarityLabel: '联名典藏',
+    rarityLabel: '联名典藏 · 极速 350 km/h',
     name: '乐高法拉利 FXX K',
     accentHex: '#ef4444',
     hint: '拖拽 360° 环视乐高机械组 42212 红黑积木结构 · 滚轮缩放检视分体尾翼与四轮旋转',
@@ -130,7 +130,7 @@ export const SHOWROOM_MODELS = {
   'lego-mclaren-senna-gtr': {
     id: 'lego-mclaren-senna-gtr',
     code: 'LEGO 42123 SENNA GTR // 3D',
-    rarityLabel: '联名典藏',
+    rarityLabel: '联名典藏 · 极速 340 km/h',
     name: '乐高迈凯伦塞纳 GTR',
     accentHex: '#0ea5e9',
     hint: '拖拽 360° 环视乐高机械组 42123 蓝黄竞速涂装与孔梁结构 · 滚轮缩放检视赛道宽体与四轮旋转',
@@ -151,7 +151,7 @@ export const SHOWROOM_MODELS = {
   'tesla-cybertruck': {
     id: 'tesla-cybertruck',
     code: 'CYBERTRUCK // 3D',
-    rarityLabel: '稀有 · 未来机甲',
+    rarityLabel: '稀有 · 极速 209 km/h',
     name: '特斯拉 Cybertruck',
     accentHex: '#94a3b8',
     hint: '拖拽 360° 环视冷轧不锈钢外骨骼几何折面 · 滚轮缩放检视贯穿式冰刃灯带与越野轮组',
@@ -172,7 +172,7 @@ export const SHOWROOM_MODELS = {
   'lykan-hypersport': {
     id: 'lykan-hypersport',
     code: 'LYKAN HYPERSPORT NEON EDITION // 3D',
-    rarityLabel: '传奇 · 钻石棱角',
+    rarityLabel: '传奇 · 极速 395 km/h',
     name: '莱肯 Lykan HyperSport Neon Edition',
     accentHex: '#38bdf8',
     hint: '拖拽 360° 环视黑蓝霓虹钻石棱角车身 · 滚轮缩放检视霓虹轮毂与碳纤尾翼',
@@ -191,7 +191,7 @@ export const SHOWROOM_MODELS = {
   'ford-mustang-gt': {
     id: 'ford-mustang-gt',
     code: 'MUSTANG GT // 3D',
-    rarityLabel: '美式肌肉',
+    rarityLabel: '普通 · 极速 240 km/h',
     name: '福特野马 GT',
     accentHex: '#f97316',
     hint: '拖拽 360° 环视 2005 款 S197 复古肌肉线条 · 滚轮缩放检视三圆尾灯与白色内饰',
@@ -211,7 +211,7 @@ export const SHOWROOM_MODELS = {
   'dodge-challenger-demon': {
     id: 'dodge-challenger-demon',
     code: 'CHALLENGER DEMON // 3D',
-    rarityLabel: '直线恶魔',
+    rarityLabel: '普通 · 极速 270 km/h',
     name: '道奇挑战者 Demon',
     accentHex: '#ef4444',
     hint: '拖拽 360° 环视暗红宽体轮眉与机盖进气口 · 滚轮缩放检视直线加速宽胎',
@@ -231,7 +231,7 @@ export const SHOWROOM_MODELS = {
   'ford-f150-raptor': {
     id: 'ford-f150-raptor',
     code: 'F-150 RAPTOR // 3D',
-    rarityLabel: '沙漠猛禽',
+    rarityLabel: '普通 · 极速 172 km/h',
     name: '福特 F-150 Raptor',
     accentHex: '#2563eb',
     hint: '拖拽 360° 环视蓝色猛禽皮卡与货斗盖 · 滚轮缩放检视全地形越野胎',

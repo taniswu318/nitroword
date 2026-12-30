@@ -132,7 +132,9 @@ export const MODEL_PAINT_3D = {
   'peugeot-inception': { materials: ['carpaint', 'carpaint_custom01', 'carpaint_custom02', 'carpaint_custom03'], mode: 'replace' },
   'mazda-furai': { materials: ['Material.001'], mode: 'hue-shift', baseHue: 0 },
   'ford-gt': { materials: ['GT17_Paint'], mode: 'replace' },
-  'de-tomaso-p72': { materials: ['body'], mode: 'hue-shift', baseHue: 0 },
+  // 洋红探针实测：整车红色是无贴图材质 0021_DarkRed，名为 body 的材质
+  // 是不可见内部件，登记 body 时改色毫无变化（娃实测反馈）
+  'de-tomaso-p72': { materials: ['0021_DarkRed'], mode: 'replace' },
   'porsche-918-asphalt': { materials: ['P1car_Mistery_Porsche_carpaint1', 'Internal_CarPaint'], mode: 'replace' },
   'apollo-evo': { materials: ['Material.001'], mode: 'hue-shift', baseHue: 0 },
   'ferrari-laferrari': { materials: ['Material.001'], mode: 'hue-shift', baseHue: 0 },
