@@ -85,6 +85,23 @@ async function loadGltfSanitized(loader, url, logTag) {
       if (!isImageIntact(bytes, start, bv.byteLength, img.mimeType)) badTextures.add(i);
     });
     if (!badTextures.size) return loader.parseAsync(buf, '');
+    // 通用兜底：baseColor 贴图被剔除且材质无 baseColorFactor 时默认纯白
+    // （白胎/白件事故源头），按材质名给合理底色；完好版重传后自动恢复贴图。
+    const fallbackFactor = (name) => {
+      const n = (name || '').toLowerCase();
+      if (/tire|tyre/.test(n)) return [0.035, 0.035, 0.035, 1];
+      if (/carbon|black|interior|misc|skin|grille|diffuser/.test(n)) return [0.12, 0.12, 0.12, 1];
+      if (/wheel|rim|brake|brembo|calliper|caliper/.test(n)) return [0.25, 0.25, 0.27, 1];
+      if (/light|lamp|glass/.test(n)) return [0.75, 0.78, 0.82, 1];
+      return [0.45, 0.45, 0.47, 1];
+    };
+    for (const mat of json.materials || []) {
+      const pbr = mat.pbrMetallicRoughness;
+      if (pbr?.baseColorTexture && badTextures.has(pbr.baseColorTexture.index)
+        && !pbr.baseColorFactor) {
+        pbr.baseColorFactor = fallbackFactor(mat.name);
+      }
+    }
     const strip = (obj) => {
       if (!obj || typeof obj !== 'object') return;
       for (const [key, value] of Object.entries(obj)) {
