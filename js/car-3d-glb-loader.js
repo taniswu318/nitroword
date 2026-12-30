@@ -490,6 +490,8 @@ function buildGlbFlames(materials, finalBox, prefix, flameCfg) {
   nozzleOffsets.forEach((nozzlePos, idx) => {
     const unit = new THREE.Group();
     unit.position.copy(nozzlePos);
+    // 顶出排气（如 918）管口朝后上方，火焰绕 Z 轴上倾（-X 向 +Y 抬）
+    if (flameCfg.tiltDeg) unit.rotation.z = -THREE.MathUtils.degToRad(flameCfg.tiltDeg);
 
     const outerMesh = new THREE.Mesh(outerPlumeGeo, materials.flameOuter);
     outerMesh.frustumCulled = false;
@@ -1560,7 +1562,7 @@ export const GENERIC_GLB_CARS = {
   'mazda-furai': { url: './assets/models/mazda_furai.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.22,0.44,0]], flameRadius: 0.055 }, // 单根大口径中置排气（儿子红圈）
   'ford-gt': { url: './assets/models/2017_ford_gt.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: [{id:'FL',patterns:[/^Wheel_105$/]},{id:'FR',patterns:[/^Wheel[ _]\(1\)_118$/]},{id:'BL',patterns:[/^Rear[ _]Wheels_131$/]},{id:'BR',patterns:[/^Rear[ _]Wheels[ _]\(1\)_144$/]}], exhaust: [[-2.24,0.65,-0.14],[-2.24,0.65,0.14]], },
   'de-tomaso-p72': { url: './assets/models/de_tomaso_p72.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.14,0.32,-0.46],[-2.14,0.32,0.46]], },
-  'porsche-918-asphalt': { url: './assets/models/2026_porsche_918_spyder_asphalt_edition.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('rims_wheel'+id+'_UV1_rims'),new RegExp('tires_wheel'+id+'_tire')]})), exhaust: [[-1.60,1.00,-0.14],[-1.60,1.00,0.14]] }, // 顶出排气
+  'porsche-918-asphalt': { url: './assets/models/2026_porsche_918_spyder_asphalt_edition.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('rims_wheel'+id+'_UV1_rims'),new RegExp('tires_wheel'+id+'_tire')]})), exhaust: [[-1.05,0.99,-0.24],[-1.05,0.99,0.24]], flameTiltDeg: 20 }, // 顶出排气：发动机盖双小圆管（儿子红圈），火焰上倾20°
   'apollo-evo': { url: './assets/models/apollo_project_evo.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.22,0.62,-0.11],[-2.22,0.62,0.11],[-2.22,0.50,0]], }, // 三出品字形（儿子红圈）
   'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[0.23,-0.65],[0.23,-0.53],[0.23,0.53],[0.23,0.65]], },
   'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})), exhaust: [[-2.24,0.60,-0.13],[-2.24,0.60,0.13]], },
@@ -1667,7 +1669,7 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     flames: {
       outerRadius: cfg.flameRadius ?? 0.034, outerLength: 0.6,
       innerRadius: (cfg.flameRadius ?? 0.034) * 0.44, innerLength: 0.36,
-      shockRadius: 0.019, lightColor: accent,
+      shockRadius: 0.019, lightColor: accent, tiltDeg: cfg.flameTiltDeg,
       // 逐车实测排气管锚点（归一化坐标，车头 +X）：[y,z] 或 [x,y,z]；
       // 空数组 = 纯电无排气，不喷尾焰只留辉光
       nozzleOffsets: (box) => (cfg.exhaust ?? [[0.3, -0.34], [0.3, 0.34]]).map((a) => (
