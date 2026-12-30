@@ -22,7 +22,7 @@ import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=28';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
-import { MODEL_SKINS } from './car-3d-skins.js?v=1';
+import { MODEL_SKINS } from './car-3d-skins.js?v=2';
 
 const POS_DISPLAY = { 'phr.': '短语', idiom: '习语', slang: '俚语' };
 function formatPosLabel(pos) {
@@ -1327,7 +1327,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=41'),
+    import('./race-3d.js?v=42'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1684,7 +1684,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=41');
+    const { Race3D } = await import('./race-3d.js?v=42');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2733,7 +2733,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=53')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=54')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

@@ -21,7 +21,7 @@
  */
 
 import * as THREE from 'three';
-import { MODEL_SKINS } from './car-3d-skins.js?v=1';
+import { MODEL_SKINS } from './car-3d-skins.js?v=2';
 
 export { MODEL_SKINS };
 const skinTextureCache = new Map();
@@ -29,7 +29,9 @@ function loadSkinTexture(skin) {
   if (!skinTextureCache.has(skin.id)) {
     const tex = new THREE.TextureLoader().load(skin.texture);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.flipY = false;
+    tex.flipY = false; // glTF UV 原点左上，与内嵌贴图一致
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; // 与原模型 sampler 一致
+    tex.anisotropy = 8;
     skinTextureCache.set(skin.id, tex);
   }
   return skinTextureCache.get(skin.id);

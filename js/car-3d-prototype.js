@@ -30,7 +30,7 @@ import {
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
 } from './car-3d-glb-loader.js?v=39';
-import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=14';
+import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=15';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
