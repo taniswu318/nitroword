@@ -467,9 +467,13 @@ function tuneMaterialForStudio(material, envMapRules, defaultIntensity, colorSca
     // 可选同步金属度/粗糙度做出金属质感
     if (materialTintRules && mat.color && Object.prototype.hasOwnProperty.call(materialTintRules, name)) {
       const rule = materialTintRules[name];
-      mat.color.set(rule.color);
+      if (rule.color !== undefined) mat.color.set(rule.color);
+      // 狂野飙车系模型 metallicRoughness 贴图通道打包与 glTF 不兼容
+      // （B≈255/G≈80 → 全车镜面铬），需摘除贴图改用标量金属度/粗糙度
+      if (rule.stripPbrMaps) { mat.metalnessMap = null; mat.roughnessMap = null; }
       if (rule.metalness !== undefined && 'metalness' in mat) mat.metalness = rule.metalness;
       if (rule.roughness !== undefined && 'roughness' in mat) mat.roughness = rule.roughness;
+      if (rule.specularIntensity !== undefined && 'specularIntensity' in mat) mat.specularIntensity = rule.specularIntensity;
       if (rule.envMapIntensity !== undefined && 'envMapIntensity' in mat) mat.envMapIntensity = rule.envMapIntensity;
     }
     mat.needsUpdate = true;
@@ -1979,10 +1983,39 @@ export const GENERIC_GLB_CARS = {
     ],
     exhaust: [],
   },
-  // Mustang RTR Spec 5-FD 漂移赛车：纯色/livery01 双皮肤同几何，骨骼轮组
+  // Mustang RTR Spec 5-FD 漂移赛车：纯色/livery01 双皮肤同几何，骨骼轮组。
+  // 狂野飙车系贴图打包：metallicRoughness 贴图 B≈255/G≈80、specular 贴图纯白，
+  // 按 glTF 解读全车变镜面铬（透明翻面灾难）；摘除 PBR 贴图改标量 + 双面渲染。
   'ford-mustang-rtr': {
     url: './assets/models/ford_mustang_rtr_spec_5-fd.glb', rotationY: Math.PI * 0.5,
     wheelNodePatterns: ['FL', 'FR', 'BL', 'BR'].map((id) => ({ id, patterns: [new RegExp('^bone_wheel_' + id + '_rotation(_\\d+)?$')] })),
+    materialTintRules: Object.fromEntries([
+      ['car_Ford_Mustang_RTR_Spec_5-FD_details', { metalness: 0.05, roughness: 0.55 }],
+      ['car_Ford_Mustang_RTR_Spec_5-FD_details_normal', { metalness: 0.05, roughness: 0.55 }],
+      ['car_Ford_Mustang_RTR_Spec_5-FD_carpaint', { metalness: 0.15, roughness: 0.35 }],
+      ['car_Ford_Mustang_RTR_Spec_5-FD_carpaint_02', { metalness: 0.1, roughness: 0.5 }],
+      ['car_Ford_Mustang_RTR_Spec_5-FD_stripes', { metalness: 0.1, roughness: 0.5 }],
+      ['car_Ford_Mustang_RTR_Spec_5-FD_stickers', { metalness: 0.1, roughness: 0.5 }],
+      ['car_Ford_Mustang_RTR_Spec_5-FD_tiled_carbon', { metalness: 0.2, roughness: 0.5 }],
+      ['car_Ford_Mustang_RTR_Spec_5-FD_tiled_grid', { metalness: 0.1, roughness: 0.7 }],
+      ['car_Ford_Mustang_RTR_Spec_5-FD_glass', { metalness: 0.0, roughness: 0.15 }],
+      ['shared_tires_racing', { metalness: 0.0, roughness: 0.9 }],
+      ['shared_calipers_01', { metalness: 0.3, roughness: 0.5 }],
+      ['shared_licenseplate', { metalness: 0.0, roughness: 0.6 }],
+      ['shared_underside_chassis', { metalness: 0.1, roughness: 0.85 }],
+    ].map(([name, rule]) => [name, { stripPbrMaps: true, specularIntensity: 0.5, envMapIntensity: 0.65, ...rule }])),
+    colorScaleRules: { shared_tires_racing: 0.3 },
+    doubleSideMaterials: [
+      'car_Ford_Mustang_RTR_Spec_5-FD_details',
+      'car_Ford_Mustang_RTR_Spec_5-FD_details_normal',
+      'car_Ford_Mustang_RTR_Spec_5-FD_carpaint',
+      'car_Ford_Mustang_RTR_Spec_5-FD_carpaint_02',
+      'car_Ford_Mustang_RTR_Spec_5-FD_stripes',
+      'car_Ford_Mustang_RTR_Spec_5-FD_stickers',
+      'car_Ford_Mustang_RTR_Spec_5-FD_tiled_carbon',
+      'car_Ford_Mustang_RTR_Spec_5-FD_glass',
+      'shared_underside_chassis',
+    ],
     exhaust: [[-2.28, 0.27, -0.70], [-2.28, 0.27, -0.58], [-2.28, 0.27, 0.58], [-2.28, 0.27, 0.70]],
   },
 };
