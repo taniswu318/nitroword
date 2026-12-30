@@ -21,7 +21,7 @@
  */
 
 import * as THREE from 'three';
-import { MODEL_SKINS } from './car-3d-skins.js?v=3';
+import { MODEL_SKINS } from './car-3d-skins.js?v=4';
 
 export { MODEL_SKINS };
 const skinTextureCache = new Map();

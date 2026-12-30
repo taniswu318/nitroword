@@ -22,7 +22,7 @@ import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=28';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
-import { MODEL_SKINS } from './car-3d-skins.js?v=3';
+import { MODEL_SKINS } from './car-3d-skins.js?v=4';
 
 const POS_DISPLAY = { 'phr.': '短语', idiom: '习语', slang: '俚语' };
 function formatPosLabel(pos) {
