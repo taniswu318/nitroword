@@ -1232,10 +1232,10 @@ export function loadLegoSennaGtrGlbModel(materials, options = {}) {
       shockRadius: 0.020,
       lightColor: 0x0ea5e9,
       nozzleOffsets: (box) => {
-        const x = box.min.x + 0.42;
+        const x = box.min.x + 0.55; // 车尾上部中置双出蓝口（儿子红圈）
         return [
-          new THREE.Vector3(x, 0.37, -0.22),
-          new THREE.Vector3(x, 0.37, 0.22),
+          new THREE.Vector3(x, 0.76, -0.30),
+          new THREE.Vector3(x, 0.76, 0.30),
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.10, 0.30, 0),
@@ -1372,10 +1372,10 @@ export function loadLykanHyperSportGlbModel(materials, options = {}) {
       shockRadius: 0.019,
       lightColor: 0x38bdf8,
       nozzleOffsets: (box) => {
-        const x = box.min.x + 0.20;
+        const x = box.min.x + 0.12; // 斜切六边形排气口（儿子红圈）
         return [
-          new THREE.Vector3(x, 0.38, -0.46),
-          new THREE.Vector3(x, 0.38, 0.46),
+          new THREE.Vector3(x, 0.44, -0.30),
+          new THREE.Vector3(x, 0.44, 0.30),
         ];
       },
       lightPos: (box) => new THREE.Vector3(box.min.x - 0.3, 0.32, 0),
@@ -1557,15 +1557,15 @@ const BONE_WHEELS = ['FL', 'FR', 'BL', 'BR'].map((id) => ({
 
 export const GENERIC_GLB_CARS = {
   'peugeot-inception': { url: './assets/models/2023_peugeot_inception_concept.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [] }, // 纯电无排气
-  'mazda-furai': { url: './assets/models/mazda_furai.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.20,0.36,-0.07],[-2.20,0.36,0.07]], },
+  'mazda-furai': { url: './assets/models/mazda_furai.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.22,0.44,0]], flameRadius: 0.055 }, // 单根大口径中置排气（儿子红圈）
   'ford-gt': { url: './assets/models/2017_ford_gt.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: [{id:'FL',patterns:[/^Wheel_105$/]},{id:'FR',patterns:[/^Wheel[ _]\(1\)_118$/]},{id:'BL',patterns:[/^Rear[ _]Wheels_131$/]},{id:'BR',patterns:[/^Rear[ _]Wheels[ _]\(1\)_144$/]}], exhaust: [[-2.24,0.65,-0.14],[-2.24,0.65,0.14]], },
   'de-tomaso-p72': { url: './assets/models/de_tomaso_p72.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.14,0.32,-0.46],[-2.14,0.32,0.46]], },
-  'porsche-918-asphalt': { url: './assets/models/2026_porsche_918_spyder_asphalt_edition.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('rims_wheel'+id+'_UV1_rims'),new RegExp('tires_wheel'+id+'_tire')]})), exhaust: [[-2.02,1.02,-0.12],[-2.02,1.02,0.12]] }, // 顶出排气
-  'apollo-evo': { url: './assets/models/apollo_project_evo.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.20,0.58,-0.11],[-2.20,0.58,0.11]], },
+  'porsche-918-asphalt': { url: './assets/models/2026_porsche_918_spyder_asphalt_edition.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('rims_wheel'+id+'_UV1_rims'),new RegExp('tires_wheel'+id+'_tire')]})), exhaust: [[-1.60,1.00,-0.14],[-1.60,1.00,0.14]] }, // 顶出排气
+  'apollo-evo': { url: './assets/models/apollo_project_evo.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.22,0.62,-0.11],[-2.22,0.62,0.11],[-2.22,0.50,0]], }, // 三出品字形（儿子红圈）
   'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[0.23,-0.65],[0.23,-0.53],[0.23,0.53],[0.23,0.65]], },
   'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})), exhaust: [[-2.24,0.60,-0.13],[-2.24,0.60,0.13]], },
   'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.14,0.37,-0.66],[-2.14,0.37,0.66]], },
-  'nilu27': { url: './assets/models/2024_nilu_27_3000th_model.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.18,0.82,-0.09],[-2.18,0.82,0.09]], },
+  'nilu27': { url: './assets/models/2024_nilu_27_3000th_model.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.20,0.88,-0.09],[-2.20,0.88,0.09],[-2.20,0.76,0]], },
   // Jesko Sadair's Spear 轮胎贴图在上传时截断损坏（文件尾缺 47KB），运行时
   // 剔除后材质无 baseColor 变纯白；压黑为橡胶黑。Tanis 用电脑重传完好版后
   // 贴图恢复，此压色对深色胎纹仍成立。
@@ -1603,7 +1603,7 @@ export const GENERIC_GLB_CARS = {
       { id: 'BL', patterns: [/^3DWheel[ _]Rear[ _]L$/] },
       { id: 'BR', patterns: [/^3DWheel[ _]Rear[ _]R$/] },
     ],
-    exhaust: [[-2.18,0.48,-0.10],[-2.18,0.48,0.10],[-2.18,0.38,-0.10],[-2.18,0.38,0.10]],
+    exhaust: [[-2.20,0.50,-0.52],[-2.20,0.50,-0.72],[-2.20,0.50,0.52],[-2.20,0.50,0.72]],
   },
   'pagani-huayra-r-evo': {
     url: './assets/models/2025_pagani_huayra_r_evo_roadster.glb', rotationY: Math.PI * 0.5,
@@ -1637,7 +1637,7 @@ export const GENERIC_GLB_CARS = {
       'Material.002': 0.12,
     },
     hideNodePatterns: [/^polySurface(27|248|260|466|535|678)_RIMM/],
-    exhaust: [[-2.20,0.53,-0.11],[-2.20,0.53,0.11]],
+    exhaust: [[-2.24,0.50,-0.11],[-2.24,0.50,0.11]],
   },
 };
 
