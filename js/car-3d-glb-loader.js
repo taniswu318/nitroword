@@ -15,6 +15,42 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const DEFAULT_TARGET_LENGTH = 4.72;
 
+/**
+ * 只统计可见网格的包围盒。Box3.setFromObject 不看 visible：模型自带
+ * 辉光条（lights_position）等被隐藏的非车体件若伸出车身，会把归一化
+ * 车长算大、真车身压小且偏心（Furai/Apollo/LaFerrari 实测可见车长
+ * 只有 3.74–3.97m，其余车 4.72m，儿子反馈三辆明显偏小）。
+ */
+function visibleBox3(root) {
+  const box = new THREE.Box3();
+  root.traverse((obj) => {
+    if (!obj.isMesh) return;
+    let p = obj;
+    while (p) { if (!p.visible) return; p = p.parent; }
+    box.expandByObject(obj);
+  });
+  return box;
+}
+
+/**
+ * 贴图黑底丢弃：个别模型灯组贴图是 RGB 无 alpha、黑底圆灯
+ * （LaFerrari chassis_rear_lights__0），不透明材质渲染成黑色正方形。
+ * 对指定材质在 map 采样后丢弃近黑像素，只留灯体本身。
+ */
+function applyDarkDiscard(material, threshold = 0.12) {
+  const prev = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prev) prev(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+       if (max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b) < ${threshold.toFixed(3)}) discard;`
+    );
+  };
+  material.customProgramCacheKey = () => `nw-dark-discard-${threshold}`;
+  material.needsUpdate = true;
+}
+
 /* ------------------------------------------------------------------ */
 /* 损坏贴图剔除：部分 Sketchfab 导出/减面 GLB 内含空贴图（全零字节）、 */
 /* PNG CRC 损坏或截断 JPEG，GLTFLoader 会逐张 console.error 且材质    */
@@ -734,9 +770,9 @@ export async function loadShowroomGlbModel(materials, config) {
   }
   gltf.scene.updateMatrixWorld(true);
 
-  // 1. 控制台打印完整节点树与原始包围盒
+  // 1. 控制台打印完整节点树与原始包围盒（只算可见件，见 visibleBox3）
   logNodeTree(logTag, gltf.scene);
-  const rawBox = new THREE.Box3().setFromObject(gltf.scene);
+  const rawBox = visibleBox3(gltf.scene);
   const { size: rawSize } = logBox3(logTag, 'Raw Box3', rawBox);
 
   // 2. 自动归一化缩放、车头朝向（+X）与精确贴地（y = 0）
@@ -758,13 +794,13 @@ export async function loadShowroomGlbModel(materials, config) {
   modelAnchor.rotation.y = rotationY;
 
   carRoot.updateMatrixWorld(true);
-  const alignedBox = new THREE.Box3().setFromObject(modelAnchor);
+  const alignedBox = visibleBox3(modelAnchor);
   modelAnchor.position.x -= (alignedBox.min.x + alignedBox.max.x) * 0.5;
   modelAnchor.position.z -= (alignedBox.min.z + alignedBox.max.z) * 0.5;
   modelAnchor.position.y -= alignedBox.min.y;
 
   carRoot.updateMatrixWorld(true);
-  const finalBox = new THREE.Box3().setFromObject(modelAnchor);
+  const finalBox = visibleBox3(modelAnchor);
   logBox3(logTag, 'Normalized Box3 (min.y=0)', finalBox);
 
   // 3. 绑定独立四轮旋转枢轴
@@ -941,6 +977,7 @@ export async function loadShowroomGlbModel(materials, config) {
         seenMaterials.add(mat);
         tuneMaterialForStudio(mat, envMapRules, defaultEnvMapIntensity, colorScaleRules);
         if (config.goldKeepDarkenMaterials?.includes(mat.name)) applyGoldKeepDarken(mat);
+        if (config.darkDiscardMaterials?.includes(mat.name)) applyDarkDiscard(mat);
       }
     }
   });
@@ -1559,12 +1596,16 @@ const BONE_WHEELS = ['FL', 'FR', 'BL', 'BR'].map((id) => ({
 
 export const GENERIC_GLB_CARS = {
   'peugeot-inception': { url: './assets/models/2023_peugeot_inception_concept.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [] }, // 纯电无排气
-  'mazda-furai': { url: './assets/models/mazda_furai.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.22,0.44,0]], flameRadius: 0.055 }, // 单根大口径中置排气（儿子红圈）
+  // Furai/Apollo/LaFerrari 尾焰锚点按可见包围盒归一化后的新尺寸重标
+  // （旧锚点是辉光条撑大包围盒、车身压小时标的，按比例换算）
+  'mazda-furai': { url: './assets/models/mazda_furai.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.18,0.55,0]], flameRadius: 0.055 }, // 单根大口径中置排气（儿子红圈）
   'ford-gt': { url: './assets/models/2017_ford_gt.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: [{id:'FL',patterns:[/^Wheel_105$/]},{id:'FR',patterns:[/^Wheel[ _]\(1\)_118$/]},{id:'BL',patterns:[/^Rear[ _]Wheels_131$/]},{id:'BR',patterns:[/^Rear[ _]Wheels[ _]\(1\)_144$/]}], exhaust: [[-2.24,0.65,-0.14],[-2.24,0.65,0.14]], },
   'de-tomaso-p72': { url: './assets/models/de_tomaso_p72.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.14,0.32,-0.46],[-2.14,0.32,0.46]], },
   'porsche-918-asphalt': { url: './assets/models/2026_porsche_918_spyder_asphalt_edition.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('rims_wheel'+id+'_UV1_rims'),new RegExp('tires_wheel'+id+'_tire')]})), exhaust: [[-1.02,1.065,-0.30],[-1.02,1.065,0.30]], flameTiltDeg: 20 }, // 顶出排气：发动机盖双小圆管（儿子红圈），火焰上倾20°
-  'apollo-evo': { url: './assets/models/apollo_project_evo.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.22,0.62,-0.11],[-2.22,0.62,0.11],[-2.22,0.50,0]], }, // 三出品字形（儿子红圈）
-  'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[0.23,-0.65],[0.23,-0.53],[0.23,0.53],[0.23,0.65]], },
+  'apollo-evo': { url: './assets/models/apollo_project_evo.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, exhaust: [[-2.19,0.74,-0.13],[-2.19,0.74,0.13],[-2.19,0.60,0]], }, // 三出品字形（儿子红圈）
+  // 刹车/倒车辉光面贴图 RGB 黑底无 alpha（Material.006），不丢弃近黑
+  // 像素会在尾灯处渲染成黑色正方形（儿子反馈，逐网格隐藏实测定位）
+  'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, darkDiscardMaterials: ['Material.006'], exhaust: [[0.28,-0.78],[0.28,-0.64],[0.28,0.64],[0.28,0.78]], },
   'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})), exhaust: [[-2.24,0.60,-0.13],[-2.24,0.60,0.13]], },
   // underside.007 未设 baseColorFactor 纯白（同族车车底全深色），压暗为深灰
   'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, colorScaleRules: { 'underside.007': 0.08 }, exhaust: [[-2.14,0.37,-0.66],[-2.14,0.37,0.66]], },
@@ -1660,6 +1701,7 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     wheelQuadrantNodes: cfg.wheelQuadrantNodes,
     colorScaleRules: cfg.colorScaleRules,
     goldKeepDarkenMaterials: cfg.goldKeepDarkenMaterials,
+    darkDiscardMaterials: cfg.darkDiscardMaterials,
     nodeMaterialColorScaleRules: cfg.nodeMaterialColorScaleRules,
     envMapRules: cfg.envMapRules,
     noCastShadowMaterials: cfg.noCastShadowMaterials

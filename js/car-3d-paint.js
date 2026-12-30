@@ -133,14 +133,16 @@ export const MODEL_PAINT_3D = {
   // Apollo/LaFerrari/Furai 原厂是银白灰漆贴图：hue-shift 旋色相对无彩色
   // 像素无效（2026-12-30 审计实测换色车身纹丝不动），改 tint-map 乘色——
   // 白漆区染成目标色，黑色拉花/字标乘色后仍黑；colorScale 补偿贴图灰度
-  'mazda-furai': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
+  // factoryHex：原厂默认色（儿子指定 Furai 灰 / Apollo 橙 / LaFerrari 红），
+  // 模型贴图本身是银白，靠乘色染成原厂色；选涂装照常覆盖，点「原厂」回此色
+  'mazda-furai': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18, factoryHex: 0x7d8590 },
   'ford-gt': { materials: ['GT17_Paint'], mode: 'replace' },
   // 洋红探针实测：整车红色是无贴图材质 0021_DarkRed，名为 body 的材质
   // 是不可见内部件，登记 body 时改色毫无变化（娃实测反馈）
   'de-tomaso-p72': { materials: ['0021_DarkRed'], mode: 'replace' },
   'porsche-918-asphalt': { materials: ['P1car_Mistery_Porsche_carpaint1', 'Internal_CarPaint'], mode: 'replace' },
-  'apollo-evo': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
-  'ferrari-laferrari': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
+  'apollo-evo': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18, factoryHex: 0xff7a18 },
+  'ferrari-laferrari': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18, factoryHex: 0xb91c1c },
   'mclaren-w1': { materials: ['Carpaint_Flakes_Ruby'], mode: 'replace' },
   'ferrari-fxxk-real': { materials: ['carpaint.007', 'carpaint_custom01.005', 'carpaint_custom03.002'], mode: 'replace' },
   'nilu27': { materials: ['carpaint.002', 'carpaint_custom01.002', 'carpaint_custom02.002'], mode: 'replace' },
@@ -434,13 +436,28 @@ export class Car3DCustomizer {
     return target;
   }
 
+  /** 原厂默认色的乘色值：与涂装同一套防洗白加深 + colorScale 补偿 */
+  _factoryColor(target) {
+    const cfg = MODEL_PAINT_3D[this.modelId];
+    if (!cfg?.factoryHex) return null;
+    target.setHex(cfg.factoryHex);
+    const hsl = {};
+    target.getHSL(hsl);
+    target.setHSL(hsl.h, Math.min(1, hsl.s * 1.2 + 0.05), hsl.l * 0.78);
+    if (cfg.colorScale && cfg.colorScale !== 1) target.multiplyScalar(cfg.colorScale);
+    return target;
+  }
+
   _applyPaint(t = 0) {
     const cfg = MODEL_PAINT_3D[this.modelId];
     if (!cfg || !this.paintMaterials.length) return;
     if (this.paintId === 'factory') {
+      const factoryColor = this._factoryColor(this._tmpColor);
       for (const mat of this.paintMaterials) {
         restoreFactory(mat);
         if (hueUniforms.has(mat)) setHueShift(mat, 0, 1, 1);
+        // 指定了原厂色的车：恢复快照后乘上原厂色（贴图拉花保留）
+        if (factoryColor && mat.color) mat.color.copy(factoryColor);
       }
       return;
     }
