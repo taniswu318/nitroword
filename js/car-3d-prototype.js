@@ -29,8 +29,8 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=32';
-import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=11';
+} from './car-3d-glb-loader.js?v=33';
+import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=12';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -368,6 +368,75 @@ export const SHOWROOM_MODELS = {
     defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
     spoilerLockReason: '原厂主动式尾翼',
     atmosphere: { neonColor: 0xdc2626, sideFillColor: 0xfecaca, flameOuter: [110, 19, 19], flameMid: [220, 38, 38], flameCore: [248, 250, 252] },
+  },  'toyota-ae86': {
+    id: 'toyota-ae86', code: 'TOYOTA AE86 SPRINTER TRUENO // 3D', rarityLabel: '普通 · 极速 195 km/h',
+    name: '丰田 AE86 Sprinter Trueno', accentHex: '#f8fafc', hint: '拖拽 360° 环视丰田 AE86 Sprinter Trueno · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xf8fafc, sideFillColor: 0xe2e8f0, flameOuter: [124, 125, 126], flameMid: [248, 250, 252], flameCore: [248, 250, 252] },
+  },
+  'vw-idr': {
+    id: 'vw-idr', code: 'VOLKSWAGEN ID.R // 3D', rarityLabel: '史诗 · 极速 270 km/h',
+    name: '大众 ID.R', accentHex: '#38bdf8', hint: '拖拽 360° 环视大众 ID.R · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [28, 94, 124], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'mercedes-silver-lightning': {
+    id: 'mercedes-silver-lightning', code: 'MERCEDES-BENZ SILVER LIGHTNING // 3D', rarityLabel: '史诗 · 极速 350 km/h',
+    name: '奔驰 Silver Lightning', accentHex: '#e2e8f0', hint: '拖拽 360° 环视奔驰 Silver Lightning · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xe2e8f0, sideFillColor: 0xe2e8f0, flameOuter: [113, 116, 120], flameMid: [226, 232, 240], flameCore: [248, 250, 252] },
+  },
+  'vencer-sarthe': {
+    id: 'vencer-sarthe', code: 'VENCER SARTHE // 3D', rarityLabel: '史诗 · 极速 338 km/h',
+    name: 'Vencer Sarthe', accentHex: '#7dd3fc', hint: '拖拽 360° 环视Vencer Sarthe · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x7dd3fc, sideFillColor: 0xe2e8f0, flameOuter: [62, 105, 126], flameMid: [125, 211, 252], flameCore: [248, 250, 252] },
+  },
+  'lamborghini-temerario': {
+    id: 'lamborghini-temerario', code: 'LAMBORGHINI TEMERARIO // 3D', rarityLabel: '史诗 · 极速 343 km/h',
+    name: '兰博基尼 Temerario', accentHex: '#84cc16', hint: '拖拽 360° 环视兰博基尼 Temerario · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x84cc16, sideFillColor: 0xe2e8f0, flameOuter: [66, 102, 11], flameMid: [132, 204, 22], flameCore: [248, 250, 252] },
+  },
+  'byd-yangwang-u9': {
+    id: 'byd-yangwang-u9', code: 'BYD YANGWANG U9 // 3D', rarityLabel: '史诗 · 极速 309 km/h',
+    name: '仰望 U9', accentHex: '#a5b4fc', hint: '拖拽 360° 环视仰望 U9 · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xa5b4fc, sideFillColor: 0xe2e8f0, flameOuter: [82, 90, 126], flameMid: [165, 180, 252], flameCore: [248, 250, 252] },
+  },
+  'lamborghini-temerario-gt3': {
+    id: 'lamborghini-temerario-gt3', code: 'LAMBORGHINI TEMERARIO GT3 // 3D', rarityLabel: '史诗 · 极速 290 km/h',
+    name: '兰博基尼 Temerario GT3', accentHex: '#16a34a', hint: '拖拽 360° 环视兰博基尼 Temerario GT3 · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x16a34a, sideFillColor: 0xe2e8f0, flameOuter: [11, 81, 37], flameMid: [22, 163, 74], flameCore: [248, 250, 252] },
+  },
+  'lamborghini-countach-lpi': {
+    id: 'lamborghini-countach-lpi', code: 'LAMBORGHINI COUNTACH LPI 800-4 // 3D', rarityLabel: '传奇 · 极速 355 km/h',
+    name: '兰博基尼 Countach LPI 800-4', accentHex: '#f8fafc', hint: '拖拽 360° 环视兰博基尼 Countach LPI 800-4 · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xf8fafc, sideFillColor: 0xe2e8f0, flameOuter: [124, 125, 126], flameMid: [248, 250, 252], flameCore: [248, 250, 252] },
+  },
+  'apollo-ie': {
+    id: 'apollo-ie', code: 'APOLLO INTENSA EMOZIONE // 3D', rarityLabel: '传奇 · 极速 335 km/h',
+    name: '阿波罗 IE', accentHex: '#dc2626', hint: '拖拽 360° 环视阿波罗 IE · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xdc2626, sideFillColor: 0xe2e8f0, flameOuter: [110, 19, 19], flameMid: [220, 38, 38], flameCore: [248, 250, 252] },
+  },
+  'pininfarina-battista': {
+    id: 'pininfarina-battista', code: 'PININFARINA BATTISTA // 3D', rarityLabel: '传奇 · 极速 350 km/h',
+    name: '宾尼法利纳 Battista', accentHex: '#e2e8f0', hint: '拖拽 360° 环视宾尼法利纳 Battista · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xe2e8f0, sideFillColor: 0xe2e8f0, flameOuter: [113, 116, 120], flameMid: [226, 232, 240], flameCore: [248, 250, 252] },
   },
 };
 

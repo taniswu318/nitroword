@@ -1726,6 +1726,63 @@ export const GENERIC_GLB_CARS = {
     hideNodePatterns: [/^polySurface(27|248|260|466|535|678)_RIMM/],
     exhaust: [[-2.24,0.50,-0.11],[-2.24,0.50,0.11]],
   },
+  /* 2026-12-30 儿子清单第二波 10 辆（面数友好，探针实测） */
+  'toyota-ae86': {
+    url: './assets/models/1985_toyota_sprinter_trueno_ae86_project_d.glb', rotationY: Math.PI * 0.5,
+    wheelQuadrantNodes: { materials: ['truenoMAT_Tire_Hub_073', 'tireMAT_Tyre_0014', 'truenoMAT_Tire_Disk_089'] },
+    exhaust: [[-2.32, 0.22, -0.55]],
+  },
+  'mercedes-silver-lightning': {
+    url: './assets/models/2011_mercedes-benz_silver_lightning_concept.glb', rotationY: Math.PI * 0.5,
+    wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^LUV1wheel'+id+'__')]})),
+    exhaust: [],
+  },
+  'vencer-sarthe': {
+    url: './assets/models/2013_vencer_sarthe.glb', rotationY: Math.PI * 0.5,
+    wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('wheel'+id+'_(tire|rims|details)')]})),
+    exhaust: [[-2.24,0.34,-0.70],[-2.24,0.34,0.70]],
+  },
+  'apollo-ie': {
+    url: './assets/models/2017-2020_apollo_intensa_emozione.glb', rotationY: -Math.PI * 0.5,
+    wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^WHEEL_'+id+'_LOD_A_(ROTOR|TYRE|WHEEL)_')]})),
+    exhaust: [[-2.30,0.62,-0.13],[-2.30,0.62,0.13],[-2.30,0.50,0]],
+  },
+  'vw-idr': {
+    url: './assets/models/2019_volkswagen_id.r.glb', rotationY: Math.PI * 0.5,
+    wheelQuadrantNodes: { materials: ['2019_volkswagen_idr_wheel.etc.png', 'car_tyre_tread.etc.png', 'car_rotor_03.etc.png'] },
+    exhaust: [],
+  },
+  'byd-yangwang-u9': {
+    url: './assets/models/2024_byd_yangwang_u9.glb', rotationY: Math.PI * 0.5,
+    wheelQuadrantNodes: { materials: ['MAT_Tire_Hub', 'MAT_Tire_Disk', 'Lamborghini_HuracanPerformanteSpyder_2019_Wheel1A_3D_3DWheel1A_Material'] },
+    exhaust: [],
+  },
+  'lamborghini-temerario': {
+    url: './assets/models/2025_lamborghini_temerario.glb', rotationY: Math.PI * 0.5,
+    wheelQuadrantNodes: { materials: ['Lamborghini_LB634_2024_Wheel1A_3D_3DWheel1A_Material'] },
+    exhaust: [[-2.30,0.78,-0.14],[-2.30,0.78,0.14]],
+  },
+  'pininfarina-battista': {
+    url: './assets/models/automobili_pininfarina_battista.glb', rotationY: Math.PI * 0.5,
+    wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation$')]})),
+    exhaust: [],
+  },
+  'lamborghini-countach-lpi': {
+    url: './assets/models/lamborghini_countach_lpi_800-4.glb', rotationY: Math.PI * 0.5,
+    wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation$')]})),
+    colorScaleRules: { 'detach_door_L_55_pivot_Plastic__0': 0.25 },
+    exhaust: [[-2.32,0.32,-0.13],[-2.32,0.32,0.13]],
+  },
+  'lamborghini-temerario-gt3': {
+    url: './assets/models/lamborghini_temerario_gt3.glb', rotationY: Math.PI * 0.5,
+    wheelNodePatterns: [
+      { id: 'FL', patterns: [/^WHEEL_LF_/, /^DISC_LF_/] },
+      { id: 'FR', patterns: [/^WHEEL_RF_/, /^DISC_RF_/] },
+      { id: 'BL', patterns: [/^WHEEL_LR_/, /^DISC_LR_/] },
+      { id: 'BR', patterns: [/^WHEEL_RR_/, /^DISC_RR_/] },
+    ],
+    exhaust: [[-2.26,0.72,-0.11],[-2.26,0.72,0.11]],
+  },
 };
 
 export function loadGenericGlbModel(materials, modelId, options = {}) {

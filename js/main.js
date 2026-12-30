@@ -15,12 +15,12 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=27';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=28';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
 import { audio } from './audio.js?v=10';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
-import { Car } from './car.js?v=25';
+import { Car } from './car.js?v=26';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
 
 const POS_DISPLAY = { 'phr.': '短语', idiom: '习语', slang: '俚语' };
@@ -229,7 +229,7 @@ const S = {
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame | showroom3d
-  showroom3dModel: 'nio-ep9', // SHOWROOM_MODELS 的 modelId（27 款真实车型）
+  showroom3dModel: 'nio-ep9', // SHOWROOM_MODELS 的 modelId（37 款真实车型）
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
 
@@ -1252,6 +1252,16 @@ const CAR_3D_MODELS = {
   'jdm-gtr': { topSpeed: 400, modelId: 'nilu27', credit: 'Nilu27 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
   'twin-jet-racer': { topSpeed: 360, modelId: 'jesko-sadairs-spear', credit: 'Koenigsegg Jesko Sadair\'s Spear 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
   'asphalt-jesko': { topSpeed: 560, modelId: 'devel-sixteen', credit: 'Devel Sixteen 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'toyota-ae86': { topSpeed: 195, modelId: 'toyota-ae86', credit: 'Toyota AE86 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'vw-idr': { topSpeed: 270, modelId: 'vw-idr', credit: 'Volkswagen ID.R 模型：OUTPISTON（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'mercedes-silver-lightning': { topSpeed: 350, modelId: 'mercedes-silver-lightning', credit: 'Mercedes-Benz Silver Lightning 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'vencer-sarthe': { topSpeed: 338, modelId: 'vencer-sarthe', credit: 'Vencer Sarthe 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'lamborghini-temerario': { topSpeed: 343, modelId: 'lamborghini-temerario', credit: 'Lamborghini Temerario 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'byd-yangwang-u9': { topSpeed: 309, modelId: 'byd-yangwang-u9', credit: 'BYD Yangwang U9 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'lamborghini-temerario-gt3': { topSpeed: 290, modelId: 'lamborghini-temerario-gt3', credit: 'Lamborghini Temerario GT3 模型：kjxws（Sketchfab）· CC-BY 4.0' },
+  'lamborghini-countach-lpi': { topSpeed: 355, modelId: 'lamborghini-countach-lpi', credit: 'Lamborghini Countach LPI 800-4 模型：JUSTGAME（Sketchfab）· CC-BY 4.0' },
+  'apollo-ie': { topSpeed: 335, modelId: 'apollo-ie', credit: 'Apollo IE 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'pininfarina-battista': { topSpeed: 350, modelId: 'pininfarina-battista', credit: 'Pininfarina Battista 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
 };
 
 let pendingStart = null; // { mode, stage } 等待 2D/3D 选择
@@ -1285,6 +1295,16 @@ const CAR_3D_MODEL_FILES = {
   'pagani-huayra-r-evo': './assets/models/2025_pagani_huayra_r_evo_roadster.glb',
   'mclaren-f1': './assets/models/1993_mclaren_f1.glb',
   'ferrari-f80': './assets/models/ferrari_f80.glb',
+  'toyota-ae86': './assets/models/1985_toyota_sprinter_trueno_ae86_project_d.glb',
+  'vw-idr': './assets/models/2019_volkswagen_id.r.glb',
+  'mercedes-silver-lightning': './assets/models/2011_mercedes-benz_silver_lightning_concept.glb',
+  'vencer-sarthe': './assets/models/2013_vencer_sarthe.glb',
+  'lamborghini-temerario': './assets/models/2025_lamborghini_temerario.glb',
+  'byd-yangwang-u9': './assets/models/2024_byd_yangwang_u9.glb',
+  'lamborghini-temerario-gt3': './assets/models/lamborghini_temerario_gt3.glb',
+  'lamborghini-countach-lpi': './assets/models/lamborghini_countach_lpi_800-4.glb',
+  'apollo-ie': './assets/models/2017-2020_apollo_intensa_emozione.glb',
+  'pininfarina-battista': './assets/models/automobili_pininfarina_battista.glb',
 };
 let race3dPreloadStarted = false;
 /** 后台预加载 race-3d 模块（含 Three.js）与当前座驾 GLB 进 HTTP 缓存。
@@ -1298,7 +1318,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=34'),
+    import('./race-3d.js?v=35'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1655,7 +1675,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=34');
+    const { Race3D } = await import('./race-3d.js?v=35');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2701,7 +2721,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=46')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=47')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);
@@ -2938,7 +2958,7 @@ function renderGarageHub() {
           <div class="hub-title-cn">${cat.name}</div>
         </div>
         <div class="hub-card-foot">
-          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>27 款 3D 传奇展车 · Fenomeno / Tourbillon / F80 等</span>
+          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>37 款 3D 传奇展车 · Temerario / 仰望 U9 / AE86 等</span>
           <span class="hub-enter">进入鉴赏 →</span>
         </div>
       </button>`;

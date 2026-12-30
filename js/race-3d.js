@@ -21,8 +21,8 @@ import {
   loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=32';
-import { Car3DCustomizer } from './car-3d-paint.js?v=11';
+} from './car-3d-glb-loader.js?v=33';
+import { Car3DCustomizer } from './car-3d-paint.js?v=12';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -86,6 +86,16 @@ const CAR_SPECS_3D = {
   'pagani-huayra-r-evo': { topSpeed: 350, engine: 'v12', gears: 6 },
   'mclaren-f1': { topSpeed: 386, engine: 'v12', gears: 6 },
   'ferrari-f80': { topSpeed: 350, engine: 'v6tt', gears: 8 },
+  'toyota-ae86': { topSpeed: 195, engine: 'v8na', gears: 5 },
+  'vw-idr': { topSpeed: 270, engine: 'electric', gears: 1 },
+  'mercedes-silver-lightning': { topSpeed: 350, engine: 'electric', gears: 1 },
+  'vencer-sarthe': { topSpeed: 338, engine: 'v8sc', gears: 6 },
+  'lamborghini-temerario': { topSpeed: 343, engine: 'v8', gears: 8 },
+  'byd-yangwang-u9': { topSpeed: 309, engine: 'electric', gears: 1 },
+  'lamborghini-temerario-gt3': { topSpeed: 290, engine: 'v8', gears: 6 },
+  'lamborghini-countach-lpi': { topSpeed: 355, engine: 'v12', gears: 7 },
+  'apollo-ie': { topSpeed: 335, engine: 'v12', gears: 6 },
+  'pininfarina-battista': { topSpeed: 350, engine: 'electric', gears: 1 },
 };
 for (const id of Object.keys(GENERIC_GLB_CARS)) GLB_LOADERS[id] = (m) => loadGenericGlbModel(m, id);
 /** 连对阶梯占极速的比例（巡航约 47% → 连对 7 触顶真实极速） */

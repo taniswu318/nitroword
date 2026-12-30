@@ -558,6 +558,17 @@ export const CAR_BLUEPRINTS = {
 
 /* Ferrari F80 新增车暂无专属 2D 蓝图，借用 FXX K 红色法拉利蓝图（palette 上色） */
 CAR_BLUEPRINTS['ferrari-f80'] = CAR_BLUEPRINTS['hw-cyber'];
+/* 新增 10 辆暂借通用蓝图（palette 上色） */
+CAR_BLUEPRINTS['toyota-ae86'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['vw-idr'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['mercedes-silver-lightning'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['vencer-sarthe'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['lamborghini-temerario'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['byd-yangwang-u9'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['lamborghini-temerario-gt3'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['lamborghini-countach-lpi'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['apollo-ie'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['pininfarina-battista'] = CAR_BLUEPRINTS['hw-cyber'];
 
 /* 原厂涂装（2D）：按车型 palette 主色生成金属渐变，近似该车出厂漆面 */
 function shadeHex(hex, f) {

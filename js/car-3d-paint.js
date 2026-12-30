@@ -168,6 +168,17 @@ export const MODEL_PAINT_3D = {
   },
   'mclaren-f1': { materials: ['fullSM_RearKit_0000.001SG1'], mode: 'replace' },
   'ferrari-f80': { materials: ['paint'], mode: 'replace' },
+  /* 2026-12-30 第二波 10 辆（洋红探针实测） */
+  'toyota-ae86': { materials: ['sprinterMAT__AE86_Carpaint_004', 'sprinterMAT_Details_MAT_016'], mode: 'tint-map', note: '白漆贴图乘色保留藤原とうふ店字与黑下围，点「原厂」恢复熊猫配色' },
+  'mercedes-silver-lightning': { materials: ['UV2carpaint_custom04', 'LUV1details_carpaint1'], mode: 'replace' },
+  'vencer-sarthe': { materials: ['CarPaint'], mode: 'replace' },
+  'apollo-ie': { materials: ['Vehicle_Exterior_mm_ext'], mode: 'hue-shift', baseHue: 0.0, note: '涂装以色相偏移保留红黑金拉花，点「原厂」恢复' },
+  'vw-idr': { materials: ['2019_volkswagen_idr_ext_id_blue.etc.png'], mode: 'hue-shift', baseHue: 0.58, note: '涂装以色相偏移保留蓝白拉花，点「原厂」恢复' },
+  'byd-yangwang-u9': { materials: ['MAT_BYD_YangWang_U9_Carpaint'], mode: 'replace', finish: { roughness: 0.3 } },
+  'lamborghini-temerario': { materials: ['Lamborghini_LB634_2024Paint_Material'], mode: 'replace' },
+  'pininfarina-battista': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
+  'lamborghini-countach-lpi': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
+  'lamborghini-temerario-gt3': { materials: ['EXT_Body_LPT'], mode: 'hue-shift', baseHue: 0.36, note: '涂装以色相偏移保留意式拉花，点「原厂」恢复' },
 };
 
 /* ------------------------------------------------------------------ */
