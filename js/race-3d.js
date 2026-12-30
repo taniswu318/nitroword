@@ -21,8 +21,8 @@ import {
   loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=33';
-import { Car3DCustomizer } from './car-3d-paint.js?v=12';
+} from './car-3d-glb-loader.js?v=34';
+import { Car3DCustomizer } from './car-3d-paint.js?v=13';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -96,6 +96,9 @@ const CAR_SPECS_3D = {
   'lamborghini-countach-lpi': { topSpeed: 355, engine: 'v12', gears: 7 },
   'apollo-ie': { topSpeed: 335, engine: 'v12', gears: 6 },
   'pininfarina-battista': { topSpeed: 350, engine: 'electric', gears: 1 },
+  'nissan-gtr-r35': { topSpeed: 315, engine: 'v6tt', gears: 6 },
+  'ferrari-499p': { topSpeed: 340, engine: 'v6tt', gears: 7 },
+  'rimac-nevera-r': { topSpeed: 431, engine: 'electric', gears: 1 },
 };
 for (const id of Object.keys(GENERIC_GLB_CARS)) GLB_LOADERS[id] = (m) => loadGenericGlbModel(m, id);
 /** 连对阶梯占极速的比例（巡航约 47% → 连对 7 触顶真实极速） */

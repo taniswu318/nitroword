@@ -15,12 +15,12 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=28';
+import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=29';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
 import { audio } from './audio.js?v=10';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
-import { Car } from './car.js?v=26';
+import { Car } from './car.js?v=27';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
 
 const POS_DISPLAY = { 'phr.': '短语', idiom: '习语', slang: '俚语' };
@@ -229,7 +229,7 @@ const S = {
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame | showroom3d
-  showroom3dModel: 'nio-ep9', // SHOWROOM_MODELS 的 modelId（37 款真实车型）
+  showroom3dModel: 'nio-ep9', // SHOWROOM_MODELS 的 modelId（40 款真实车型）
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
 
@@ -1262,6 +1262,9 @@ const CAR_3D_MODELS = {
   'lamborghini-countach-lpi': { topSpeed: 355, modelId: 'lamborghini-countach-lpi', credit: 'Lamborghini Countach LPI 800-4 模型：JUSTGAME（Sketchfab）· CC-BY 4.0' },
   'apollo-ie': { topSpeed: 335, modelId: 'apollo-ie', credit: 'Apollo IE 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
   'pininfarina-battista': { topSpeed: 350, modelId: 'pininfarina-battista', credit: 'Pininfarina Battista 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'nissan-gtr-r35': { topSpeed: 315, modelId: 'nissan-gtr-r35', credit: 'Nissan GT-R R35 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'ferrari-499p': { topSpeed: 340, modelId: 'ferrari-499p', credit: 'Ferrari 499P 模型：kjxws（Sketchfab）· CC-BY 4.0' },
+  'rimac-nevera-r': { topSpeed: 431, modelId: 'rimac-nevera-r', credit: 'Rimac Nevera R 模型：007（Sketchfab）· CC-BY 4.0' },
 };
 
 let pendingStart = null; // { mode, stage } 等待 2D/3D 选择
@@ -1305,6 +1308,9 @@ const CAR_3D_MODEL_FILES = {
   'lamborghini-countach-lpi': './assets/models/lamborghini_countach_lpi_800-4.glb',
   'apollo-ie': './assets/models/2017-2020_apollo_intensa_emozione.glb',
   'pininfarina-battista': './assets/models/automobili_pininfarina_battista.glb',
+  'nissan-gtr-r35': './assets/models/2017_nissan_gt-r_r35.glb',
+  'ferrari-499p': './assets/models/ferrari_499p.glb',
+  'rimac-nevera-r': './assets/models/2025_rimac_nevera_r.glb',
 };
 let race3dPreloadStarted = false;
 /** 后台预加载 race-3d 模块（含 Three.js）与当前座驾 GLB 进 HTTP 缓存。
@@ -1318,7 +1324,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=35'),
+    import('./race-3d.js?v=36'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1675,7 +1681,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=35');
+    const { Race3D } = await import('./race-3d.js?v=36');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2721,7 +2727,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=47')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=48')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);
@@ -2958,7 +2964,7 @@ function renderGarageHub() {
           <div class="hub-title-cn">${cat.name}</div>
         </div>
         <div class="hub-card-foot">
-          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>37 款 3D 传奇展车 · Temerario / 仰望 U9 / AE86 等</span>
+          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>40 款 3D 传奇展车 · Nevera R / 499P / GT-R R35 等</span>
           <span class="hub-enter">进入鉴赏 →</span>
         </div>
       </button>`;

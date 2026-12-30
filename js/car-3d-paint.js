@@ -179,6 +179,9 @@ export const MODEL_PAINT_3D = {
   'pininfarina-battista': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
   'lamborghini-countach-lpi': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
   'lamborghini-temerario-gt3': { materials: ['EXT_Body_LPT'], mode: 'hue-shift', baseHue: 0.36, note: '涂装以色相偏移保留意式拉花，点「原厂」恢复' },
+  'nissan-gtr-r35': { materials: ['NNissan_GTRTNR0_2017PaintTNR_Material1'], mode: 'tint-map', colorScale: 1.18 },
+  'ferrari-499p': { materials: ['Vehicle_Exterior_mm_ext'], mode: 'hue-shift', baseHue: 0.0, note: '涂装以色相偏移保留勒芒拉花，点「原厂」恢复' },
+  'rimac-nevera-r': { materials: ['neveraRimac_NeveraR_2025Paint_Material1'], mode: 'tint-map', colorScale: 1.18 },
 };
 
 /* ------------------------------------------------------------------ */

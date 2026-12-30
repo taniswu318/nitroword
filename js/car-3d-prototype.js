@@ -29,8 +29,8 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=33';
-import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=12';
+} from './car-3d-glb-loader.js?v=34';
+import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=13';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -437,6 +437,27 @@ export const SHOWROOM_MODELS = {
     defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
     spoilerLockReason: '原厂尾翼一体成型',
     atmosphere: { neonColor: 0xe2e8f0, sideFillColor: 0xe2e8f0, flameOuter: [113, 116, 120], flameMid: [226, 232, 240], flameCore: [248, 250, 252] },
+  },
+  'nissan-gtr-r35': {
+    id: 'nissan-gtr-r35', code: 'NISSAN GT-R R35 // 3D', rarityLabel: '稀有 · 极速 315 km/h',
+    name: '日产 GT-R R35', accentHex: '#e2e8f0', hint: '拖拽 360° 环视日产 GT-R R35 · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xe2e8f0, sideFillColor: 0xe2e8f0, flameOuter: [113, 116, 120], flameMid: [226, 232, 240], flameCore: [248, 250, 252] },
+  },
+  'ferrari-499p': {
+    id: 'ferrari-499p', code: 'FERRARI 499P // 3D', rarityLabel: '传奇 · 极速 340 km/h',
+    name: '法拉利 499P', accentHex: '#dc2626', hint: '拖拽 360° 环视法拉利 499P · 滚轮缩放检视细节 · 涂装以色相偏移保留勒芒拉花，点「原厂」恢复',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0xdc2626, sideFillColor: 0xfecaca, flameOuter: [110, 19, 19], flameMid: [220, 38, 38], flameCore: [248, 250, 252] },
+  },
+  'rimac-nevera-r': {
+    id: 'rimac-nevera-r', code: 'RIMAC NEVERA R // 3D', rarityLabel: '传奇 · 极速 431 km/h',
+    name: 'Rimac Nevera R', accentHex: '#38bdf8', hint: '拖拽 360° 环视Rimac Nevera R · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [28, 94, 124], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
   },
 };
 

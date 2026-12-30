@@ -569,6 +569,9 @@ CAR_BLUEPRINTS['lamborghini-temerario-gt3'] = CAR_BLUEPRINTS['hw-cyber'];
 CAR_BLUEPRINTS['lamborghini-countach-lpi'] = CAR_BLUEPRINTS['hw-cyber'];
 CAR_BLUEPRINTS['apollo-ie'] = CAR_BLUEPRINTS['hw-cyber'];
 CAR_BLUEPRINTS['pininfarina-battista'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['nissan-gtr-r35'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['ferrari-499p'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['rimac-nevera-r'] = CAR_BLUEPRINTS['hw-cyber'];
 
 /* 原厂涂装（2D）：按车型 palette 主色生成金属渐变，近似该车出厂漆面 */
 function shadeHex(hex, f) {

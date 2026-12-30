@@ -1018,6 +1018,7 @@ export async function loadShowroomGlbModel(materials, config) {
         tuneMaterialForStudio(mat, envMapRules, defaultEnvMapIntensity, colorScaleRules, config.materialTintRules);
         if (config.goldKeepDarkenMaterials?.includes(mat.name)) applyGoldKeepDarken(mat);
         if (config.darkDiscardMaterials?.includes(mat.name)) applyDarkDiscard(mat);
+        if (config.doubleSideMaterials?.includes(mat.name)) { mat.side = THREE.DoubleSide; mat.needsUpdate = true; }
       }
     }
   });
@@ -1750,6 +1751,8 @@ export const GENERIC_GLB_CARS = {
   'vw-idr': {
     url: './assets/models/2019_volkswagen_id.r.glb', rotationY: Math.PI * 0.5,
     wheelQuadrantNodes: { materials: ['2019_volkswagen_idr_wheel.etc.png', 'car_tyre_tread.etc.png', 'car_rotor_03.etc.png'] },
+    // 右侧前后轮法线反了（镜像件），轮胎/轮毂/碟盘材质双面渲染修复
+    doubleSideMaterials: ['2019_volkswagen_idr_wheel.etc.png', 'car_tyre_tread.etc.png', 'car_rotor_03.etc.png'],
     exhaust: [],
   },
   'byd-yangwang-u9': {
@@ -1765,6 +1768,8 @@ export const GENERIC_GLB_CARS = {
   'pininfarina-battista': {
     url: './assets/models/automobili_pininfarina_battista.glb', rotationY: Math.PI * 0.5,
     wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation$')]})),
+    // 尾灯带贴图黑底无 alpha（Material.003），丢弃近黑像素只留灯带
+    darkDiscardMaterials: ['Material.003'],
     exhaust: [],
   },
   'lamborghini-countach-lpi': {
@@ -1782,6 +1787,27 @@ export const GENERIC_GLB_CARS = {
       { id: 'BR', patterns: [/^WHEEL_RR_/, /^DISC_RR_/] },
     ],
     exhaust: [[-2.26,0.72,-0.11],[-2.26,0.72,0.11]],
+  },
+  /* 2026-12-30 第二波减面 3 辆 */
+  'nissan-gtr-r35': {
+    url: './assets/models/2017_nissan_gt-r_r35.glb', rotationY: Math.PI * 0.5,
+    wheelQuadrantNodes: { materials: ['NNissan_GTRNismoNRewardRecycled_2017_Wheel1A_3D_3DWheel1_d95be4f1', 'wM_RimBadge_Max1', 'wM_Rim_NoTint_Max1', 'wM_Rim_Main_Max1', 'wM_Rim_Secondary_Max1'] },
+    exhaust: [[-2.30,0.30,-0.68],[-2.30,0.30,-0.52],[-2.30,0.30,0.52],[-2.30,0.30,0.68]],
+  },
+  'ferrari-499p': {
+    url: './assets/models/ferrari_499p.glb', rotationY: Math.PI * 0.5,
+    wheelQuadrantNodes: { materials: ['EXT_Tyre.001', 'Wheels.001', 'RIMS.001', 'brake_disk.001'] },
+    exhaust: [[-2.30,0.55,-0.12],[-2.30,0.55,0.12]],
+  },
+  'rimac-nevera-r': {
+    url: './assets/models/2025_rimac_nevera_r.glb', rotationY: Math.PI * 0.5,
+    wheelNodePatterns: [
+      { id: 'FL', patterns: [/^3DWheel[ _]Front[ _]L/] },
+      { id: 'FR', patterns: [/^3DWheel[ _]Front[ _]R/] },
+      { id: 'BL', patterns: [/^3DWheel[ _]Rear[ _]L/] },
+      { id: 'BR', patterns: [/^3DWheel[ _]Rear[ _]R/] },
+    ],
+    exhaust: [],
   },
 };
 
@@ -1805,6 +1831,7 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     keepWheelChildPatterns: cfg.keepWheelChildPatterns,
     goldKeepDarkenMaterials: cfg.goldKeepDarkenMaterials,
     darkDiscardMaterials: cfg.darkDiscardMaterials,
+    doubleSideMaterials: cfg.doubleSideMaterials,
     nodeMaterialColorScaleRules: cfg.nodeMaterialColorScaleRules,
     envMapRules: cfg.envMapRules,
     noCastShadowMaterials: cfg.noCastShadowMaterials

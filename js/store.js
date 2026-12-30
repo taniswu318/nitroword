@@ -18,7 +18,7 @@ export const RARITIES = {
 };
 
 /* ------------------------------------------------------------------ */
-/* 37 款车（全部真实车型 + 3D 模型；替换原 2D/虚构槽位时保留槽位解锁
+/* 40 款车（全部真实车型 + 3D 模型；替换原 2D/虚构槽位时保留槽位解锁
    关卡与 EP 价格，第二批 Fenomeno/Tourbillon/F1/Huayra 替换最后 4 个
    虚构槽位，Ferrari F80 为新增第 27 款） */
 /* ------------------------------------------------------------------ */
@@ -432,6 +432,39 @@ export const CARS = [
     palette: ['#f8fafc', '#111827'],
     has3D: true,
     desc: '四电机纯电 1900 马力 · 极速 350 km/h 限速',
+  },
+  {
+    id: 'nissan-gtr-r35',
+    name: '日产 GT-R R35',
+    en: 'Nissan GT-R R35',
+    rarity: 'rare',
+    unlockStage: 14,
+    cost: 420,
+    palette: ['#e2e8f0', '#111827'],
+    has3D: true,
+    desc: '3.8L 双涡轮 V6 · 东瀛战神 · 宣称极速 315 km/h',
+  },
+  {
+    id: 'ferrari-499p',
+    name: '法拉利 499P',
+    en: 'Ferrari 499P',
+    rarity: 'legendary',
+    unlockStage: 48,
+    cost: 1700,
+    palette: ['#dc2626', '#facc15'],
+    has3D: true,
+    desc: '勒芒 Hypercar · 3.0L 双涡轮 V6 混动 · 极速为 BoP 估计',
+  },
+  {
+    id: 'rimac-nevera-r',
+    name: 'Rimac Nevera R',
+    en: 'Rimac Nevera R',
+    rarity: 'legendary',
+    unlockStage: 50,
+    cost: 1980,
+    palette: ['#334155', '#38bdf8'],
+    has3D: true,
+    desc: '四电机纯电 2078 马力 · 宣称极速 431 km/h',
   },
 ];
 

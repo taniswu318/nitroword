@@ -2,8 +2,8 @@
  * garage-icons.js — 传奇车库一级分类装饰线稿 & 二级改装配件 36×36 迷你矢量预览图标
  */
 
-import { PARTS } from './store.js?v=13';
-import { PAINT_COLORS, FLAME_COLORS } from './car.js?v=20';
+import { PARTS } from './store.js?v=29';
+import { PAINT_COLORS, FLAME_COLORS } from './car.js?v=27';
 
 function uid(prefix, id) {
   return `${prefix}-${String(id).replace(/[^a-z0-9_-]/gi, '')}`;
