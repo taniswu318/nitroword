@@ -396,6 +396,32 @@ function tuneMaterialForStudio(material, envMapRules, defaultIntensity, colorSca
   }
 }
 
+/**
+ * 金色保留压黑：贴图轮毂（如 Devel Sixteen 白银轮辐 + 金色点缀）按像素
+ * 判断——金色像素（R>G>B 且 R-B 差大）保留原色，其余压到近黑。
+ * 只注入 fragment，不改材质 color，涂装/原厂快照不受影响。
+ */
+function applyGoldKeepDarken(material) {
+  const prev = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prev) prev(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      {
+        vec3 c = diffuseColor.rgb;
+        float goldness = smoothstep(0.05, 0.22, c.r - c.b)
+          * step(c.b, c.g) * step(c.g, c.r + 0.02);
+        diffuseColor.rgb = c * mix(0.035, 1.0, goldness);
+      }`
+    );
+  };
+  material.customProgramCacheKey = () => 'gold-keep-darken';
+  if ('metalness' in material) material.metalness = Math.min(material.metalness, 0.25);
+  if ('roughness' in material) material.roughness = Math.max(material.roughness, 0.42);
+  material.needsUpdate = true;
+}
+
 function isMeshShadowCaster(mesh, noCastShadowMaterials) {
   const mat = mesh.material;
   if (!mat) return false;
@@ -894,6 +920,7 @@ export async function loadShowroomGlbModel(materials, config) {
       if (mat && !seenMaterials.has(mat)) {
         seenMaterials.add(mat);
         tuneMaterialForStudio(mat, envMapRules, defaultEnvMapIntensity, colorScaleRules);
+        if (config.goldKeepDarkenMaterials?.includes(mat.name)) applyGoldKeepDarken(mat);
       }
     }
   });
@@ -1529,8 +1556,19 @@ export const GENERIC_GLB_CARS = {
   'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})) },
   'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
   'nilu27': { url: './assets/models/2024_nilu_27_3000th_model.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
-  'jesko-sadairs-spear': { url: './assets/models/koenigsegg_sadairs_spear.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
-  'devel-sixteen': { url: './assets/models/devel_sixteen.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS },
+  // Jesko Sadair's Spear 轮胎贴图在上传时截断损坏（文件尾缺 47KB），运行时
+  // 剔除后材质无 baseColor 变纯白；压黑为橡胶黑。Tanis 用电脑重传完好版后
+  // 贴图恢复，此压色对深色胎纹仍成立。
+  'jesko-sadairs-spear': {
+    url: './assets/models/koenigsegg_sadairs_spear.glb', rotationY: -Math.PI * 0.5,
+    wheelNodePatterns: STD_WHEELS, colorScaleRules: { tires: 0.035 },
+  },
+  // Devel Sixteen：儿子要求轮毂除金色部分外改黑（白银轮辐压黑、金色点缀保留）
+  'devel-sixteen': {
+    url: './assets/models/devel_sixteen.glb', rotationY: -Math.PI * 0.5,
+    wheelNodePatterns: STD_WHEELS, goldKeepDarkenMaterials: ['rims.001'],
+    nodeMaterialColorScaleRules: [{ nodeIncludes: 'wheel', material: 'details_normal.001', scale: 0.08 }],
+  },
   /* 第二批 5 辆（2026-12-30）：替换最后 4 个虚构槽位 + 新增 F80 */
   // Fenomeno 为蒙皮模型：轮网格绑 Wheel_* 骨骼（车头 +Z），卡钳独立骨骼静止
   'lamborghini-fenomeno': {
@@ -1603,6 +1641,8 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     wheelBonePatterns: cfg.wheelBonePatterns,
     wheelQuadrantNodes: cfg.wheelQuadrantNodes,
     colorScaleRules: cfg.colorScaleRules,
+    goldKeepDarkenMaterials: cfg.goldKeepDarkenMaterials,
+    nodeMaterialColorScaleRules: cfg.nodeMaterialColorScaleRules,
     envMapRules: cfg.envMapRules,
     noCastShadowMaterials: cfg.noCastShadowMaterials
       ? new Set(cfg.noCastShadowMaterials) : undefined,

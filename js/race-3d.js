@@ -21,7 +21,7 @@ import {
   loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=18';
+} from './car-3d-glb-loader.js?v=19';
 import { Car3DCustomizer } from './car-3d-paint.js?v=7';
 
 const GLB_LOADERS = {
