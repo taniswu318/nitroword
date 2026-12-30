@@ -29,7 +29,7 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=25';
+} from './car-3d-glb-loader.js?v=26';
 import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=9';
 
 const BASE_STUDIO_LIGHTING = {
