@@ -54,7 +54,7 @@ function applyAdditiveGlow(material, threshold = 0.22) {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
-       totalEmissiveRadiance = max(totalEmissiveRadiance - vec3(${threshold.toFixed(3)}), vec3(0.0)) * 1.60;`
+       totalEmissiveRadiance = max(totalEmissiveRadiance - vec3(${threshold.toFixed(3)}), vec3(0.0)) * ${(1.3 / Math.max(0.3, 1 - threshold)).toFixed(3)};`
     );
   };
   material.customProgramCacheKey = () => `nw-additive-glow-${threshold}`;
@@ -759,11 +759,68 @@ function attachQuadrantWheelNodes(gltfScene, carRoot, cfg, prefix, logTag) {
       const ref = kept.find((i) => getMaterialName(i.node.material) === cfg.pivotMaterial);
       if (ref) { center.x = ref.center.x; center.y = ref.center.y; }
     }
+    // 圆拟合轮心（499P 实测）：轮毂包围盒中心与胎面真圆心差约 2mm，
+    // 枢轴偏心转动时整轮绕圈摆动。以胎面外圈顶点代数圆拟合求真圆心。
+    if (cfg.pivotFitMaterial) {
+      const ref = kept.find((i) => getMaterialName(i.node.material) === cfg.pivotFitMaterial);
+      if (ref) {
+        const pts = [];
+        const m = new THREE.Matrix4();
+        const v = new THREE.Vector3();
+        ref.node.traverse((obj) => {
+          if (!obj.isMesh || !obj.geometry?.attributes?.position) return;
+          m.multiplyMatrices(carRootInvMatrix, obj.matrixWorld);
+          const pos = obj.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(m);
+            pts.push([v.x, v.y]);
+          }
+        });
+        if (pts.length > 20) {
+          const xs = pts.map((p) => p[0]); const ys = pts.map((p) => p[1]);
+          const cx0 = (Math.min(...xs) + Math.max(...xs)) / 2;
+          const cy0 = (Math.min(...ys) + Math.max(...ys)) / 2;
+          const rMax = Math.max(...pts.map((p) => Math.hypot(p[0] - cx0, p[1] - cy0)));
+          const outer = pts.filter((p) => Math.hypot(p[0] - cx0, p[1] - cy0) > rMax * 0.92);
+          // 代数圆拟合 x²+y² = 2cx·x + 2cy·y + c（3x3 正规方程）
+          let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, sxz = 0, syz = 0, sz = 0;
+          for (const [x, y] of outer) {
+            const z = x * x + y * y;
+            sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+            sxz += x * z; syz += y * z; sz += z;
+          }
+          const n = outer.length;
+          const A = [[4 * sxx, 4 * sxy, 2 * sx], [4 * sxy, 4 * syy, 2 * sy], [2 * sx, 2 * sy, n]];
+          const B = [2 * sxz, 2 * syz, sz];
+          const det = (a) => a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1])
+            - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+            + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+          const D = det(A);
+          if (Math.abs(D) > 1e-12) {
+            const rep = (col) => A.map((row, r) => row.map((val, c) => (c === col ? B[r] : val)));
+            const fitX = det(rep(0)) / D; const fitY = det(rep(1)) / D;
+            if (Math.hypot(fitX - cx0, fitY - cy0) < 0.02) { center.x = fitX; center.y = fitY; }
+          }
+        }
+      }
+    }
     const size = union.getSize(new THREE.Vector3());
     const pivot = new THREE.Group();
     pivot.name = `${prefix}_Wheel_${id}`;
-    pivot.position.copy(center);
-    carRoot.add(pivot);
+    if (cfg.wheelEllipseScale) {
+      // 模型轮胎本身是椭圆（499P 竖半径比横半径大 ~3mm，非均匀缩放烘焙），
+      // 绕真圆心转也会上下抖。父级非均匀缩放把椭圆校正成圆（缩放不随
+      // 枢轴旋转），枢轴本地原点即轮心，race 悬挂补偿以 0 为基准。
+      const wrap = new THREE.Group();
+      wrap.name = `${prefix}_WheelWrap_${id}`;
+      wrap.position.copy(center);
+      wrap.scale.set(cfg.wheelEllipseScale.x, cfg.wheelEllipseScale.y, 1);
+      carRoot.add(wrap);
+      wrap.add(pivot);
+    } else {
+      pivot.position.copy(center);
+      carRoot.add(pivot);
+    }
     carRoot.updateMatrixWorld(true);
     for (const i of kept) pivot.attach(i.node);
     wheelSpinGroups.push(pivot);
@@ -1035,24 +1092,6 @@ export async function loadShowroomGlbModel(materials, config) {
         ? obj.material.map(applyRule)
         : applyRule(obj.material);
     }
-    // 镜像侧轮毂内壁被影棚光照成浅色月牙：该侧克隆轮毂材质压暗
-    if (config.doubleSideMaterials?.length && !obj.userData.nwWheelDarkened) {
-      const names = (Array.isArray(obj.material) ? obj.material : [obj.material]).map((m) => m?.name);
-      if (names.includes(config.doubleSideMaterials[0])) {
-        obj.userData.nwWheelDarkened = true;
-        const c = new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3());
-        if (c.z < 0) {
-          const darken = (m) => {
-            if (!m || m.name !== config.doubleSideMaterials[0]) return m;
-            const cl = m.clone();
-            cl.color?.multiplyScalar(0.45);
-            cl.envMapIntensity = 0.30;
-            return cl;
-          };
-          obj.material = Array.isArray(obj.material) ? obj.material.map(darken) : darken(obj.material);
-        }
-      }
-    }
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const mat of mats) {
       if (mat && !seenMaterials.has(mat)) {
@@ -1061,6 +1100,48 @@ export async function loadShowroomGlbModel(materials, config) {
         if (config.goldKeepDarkenMaterials?.includes(mat.name)) applyGoldKeepDarken(mat);
         if (config.additiveGlowMaterials?.[mat.name] !== undefined) { applyAdditiveGlow(mat, config.additiveGlowMaterials[mat.name]); obj.castShadow = false; obj.receiveShadow = false; obj.renderOrder = 10; }
         if (config.doubleSideMaterials?.includes(mat.name)) { mat.side = THREE.DoubleSide; mat.needsUpdate = true; }
+      }
+    }
+    // 镜像侧车轮光照异常整轮浅银色（ID.R z+ 侧，z- 侧正常深色；翻法线
+    // 无效，根源是镜像件法线/绕序与影棚环境反射叠加）：该侧轮组材质
+    // 全部克隆压暗并降金属度/环境反射，与正常侧对齐。此前误压 z- 侧。
+    if (config.wheelSideTune && config.doubleSideMaterials?.length && !obj.userData.nwSideTuned) {
+      const names = (Array.isArray(obj.material) ? obj.material : [obj.material]).map((m) => m?.name);
+      if (names.some((n) => config.doubleSideMaterials.includes(n))) {
+        obj.userData.nwSideTuned = true;
+        const c = new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3());
+        if (Math.sign(c.z) === config.wheelSideTune.zSign) {
+          const tune = (m) => {
+            if (!m || !config.doubleSideMaterials.includes(m.name)) return m;
+            const cl = m.clone();
+            cl.color?.multiplyScalar(typeof config.wheelSideTune.colorScale === 'object'
+              ? (config.wheelSideTune.colorScale[m.name] ?? 0.32)
+              : config.wheelSideTune.colorScale);
+            cl.envMapIntensity = config.wheelSideTune.envMapIntensity;
+            if ('metalness' in cl) cl.metalness = config.wheelSideTune.metalness;
+            if (config.wheelSideTune.roughness !== undefined && 'roughness' in cl) cl.roughness = config.wheelSideTune.roughness;
+            cl.side = config.wheelSideTune.frontSideMaterials?.includes(m.name)
+              ? THREE.BackSide : THREE.DoubleSide;
+            const rd = config.wheelSideTune.radialDarken;
+            if (rd && m.name === rd.material) {
+              // 轮毂桶身外圈浅色环按局部半径压暗，辐条（内圈）保留
+              cl.onBeforeCompile = (shader) => {
+                shader.vertexShader = shader.vertexShader
+                  .replace('#include <common>', '#include <common>\nvarying vec3 vNwLocalPos;')
+                  .replace('#include <begin_vertex>', '#include <begin_vertex>\nvNwLocalPos = position;');
+                shader.fragmentShader = shader.fragmentShader
+                  .replace('#include <common>', '#include <common>\nvarying vec3 vNwLocalPos;')
+                  .replace('#include <map_fragment>', `#include <map_fragment>
+                    diffuseColor.rgb *= mix(1.0, ${rd.factor.toFixed(3)},
+                      smoothstep(${rd.inner.toFixed(3)}, ${rd.outer.toFixed(3)}, length(vNwLocalPos.yz)));`);
+              };
+              cl.customProgramCacheKey = () => 'nw-wheel-radial-darken';
+            }
+            cl.needsUpdate = true;
+            return cl;
+          };
+          obj.material = Array.isArray(obj.material) ? obj.material.map(tune) : tune(obj.material);
+        }
       }
     }
   });
@@ -1793,7 +1874,8 @@ export const GENERIC_GLB_CARS = {
   'vw-idr': {
     url: './assets/models/2019_volkswagen_id.r.glb', rotationY: Math.PI * 0.5,
     wheelQuadrantNodes: { materials: ['2019_volkswagen_idr_wheel.etc.png', 'car_tyre_tread.etc.png', 'car_rotor_03.etc.png'] },
-    // 一侧前后轮法线反了（镜像件）双面渲染；该侧轮毂克隆压暗修复内壁浅色月牙
+    // z+ 侧前后轮镜像件光照异常整轮浅银色：双面渲染 + 该侧材质压暗对齐
+    wheelSideTune: { zSign: 1, colorScale: { '2019_volkswagen_idr_wheel.etc.png': 0.42, 'car_tyre_tread.etc.png': 0.10, 'car_rotor_03.etc.png': 0.35 }, envMapIntensity: 0.05, metalness: 0.0, roughness: 0.95, frontSideMaterials: ['2019_volkswagen_idr_wheel.etc.png'], radialDarken: { material: '2019_volkswagen_idr_wheel.etc.png', inner: 0.185, outer: 0.212, factor: 0.22 } },
     doubleSideMaterials: ['2019_volkswagen_idr_wheel.etc.png', 'car_tyre_tread.etc.png', 'car_rotor_03.etc.png'],
     exhaust: [],
   },
@@ -1811,7 +1893,7 @@ export const GENERIC_GLB_CARS = {
     url: './assets/models/automobili_pininfarina_battista.glb', rotationY: Math.PI * 0.5,
     wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation$')]})),
     // 尾灯带贴图黑底无 alpha（Material.003），加色混合黑底天然透明无黑边
-    additiveGlowMaterials: { 'Material.003': 0.22 },
+    additiveGlowMaterials: { 'Material.003': 0.50 },
     exhaust: [],
   },
   'lamborghini-countach-lpi': {
@@ -1838,7 +1920,7 @@ export const GENERIC_GLB_CARS = {
   },
   'ferrari-499p': {
     url: './assets/models/ferrari_499p.glb', rotationY: Math.PI * 0.5,
-    wheelQuadrantNodes: { materials: ['EXT_Tyre.001', 'Wheels.001', 'RIMS.001', 'brake_disk.001'], pivotMaterial: 'RIMS.001' },
+    wheelQuadrantNodes: { materials: ['EXT_Tyre.001', 'Wheels.001', 'RIMS.001', 'brake_disk.001'], pivotFitMaterial: 'EXT_Tyre.001', wheelEllipseScale: { x: 1.0057, y: 0.9941 } },
     exhaust: [[-2.30,0.55,-0.12],[-2.30,0.55,0.12]],
   },
   'rimac-nevera-r': {
@@ -1874,6 +1956,7 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     goldKeepDarkenMaterials: cfg.goldKeepDarkenMaterials,
     additiveGlowMaterials: cfg.additiveGlowMaterials,
     doubleSideMaterials: cfg.doubleSideMaterials,
+    wheelSideTune: cfg.wheelSideTune,
     nodeMaterialColorScaleRules: cfg.nodeMaterialColorScaleRules,
     envMapRules: cfg.envMapRules,
     noCastShadowMaterials: cfg.noCastShadowMaterials
