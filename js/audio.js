@@ -1062,6 +1062,9 @@ export class AudioEngine {
    * 电车 = 低沉正弦轰鸣 + 三角谐波 + 风噪。转速由 updateRaceEngine 驱动。
    * 2027-01-01 按 Tanis 反馈整体降调：基频约降三成、低通截止减半、
    * 高次谐波/增压哨压低、次低音加重，避免尖锐刺耳。
+   * 同日二轮：高音再削一半以上、中音继续削——低通截止再降约五成，
+   * 串联中频凹陷（900Hz 峰值 -9dB）与高频搁架（3kHz 起 -18dB），
+   * 谐波/哨音/排气噪声增益同步腰斩，次低音层不动，整体更闷更沉。
    */
   startRaceEngine(kind = 'v12') {
     this.resume();
@@ -1075,9 +1078,14 @@ export class AudioEngine {
     out.gain.exponentialRampToValueAtTime(0.16, t + 0.6);
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = electric ? 1500 : 620;
+    filter.frequency.value = electric ? 800 : 340;
     filter.Q.value = 0.8;
-    filter.connect(out);
+    // 中音凹陷 + 高音搁架：高音削一半以上（-18dB ≈ 幅度 1/8），中音 -9dB
+    const midCut = ctx.createBiquadFilter();
+    midCut.type = 'peaking'; midCut.frequency.value = 900; midCut.Q.value = 0.9; midCut.gain.value = -9;
+    const highCut = ctx.createBiquadFilter();
+    highCut.type = 'highshelf'; highCut.frequency.value = 2800; highCut.gain.value = -18;
+    filter.connect(midCut); midCut.connect(highCut); highCut.connect(out);
     out.connect(this.sfxGain);
 
     const mk = (type, freq, gain) => {
@@ -1089,25 +1097,25 @@ export class AudioEngine {
     };
     let layers;
     if (electric) {
-      layers = [mk('sine', 210, 0.55), mk('triangle', 420, 0.18), mk('sine', 840, 0.04)];
+      layers = [mk('sine', 210, 0.55), mk('triangle', 420, 0.09), mk('sine', 840, 0.015)];
     } else if (kind === 'v8') {
-      layers = [mk('sawtooth', 40, 0.52), mk('square', 80, 0.24), mk('sine', 20, 0.62), mk('sawtooth', 120, 0.09)];
+      layers = [mk('sawtooth', 40, 0.52), mk('square', 80, 0.14), mk('sine', 20, 0.62), mk('sawtooth', 120, 0.035)];
     } else if (kind === 'v8na') {
       // 4.6L 自然吸气 V8（Mustang GT）：低沉隆隆，基频最低、无增压哨
-      layers = [mk('sawtooth', 36, 0.55), mk('square', 72, 0.26), mk('sine', 18, 0.64), mk('sawtooth', 108, 0.08)];
+      layers = [mk('sawtooth', 36, 0.55), mk('square', 72, 0.15), mk('sine', 18, 0.64), mk('sawtooth', 108, 0.03)];
     } else if (kind === 'v8sc') {
       // 6.2L 机械增压 HEMI V8（Challenger Demon）：V8 咆哮 + 增压器尖啸层
-      layers = [mk('sawtooth', 39, 0.53), mk('square', 78, 0.24), mk('sine', 19.5, 0.62), mk('sawtooth', 117, 0.1), mk('sine', 880, 0.022)];
+      layers = [mk('sawtooth', 39, 0.53), mk('square', 78, 0.14), mk('sine', 19.5, 0.62), mk('sawtooth', 117, 0.04), mk('sine', 880, 0.008)];
     } else if (kind === 'v6tt') {
       // 3.5L 双涡轮 EcoBoost V6（F-150 Raptor）：基频偏高、涡轮哨 + 排气闷响
-      layers = [mk('sawtooth', 44, 0.48), mk('square', 88, 0.21), mk('sine', 22, 0.58), mk('sawtooth', 132, 0.09), mk('sine', 720, 0.018)];
+      layers = [mk('sawtooth', 44, 0.48), mk('square', 88, 0.12), mk('sine', 22, 0.58), mk('sawtooth', 132, 0.035), mk('sine', 720, 0.007)];
     } else if (kind === 'flat6') {
       // 3.7L 双涡轮水平对置六缸：基频介于 V8/V12 之间，带涡轮哨音层
-      layers = [mk('sawtooth', 46, 0.5), mk('square', 92, 0.22), mk('sine', 23, 0.6), mk('sawtooth', 138, 0.1), mk('sine', 680, 0.016)];
+      layers = [mk('sawtooth', 46, 0.5), mk('square', 92, 0.13), mk('sine', 23, 0.6), mk('sawtooth', 138, 0.04), mk('sine', 680, 0.006)];
     } else if (kind === 'rex') {
-      layers = [mk('sawtooth', 34, 0.57), mk('square', 68, 0.27), mk('sine', 17, 0.66), mk('sawtooth', 102, 0.11)];
+      layers = [mk('sawtooth', 34, 0.57), mk('square', 68, 0.16), mk('sine', 17, 0.66), mk('sawtooth', 102, 0.045)];
     } else { // v12 / v10 高转（降调后仍保留层次，但不再尖啸）
-      layers = [mk('sawtooth', 50, 0.48), mk('square', 100, 0.21), mk('sine', 25, 0.58), mk('sawtooth', 150, 0.11), mk('sawtooth', 200, 0.05)];
+      layers = [mk('sawtooth', 50, 0.48), mk('square', 100, 0.12), mk('sine', 25, 0.58), mk('sawtooth', 150, 0.04), mk('sawtooth', 200, 0.018)];
     }
     // 排气/风噪层
     let noise = null, noiseGain = null, noiseFilter = null;
@@ -1116,9 +1124,9 @@ export class AudioEngine {
       noise.buffer = this.noiseBuffer; noise.loop = true;
       noiseFilter = ctx.createBiquadFilter();
       noiseFilter.type = 'bandpass';
-      noiseFilter.frequency.value = electric ? 1100 : 420;
+      noiseFilter.frequency.value = electric ? 650 : 260;
       noiseFilter.Q.value = 0.7;
-      noiseGain = ctx.createGain(); noiseGain.gain.value = electric ? 0.04 : 0.09;
+      noiseGain = ctx.createGain(); noiseGain.gain.value = electric ? 0.02 : 0.045;
       noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(filter);
       noise.start(t);
     }
@@ -1165,17 +1173,17 @@ export class AudioEngine {
       const base = 175 + rpm * 620;
       const mult = [1, 2, 4];
       e.layers.forEach((l, i) => l.o.frequency.setTargetAtTime(base * mult[i], t, 0.06));
-      e.filter.frequency.setTargetAtTime(1300 + rpm * 2000, t, 0.08);
-      if (e.noiseFilter) e.noiseFilter.frequency.setTargetAtTime(750 + rpm * 1300, t, 0.1);
-      if (e.noiseGain) e.noiseGain.gain.setTargetAtTime(0.03 + rpm * 0.1, t, 0.1);
+      e.filter.frequency.setTargetAtTime(650 + rpm * 850, t, 0.08);
+      if (e.noiseFilter) e.noiseFilter.frequency.setTargetAtTime(420 + rpm * 560, t, 0.1);
+      if (e.noiseGain) e.noiseGain.gain.setTargetAtTime(0.015 + rpm * 0.045, t, 0.1);
       e.out.gain.setTargetAtTime((0.08 + load * 0.1) * duck, t, duck < 1 ? 0.012 : 0.09);
     } else {
       const base = (e.kind === 'v16' ? 50 : e.kind === 'rotary' ? 52 : e.kind === 'rex' ? 32 : e.kind === 'v8na' ? 34 : e.kind === 'v8' || e.kind === 'v8sc' ? 37 : e.kind === 'v6tt' ? 42 : e.kind === 'flat6' ? 44 : 48) + rpm * (e.kind === 'v8na' ? 92 : e.kind === 'v8' || e.kind === 'v8sc' ? 105 : e.kind === 'v6tt' ? 112 : e.kind === 'flat6' ? 118 : 130);
       const mult = e.kind === 'flat6' ? [1, 2, 0.5, 3, 12] : e.kind === 'v8sc' ? [1, 2, 0.5, 3, 18] : e.kind === 'v6tt' ? [1, 2, 0.5, 3, 13] : e.layers.length >= 5 ? [1, 2, 0.5, 3, 4] : [1, 2, 0.5, 3];
       e.layers.forEach((l, i) => l.o.frequency.setTargetAtTime(base * mult[i], t, 0.045));
-      e.filter.frequency.setTargetAtTime(360 + rpm * 1650 + load * 380, t, 0.06);
-      if (e.noiseFilter) e.noiseFilter.frequency.setTargetAtTime(320 + rpm * 760, t, 0.08);
-      if (e.noiseGain) e.noiseGain.gain.setTargetAtTime(0.05 + load * 0.11, t, 0.08);
+      e.filter.frequency.setTargetAtTime(210 + rpm * 760 + load * 180, t, 0.06);
+      if (e.noiseFilter) e.noiseFilter.frequency.setTargetAtTime(200 + rpm * 340, t, 0.08);
+      if (e.noiseGain) e.noiseGain.gain.setTargetAtTime(0.025 + load * 0.05, t, 0.08);
       e.out.gain.setTargetAtTime((0.11 + load * 0.14) * duck, t, duck < 1 ? 0.012 : 0.07);
     }
     if (e.driftGain) {
