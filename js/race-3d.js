@@ -47,11 +47,10 @@ const LANES = [-3.6, 0, 3.6];
 // 之后每 480~680 一座（巡航约每 12~16 秒、高速约每 6~9 秒一座）。
 const RAMP_FIRST_AT = 320;
 const RAMP_INTERVAL = [420, 600];
-// 对手车：每局随机 2~3 种项目 GLB 车型，克隆成多个实例常驻赛道——
+// 对手车：每局随机 2~3 种项目 GLB 车型，每种一个实例常驻赛道——
 // 速度略高于玩家巡航，答题不佳（掉回巡航）会被超车，连对即可追回反超。
-// 实例在视线外回收重生（前方雾外 / 身后），前后始终有车，营造竞速氛围。
-const RIVAL_COUNT = 8; // 实例数（车型只有 2~3 种，克隆共享几何/材质）
-const RIVAL_SPEED_FRACS = [0.99, 1.02, 1.04, 1.06, 1.08, 1.10, 1.13, 1.16];
+// 实例在视线外回收重生（前方雾外 / 身后），让玩家觉得一直有其他车在开。
+const RIVAL_SPEED_FRACS = [1.04, 1.10, 1.16];
 
 /**
  * 各座驾真实极速（km/h）与动力形式——连对速度阶梯按极速比例缩放。
@@ -1156,7 +1155,7 @@ export class Race3D {
     this.scene.add(blob);
   }
 
-  /** 对手车：随机抽 2~3 种 GLB 车型（避开玩家座驾），克隆成多个实例常驻竞速。
+  /** 对手车：随机抽 2~3 种 GLB 车型（避开玩家座驾），每种一个实例常驻竞速。
    *  与玩家车并行加载；单种失败只少一种车型，不挡开局。 */
   async loadRivals() {
     const ids = Object.keys(GLB_LOADERS).filter((id) => id !== this.ctx.car.modelId);
@@ -1177,22 +1176,8 @@ export class Race3D {
     }));
     const loaded = models.filter(Boolean);
     if (!loaded.length) { this.rivals = []; return; }
-    // 克隆实例：共享几何/材质，只多绘制不占显存；轮组枢轴按遍历顺序映射
-    const cloneModel = (model) => {
-      const carRoot = model.carRoot.clone(true);
-      const orig = []; model.carRoot.traverse((o) => orig.push(o));
-      const copy = []; carRoot.traverse((o) => copy.push(o));
-      const map = new Map(orig.map((o, i) => [o, copy[i]]));
-      return {
-        carRoot,
-        wheelSpinGroups: (model.wheelSpinGroups || []).map((w) => map.get(w)).filter(Boolean),
-        flamesGroup: map.get(model.flamesGroup),
-      };
-    };
     const fracs = RIVAL_SPEED_FRACS.slice().sort(() => Math.random() - 0.5);
-    this.rivals = Array.from({ length: RIVAL_COUNT }, (_, i) => {
-      const { id, model: src } = loaded[i % loaded.length];
-      const model = i < loaded.length ? src : cloneModel(src);
+    this.rivals = loaded.map(({ id, model }, i) => {
       if (model.flamesGroup) model.flamesGroup.visible = false;
       // 对手车不投阴影省绘制，用接触阴影 blob 贴地
       model.carRoot.traverse((o) => { if (o.isMesh) o.castShadow = false; });
@@ -1221,15 +1206,13 @@ export class Race3D {
     });
   }
 
-  /** 对手车放置：开局 5 辆前方错开、3 辆身后追赶；回收时在视线外重生，
-   *  保持前方至少 4 辆、身后至少 2 辆，前后始终有车。 */
+  /** 对手车放置：开局前方错开、身后一辆追赶；回收时在视线外重生，
+   *  保持前后都有车（2 辆时一前一后），营造一直有其他车在开的感觉。 */
   placeRival(r, i, initial = false) {
     if (initial) {
-      const spots = [
-        { lane: 0, z: -36 }, { lane: 2, z: -58 }, { lane: 1, z: -84 },
-        { lane: 0, z: -118 }, { lane: 2, z: -152 },
-        { lane: 1, z: 30 }, { lane: 0, z: 48 }, { lane: 2, z: 66 },
-      ];
+      const spots = this.rivals.length >= 3
+        ? [{ lane: 0, z: -42 }, { lane: 2, z: -98 }, { lane: 1, z: 40 }]
+        : [{ lane: 0, z: -48 }, { lane: 2, z: 40 }];
       const s = spots[i % spots.length];
       r.lane = s.lane;
       r.group.position.set(LANES[r.lane], 0, s.z);
@@ -1247,8 +1230,8 @@ export class Race3D {
     const ahead = others.filter((o) => o.group.position.z < -6).length;
     const behind = others.filter((o) => o.group.position.z > 6).length;
     let toAhead;
-    if (ahead < 4) toAhead = true;
-    else if (behind < 2) toAhead = false;
+    if (ahead < 1) toAhead = true;
+    else if (behind < 1) toAhead = false;
     else toAhead = Math.random() < 0.55;
     // 选车道/z 避开已有对手车，避免重叠或三车并排堵死
     for (let tries = 0; tries < 12; tries++) {
