@@ -2776,6 +2776,32 @@ function getCategoryList(catId) {
   return catId === 'car' ? CARS_BY_RARITY : (PARTS[catId] || []);
 }
 
+/* 狂野飙车式车卡快照：41 辆 3D 模型影棚快照（data URI，懒加载模块，
+   进车库才拉，不拖慢主页；未到货时卡面先显示影棚蓝占位） */
+let carCardSnaps = null;
+let carCardSnapsPromise = null;
+function ensureCarCardSnaps() {
+  if (carCardSnaps || carCardSnapsPromise) return;
+  carCardSnapsPromise = import('./car-card-snaps.js?v=1')
+    .then((m) => {
+      carCardSnaps = m.CAR_CARD_SNAPS;
+      if (S.screen === 'garage' && (S.garageView === 'hub' || S.garageView === 'car')) renderGarage();
+    })
+    .catch(() => { carCardSnapsPromise = null; });
+}
+const CAR_CARD_STARS = { common: 2, rare: 3, epic: 4, legendary: 5 };
+function carCardStars(rarity) {
+  const n = CAR_CARD_STARS[rarity] || 2;
+  return '★'.repeat(n) + '☆'.repeat(5 - n);
+}
+function carCardClass(car) {
+  const speed = CAR_3D_MODELS[car.id]?.topSpeed || 0;
+  if (car.rarity === 'legendary') return speed >= 400 ? 'S' : 'A';
+  if (car.rarity === 'epic') return 'B';
+  if (car.rarity === 'rare') return 'C';
+  return 'D';
+}
+
 function isPreviewingUnowned() {
   if (!S.previewConfig) return false;
   return ['car', 'paint', 'spoiler', 'wheels', 'flame'].some(
@@ -2943,10 +2969,13 @@ function renderGarageHub() {
       ? `<span class="hub-unlock-dot">可解锁 ${unlockableCount}</span>`
       : '';
     const extraCls = cat.id === 'car' ? 'is-cars' : `is-${cat.id}`;
-    const artMarkup = renderHubCategoryArt(cat.id, {
-      unlockedPaintIds: store.data.unlockedParts.paint || [],
-      equippedFlameId: store.equipped.flame || 'blue',
-    });
+    const equippedSnap = cat.id === 'car' ? carCardSnaps?.[store.equipped.car] : null;
+    const artMarkup = equippedSnap
+      ? `<img class="hub-card-snap" src="${equippedSnap}" alt="" decoding="async">`
+      : renderHubCategoryArt(cat.id, {
+        unlockedPaintIds: store.data.unlockedParts.paint || [],
+        equippedFlameId: store.equipped.flame || 'blue',
+      });
 
     return `<button type="button" class="hub-card ${extraCls}" data-garage-cat="${cat.id}">
       <div class="hub-card-art">${artMarkup}</div>
@@ -3002,16 +3031,22 @@ function renderGarageSub(catId) {
       const equipped = store.equipped.car === c.id;
       const previewing = activeCfg.car === c.id && !equipped;
       const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
-      const dots = (c.palette || []).map((col) => `<span style="background:${col}"></span>`).join('');
       const buyBtn = status.canUnlock
         ? `<button type="button" class="item-buy-btn" data-buy-cat="car" data-buy-id="${c.id}">购买</button>`
         : '';
-      return `<div role="button" tabindex="0" class="garage-item-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="car" data-id="${c.id}">
-        <div>
+      const snap = carCardSnaps?.[c.id];
+      const topSpeed = CAR_3D_MODELS[c.id]?.topSpeed;
+      return `<div role="button" tabindex="0" class="garage-item-card car-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="car" data-id="${c.id}">
+        <div class="car-card-art">
+          ${snap ? `<img class="car-card-img" src="${snap}" alt="${c.name}" loading="lazy" decoding="async">` : '<div class="car-card-img car-card-placeholder"></div>'}
+          <span class="car-card-stars" title="${(RARITIES[c.rarity] || RARITIES.common).label}">${carCardStars(c.rarity)}</span>
+          <span class="car-card-class class-${carCardClass(c)}">${carCardClass(c)}</span>
+          ${topSpeed ? `<span class="car-card-rank"><em>RANK</em><strong>${topSpeed}</strong><small>km/h</small></span>` : ''}
+          ${equipped ? '<span class="car-card-flag is-equipped">出战中</span>' : previewing ? '<span class="car-card-flag">预览中</span>' : !status.owned ? '<span class="car-card-flag is-locked">🔒</span>' : ''}
+        </div>
+        <div class="car-card-body">
           <div class="item-top">
             <span class="item-en">${c.en}</span>
-            ${c.has3D ? '<span class="badge-3d" title="有 3D 模型，可用 3D 赛道">3D</span>' : ''}
-            ${CAR_3D_MODELS[c.id] ? `<span class="badge-topspeed" title="真实极速（宣称/估计值见 3D 赛道）">极速 ${CAR_3D_MODELS[c.id].topSpeed} km/h</span>` : ''}
             ${rarityBadge(c.rarity)}
           </div>
           <div class="item-title-row">
@@ -3021,10 +3056,7 @@ function renderGarageSub(catId) {
         </div>
         <div class="item-footer">
           <span class="item-state">${formatLockLabel(status, equipped, '点击出战')}</span>
-          <div class="item-footer-actions">
-            ${buyBtn}
-            <span class="car-palette-dots">${dots}</span>
-          </div>
+          <div class="item-footer-actions">${buyBtn}</div>
         </div>
       </div>`;
     }).join('');
@@ -3089,6 +3121,7 @@ function renderGarage() {
   }
 
   leaveShowroom3D();
+  if (S.garageView === 'hub' || S.garageView === 'car') ensureCarCardSnaps();
   dom.garageStage.classList.remove('hidden');
   garageCar.setConfig(S.previewConfig || store.equipped);
   renderGarageStageInfo();
