@@ -1879,9 +1879,9 @@ export const GENERIC_GLB_CARS = {
   // 银白贴图且不在涂装清单内，原厂橙下呈白色；儿子要求白色部分改黑（车轮
   // Material.014/.009 不动），压暗为碳纤黑，涂装换色时饰件保持黑
   'apollo-evo': { url: './assets/models/apollo_project_evo.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, colorScaleRules: { 'Material.012': 0.07 }, exhaust: [[-2.19,0.74,-0.13],[-2.19,0.74,0.13],[-2.19,0.60,0]], }, // 三出品字形（儿子红圈）
-  // 刹车/倒车辉光面贴图 RGB 黑底无 alpha（Material.006），不丢弃近黑
-  // 像素会在尾灯处渲染成黑色正方形（儿子反馈，逐网格隐藏实测定位）
-  'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, additiveGlowMaterials: { 'Material.006': 0.38 }, exhaust: [[0.28,-0.78],[0.28,-0.64],[0.28,0.64],[0.28,0.78]], },
+  // Material.006 全是 lights_*_glows 辉光面，加色混合仍在尾灯处留半透明
+  // 薄片（Tanis 反馈）；同 Battista 直接隐藏辉光面，尾灯本体不受影响
+  'ferrari-laferrari': { url: './assets/models/ferrari_laferrari.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: BONE_WHEELS, hideNodeIncludes: ['glows'], exhaust: [[0.28,-0.78],[0.28,-0.64],[0.28,0.64],[0.28,0.78]], },
   'mclaren-w1': { url: './assets/models/mclaren_w1.glb', rotationY: -Math.PI * 0.5, staticWheelChildPatterns: [/^brake\d*$/i], keepWheelChildPatterns: [/^brake_disc\d*$/i], wheelNodePatterns: ['tire','tire001','tire003','tire004'].map((n,i)=>({id:['FL','FR','BL','BR'][i],patterns:[new RegExp('^'+n+'$')]})), exhaust: [[-2.24,0.60,-0.13],[-2.24,0.60,0.13]], },
   // underside.007 未设 baseColorFactor 纯白（同族车车底全深色），压暗为深灰
   'ferrari-fxxk-real': { url: './assets/models/ferrari_fxx-k.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, colorScaleRules: { 'underside.007': 0.08 }, exhaust: [[-2.14,0.37,-0.66],[-2.14,0.37,0.66]], },
