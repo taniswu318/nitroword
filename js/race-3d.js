@@ -1087,6 +1087,8 @@ export class Race3D {
     this.nextRampAt = RAMP_FIRST_AT;
     this.ramp = null;
     this.rampSideNext = 1; // 斜坡左右交替出现
+    this.avoidLane = null; // 玩家避让承诺车道（选定后不逐帧重掷，防 flicker）
+    this.avoidFor = null; // 触发本次避让的障碍
     this.landBounce = 0;
     this.recovery = null; // 落地恢复（悬挂回弹 + 渐进回正车道）
     this.landShake = 0;
@@ -1208,6 +1210,9 @@ export class Race3D {
         lane: 0, x: 0, ownSpeed: this.cruiseSpeed * fracs[i],
         baseFrac: fracs[i], phase: Math.random() * Math.PI * 2,
         laneTimer: 4 + Math.random() * 6, passed: false, wasAhead: true,
+        // 变道承诺：选定车道后冷却期内不反悔，未横移到位也不再决策，
+        // 避免左右横跳 flicker；yielded 保证一次逼近只让道一次。
+        laneCooldown: 0, yielded: false,
         // AI 驾驶员：自身极速、车手水平（决定敢踩到极速的几成）、
         // 攻击性（深踩油门的概率）、当前油门目标与状态计时。
         topSpeed: rivalTop,
@@ -1315,6 +1320,8 @@ export class Race3D {
     r.passed = false;
     r.wasAhead = toAhead;
     r.laneTimer = 4 + Math.random() * 6;
+    r.laneCooldown = 2.5; // 重生后先稳住车道，别一出现就横移
+    r.yielded = false;
     // 重生速度与位置匹配：前方重生带着速度（可能继续抛离），
     // 身后重生速度更高保证追得上来；随后立刻进入油门决策。
     const cap = r.topSpeed * r.skill;
@@ -1347,6 +1354,8 @@ export class Race3D {
     this.distance = 0;
     this.nextRampAt = RAMP_FIRST_AT;
     this.rampSideNext = 1;
+    this.avoidLane = null;
+    this.avoidFor = null;
     this.landBounce = 0;
     this.recovery = null;
     this.landShake = 0;
@@ -1627,7 +1636,10 @@ export class Race3D {
     const side = this.rampSideNext;
     this.rampSideNext *= -1;
     for (const r of this.rivals) {
-      if (r.lane === (side < 0 ? 0 : 2)) r.lane = 1;
+      if (r.lane === (side < 0 ? 0 : 2)) {
+        r.lane = 1;
+        r.laneCooldown = Math.max(r.laneCooldown || 0, 3); // 让开坡道后承诺住，不马上变回去
+      }
     }
     const group = buildSlantRamp(side, this.glowTex);
     group.position.set(0, 0, -200);
@@ -1753,6 +1765,7 @@ export class Race3D {
 
     // 障碍移动与避让判定
     let desiredLane = this.lane;
+    let nearestThreat = null; // 本车道前方最近的障碍（避让决策在循环后统一做一次）
     for (const ob of this.obstacles) {
       if (ob.persistent) {
         // 对手车 AI：油门状态机决定目标速度，加减速按真实车辆感积分——
@@ -1789,19 +1802,51 @@ export class Race3D {
         const rivalWorld = worldSpeedFor(ob.ownSpeed, this.spec);
         ob.group.position.z += (world - rivalWorld) * dt;
         for (const w of ob.model.wheelSpinGroups) w.rotation.z -= rivalWorld * dt * 2.4;
-        // 偶尔变道；从后方同车道逼近玩家时主动让开，避免穿模超车
+        // 变道决策带迟滞与承诺，防左右横跳 flicker：
+        // 1) 横移未到位（settled=false）或冷却期内绝不重新决策；
+        // 2) 让道只在一次逼近中触发一次，方向按间隙确定性选择，不逐帧重掷；
+        // 3) 选定后进入数秒冷却，期间方向锁定。
         ob.laneTimer -= dt;
+        ob.laneCooldown = Math.max(0, (ob.laneCooldown || 0) - dt);
         const zNow = ob.group.position.z;
-        if (zNow > 5 && zNow < 42 && ob.lane === this.lane) {
-          ob.lane = this.lane === 1 ? (Math.random() < 0.5 ? 0 : 2) : 1;
-          ob.laneTimer = 5 + Math.random() * 6;
-        } else if (ob.laneTimer <= 0 && !this.ramp) {
-          const target = clamp(ob.lane + (Math.random() < 0.5 ? -1 : 1), 0, 2);
-          // 目标车道近处有车就不变，避免并排堵死/重叠
-          const occupied = this.rivals.some((o) => o !== ob && o.lane === target
-            && Math.abs(o.group.position.z - zNow) < 15);
-          if (!occupied) ob.lane = target;
-          ob.laneTimer = 5 + Math.random() * 7;
+        const settled = Math.abs(ob.x - LANES[ob.lane]) < 0.35;
+        if (zNow < 0 || zNow > 48) ob.yielded = false; // 离开逼近区，下次才可再让
+        const laneClear = (l, span) => !this.rivals.some((o) => o !== ob && o.lane === l
+          && Math.abs(o.group.position.z - zNow) < span);
+        if (!ob.yielded && zNow > 5 && zNow < 42 && ob.lane === this.lane) {
+          // 从后方同车道逼近玩家：让开一次。玩家在中道时左右都可选——
+          // 优先顺着当前横移方向（不逆转），其次选间隙更大的那侧，
+          // 再其次固定偏好（按车型 id 哈希），全程不掷随机数。
+          let target;
+          if (this.lane !== 1) {
+            target = 1;
+          } else {
+            const drift = ob.x - LANES[ob.lane];
+            const clearL = laneClear(0, 18);
+            const clearR = laneClear(2, 18);
+            if (drift < -0.3 && clearL) target = 0;
+            else if (drift > 0.3 && clearR) target = 2;
+            else if (clearL !== clearR) target = clearL ? 0 : 2;
+            else target = (ob.modelId.charCodeAt(0) % 2 === 0) ? 0 : 2;
+          }
+          if (target !== ob.lane && laneClear(target, 10)) {
+            ob.lane = target;
+            ob.laneCooldown = 3.5 + Math.random() * 2;
+          }
+          ob.yielded = true; // 无论让没让成，本次逼近不再反复改主意
+          ob.laneTimer = Math.max(ob.laneTimer, 4);
+        } else if (ob.laneTimer <= 0 && ob.laneCooldown <= 0 && settled && !this.ramp) {
+          // 偶尔变道：只在完全稳住且冷却结束时决策一次
+          const dir = ob.lane === 0 ? 1 : ob.lane === 2 ? -1
+            : (Math.random() < 0.5 ? -1 : 1);
+          const target = ob.lane + dir;
+          if (laneClear(target, 15)) {
+            ob.lane = target;
+            ob.laneCooldown = 4 + Math.random() * 3; // 承诺期：不马上变回去
+            ob.laneTimer = 6 + Math.random() * 7;
+          } else {
+            ob.laneTimer = 1.2; // 目标道有车：稍后再看，不换方向硬挤
+          }
         }
         ob.x = lerp(ob.x, LANES[ob.lane], 1 - Math.exp(-dt * 1.6));
         ob.group.position.x = ob.x;
@@ -1830,24 +1875,11 @@ export class Race3D {
         });
       }
       const z = ob.group.position.z;
-      // 避让：障碍在本车道前方进入触发距离 → 选相邻空道漂移
+      // 只记录威胁，不在这里选道：逐障碍/逐帧重选会在左右等距时反复横跳
       const triggerDist = lerp(38, 78, speedT);
-      if (!this.flight && ob.lane === this.lane && z > -triggerDist && z < -4) {
-        const blocked = new Set(
-          this.obstacles.filter((o) => Math.abs(o.group.position.z - z) < 16).map((o) => o.lane),
-        );
-        const candidates = [0, 1, 2].filter((l) => !blocked.has(l))
-          .sort((a, b) => Math.abs(a - this.lane) - Math.abs(b - this.lane));
-        if (candidates.length) desiredLane = candidates[0];
-        else {
-          // 三车道都有车：选前方最远那辆的车道，争取最大间隙
-          const farthest = [0, 1, 2].map((l) => ({
-            l,
-            z: Math.min(...this.obstacles.filter((o) => o.lane === l)
-              .map((o) => o.group.position.z)),
-          })).sort((a, b) => a.z - b.z)[0];
-          if (farthest) desiredLane = farthest.l;
-        }
+      if (!this.flight && ob.lane === this.lane && z > -triggerDist && z < -4
+        && (!nearestThreat || z > nearestThreat.group.position.z)) {
+        nearestThreat = ob;
       }
       // 贴身超车奖励
       if (!ob.passed && z > 1.5 && z < 12) {
@@ -1869,6 +1901,58 @@ export class Race3D {
       }
       return true;
     });
+
+    // 玩家避让决策（带承诺与迟滞，防左右 flicker）：
+    // 选定避让车道后一直保持到障碍通过；只有承诺车道前方出现
+    // 近在咫尺（<20）的新障碍、且另一侧明确空旷时才改主意，
+    // 且改向要付额外代价，不会因等距/边界抖动来回横跳。
+    if (this.flight || this.ramp) {
+      this.avoidLane = null;
+      this.avoidFor = null;
+    } else {
+      if (this.avoidFor && (this.avoidFor.group.position.z > 2
+        || !this.obstacles.includes(this.avoidFor))) {
+        this.avoidLane = null;
+        this.avoidFor = null;
+      }
+      const laneGap = (l) => { // 该车道前方最近障碍的距离（无障碍=Infinity）
+        let gap = Infinity;
+        for (const o of this.obstacles) {
+          const oz = o.group.position.z;
+          if (o.lane === l && oz < -2) gap = Math.min(gap, -oz);
+        }
+        return gap;
+      };
+      const pickLane = (fromLane) => {
+        // 评分选道：间隙越大越好；离当前道越远越差；逆着当前横移方向
+        // 改向额外扣分（迟滞），等距时结果稳定不抖。
+        const drift = this.carX - LANES[this.lane];
+        let best = fromLane;
+        let bestScore = -Infinity;
+        for (const l of [0, 1, 2]) {
+          if (l === fromLane) continue;
+          let score = Math.min(laneGap(l), 90) - Math.abs(l - this.lane) * 14;
+          if ((l - this.lane) * drift < -0.3) score -= 22; // 逆横移方向
+          if (l === this.avoidLane) score += 10; // 维持已有承诺
+          if (score > bestScore) { bestScore = score; best = l; }
+        }
+        return best;
+      };
+      if (this.avoidLane !== null) {
+        // 已承诺：除非承诺道被近障碍堵死且改道明显更好，否则不改
+        if (laneGap(this.avoidLane) < 20) {
+          const alt = pickLane(this.avoidLane);
+          if (alt !== this.avoidLane && laneGap(alt) > laneGap(this.avoidLane) + 26) {
+            this.avoidLane = alt;
+          }
+        }
+        desiredLane = this.avoidLane;
+      } else if (nearestThreat) {
+        this.avoidLane = pickLane(this.lane);
+        this.avoidFor = nearestThreat;
+        desiredLane = this.avoidLane;
+      }
+    }
 
     // 侧边斜坡：变道到坡道一侧 → 爬上倾斜坡面 → 出口起飞翻滚
     const carZ = this.camera.aspect > 1.25 ? -0.4 : 0;
