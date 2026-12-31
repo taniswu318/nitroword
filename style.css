@@ -2204,7 +2204,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   background: radial-gradient(ellipse 70% 60% at 50% 55%, rgba(127, 208, 255, 0.35), transparent 70%);
 }
 .garage-item-card.car-card.locked .car-card-img {
-  filter: grayscale(0.55) brightness(0.74);
+  filter: grayscale(0.35) brightness(0.88);
 }
 .car-card-stars {
   position: absolute;
