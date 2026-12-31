@@ -15,7 +15,7 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar } from './store.js?v=32';
+import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar } from './store.js?v=33';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=5';
 import { audio } from './audio.js?v=10';
 import { FX } from './fx.js?v=17';
@@ -1247,7 +1247,7 @@ const CAR_3D_MODELS = {
   'asphalt-mclaren': { topSpeed: 350, modelId: 'mclaren-w1', credit: 'McLaren W1 模型：Ricy（Sketchfab）· CC-BY 4.0' },
   'hw-cyber': { topSpeed: 350, modelId: 'ferrari-fxxk-real', credit: 'Ferrari FXX K 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
   'jdm-gtr': { topSpeed: 400, modelId: 'nilu27', credit: 'Nilu27 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
-  'twin-jet-racer': { topSpeed: 360, modelId: 'jesko-sadairs-spear', credit: 'Koenigsegg Jesko Sadair\'s Spear 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
+  'twin-jet-racer': { topSpeed: 480, modelId: 'jesko-sadairs-spear', credit: 'Koenigsegg Jesko Sadair\'s Spear 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
   'asphalt-jesko': { topSpeed: 560, modelId: 'devel-sixteen', credit: 'Devel Sixteen 模型：amogusstrikesback2（Sketchfab）· CC-BY 4.0' },
   'toyota-ae86': { topSpeed: 195, modelId: 'toyota-ae86', credit: 'Toyota AE86 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
   'vw-idr': { topSpeed: 270, modelId: 'vw-idr', credit: 'Volkswagen ID.R 模型：OUTPISTON（Sketchfab）· CC-BY-NC-SA 4.0' },
@@ -1271,7 +1271,7 @@ const CAR_3D_MODELS = {
   'lamborghini-revuelto': { topSpeed: 350, modelId: 'lamborghini-revuelto', credit: 'Lamborghini Revuelto 模型：ALIEEEN（Sketchfab）· CC-BY 4.0' },
   'czinger-21c': { topSpeed: 408, modelId: 'czinger-21c', credit: 'Czinger 21C 模型（Sketchfab）· CC-BY 4.0' },
   'rimac-nevera': { topSpeed: 412, modelId: 'rimac-nevera', credit: 'Rimac Nevera 模型（Sketchfab）· CC-BY 4.0' },
-  'bugatti-bolide': { topSpeed: 380, modelId: 'bugatti-bolide', credit: 'Bugatti Bolide 模型（Sketchfab）· CC-BY 4.0' },
+  'bugatti-bolide': { topSpeed: 400, modelId: 'bugatti-bolide', credit: 'Bugatti Bolide 模型（Sketchfab）· CC-BY 4.0' },
   'ssc-tuatara': { topSpeed: 474, modelId: 'ssc-tuatara', credit: 'SSC Tuatara 模型：Man City Fan（Sketchfab）· CC-BY 4.0' },
 };
 
@@ -1342,7 +1342,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=50'),
+    import('./race-3d.js?v=51'),
     // 与加载器同一缓存版本 URL；no-cache 校验，避免预加载把覆盖前的旧模型钉进缓存
     file ? fetch(`${file}?v=meshopt-hq1`, { cache: 'no-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
@@ -1710,7 +1710,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=50');
+    const { Race3D } = await import('./race-3d.js?v=51');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2763,7 +2763,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=62')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=63')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

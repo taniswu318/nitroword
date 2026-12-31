@@ -232,7 +232,7 @@ export const CARS = [
     unlockStage: 48,
     cost: 1620,
     palette: ['#92400e', '#f8fafc'],
-    desc: 'Jesko Sadair\'s Spear · 5.0L 双涡轮 V8 · 赛道终极版',
+    desc: 'Jesko Sadair\'s Spear · 5.0L 双涡轮 V8 · 极速约 480 km/h',
     has3D: true,
   },
   {
@@ -511,7 +511,7 @@ export const CARS = [
   },
   {
     id: 'bugatti-bolide', name: '布加迪 Bolide', en: 'Bugatti Bolide', rarity: 'legendary', unlockStage: 49, cost: 1850,
-    palette: ['#2563eb', '#111827'], has3D: true, desc: '8.0L W16 赛道猛兽 · 极速 380 km/h 限速',
+    palette: ['#2563eb', '#111827'], has3D: true, desc: '8.0L W16 赛道猛兽 · 极速 400+ km/h',
   },
   {
     id: 'ssc-tuatara', name: 'SSC Tuatara', en: 'SSC Tuatara', rarity: 'legendary', unlockStage: 50, cost: 1950,

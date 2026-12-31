@@ -559,9 +559,39 @@ function tuneMaterialForStudio(material, envMapRules, defaultIntensity, colorSca
       if (rule.roughness !== undefined && 'roughness' in mat) mat.roughness = rule.roughness;
       if (rule.specularIntensity !== undefined && 'specularIntensity' in mat) mat.specularIntensity = rule.specularIntensity;
       if (rule.envMapIntensity !== undefined && 'envMapIntensity' in mat) mat.envMapIntensity = rule.envMapIntensity;
+      if (rule.neutralTone !== undefined) applyNeutralTone(mat, rule.neutralTone);
     }
     mat.needsUpdate = true;
   }
+}
+
+/**
+ * 近白中性像素压暗：狂野飙车系贴图把银色轮毂/银灰车尾画成近白，
+ * 原 PBR 是全金属低粗糙靠环境反射显银灰；摘除 PBR 贴图后漫反射
+ * 被影棚强光顶成纯白。只压低饱和亮像素，彩色拉花/灯组不受影响。
+ */
+function applyNeutralTone(material, factor) {
+  if (material.userData.nwNeutralTone) return;
+  material.userData.nwNeutralTone = factor;
+  const prev = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prev) prev(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      {
+        vec3 nwC = diffuseColor.rgb;
+        float nwMax = max(nwC.r, max(nwC.g, nwC.b));
+        float nwMin = min(nwC.r, min(nwC.g, nwC.b));
+        float nwSat = nwMax > 0.001 ? (nwMax - nwMin) / nwMax : 0.0;
+        float nwW = smoothstep(0.10, 0.42, nwMax) * (1.0 - smoothstep(0.10, 0.38, nwSat));
+        diffuseColor.rgb = nwC * mix(1.0, ${factor.toFixed(3)}, nwW);
+      }`
+    );
+  };
+  const prevKey = material.customProgramCacheKey?.bind(material);
+  material.customProgramCacheKey = () => `nw-neutral-tone-${factor}|${prevKey ? prevKey() : ''}`;
+  material.needsUpdate = true;
 }
 
 /**
@@ -2095,8 +2125,8 @@ export const GENERIC_GLB_CARS = {
     preciseBounds: true,
     wheelNodePatterns: ['FL', 'FR', 'BL', 'BR'].map((id) => ({ id, patterns: [new RegExp('^bone_wheel_' + id + '_rotation(_\\d+)?$')] })),
     materialTintRules: Object.fromEntries([
-      ['car_Ford_Mustang_RTR_Spec_5-FD_details', { metalness: 0.05, roughness: 0.55 }],
-      ['car_Ford_Mustang_RTR_Spec_5-FD_details_normal', { metalness: 0.05, roughness: 0.55 }],
+      ['car_Ford_Mustang_RTR_Spec_5-FD_details', { metalness: 0.35, roughness: 0.36, color: 0x959595, neutralTone: 0.42 }],
+      ['car_Ford_Mustang_RTR_Spec_5-FD_details_normal', { metalness: 0.35, roughness: 0.36, color: 0x959595, neutralTone: 0.42 }],
       ['car_Ford_Mustang_RTR_Spec_5-FD_carpaint', { metalness: 0.15, roughness: 0.35 }],
       ['car_Ford_Mustang_RTR_Spec_5-FD_carpaint_02', { metalness: 0.1, roughness: 0.5 }],
       ['car_Ford_Mustang_RTR_Spec_5-FD_stripes', { metalness: 0.1, roughness: 0.5 }],
@@ -2108,7 +2138,7 @@ export const GENERIC_GLB_CARS = {
       ['shared_calipers_01', { metalness: 0.3, roughness: 0.5 }],
       ['shared_licenseplate', { metalness: 0.0, roughness: 0.6 }],
       ['shared_underside_chassis', { metalness: 0.1, roughness: 0.85 }],
-    ].map(([name, rule]) => [name, { stripPbrMaps: true, specularIntensity: 0.5, envMapIntensity: 0.65, ...rule }])),
+    ].map(([name, rule]) => [name, { stripPbrMaps: true, specularIntensity: 0.25, envMapIntensity: 0.45, ...rule }])),
     colorScaleRules: { shared_tires_racing: 0.3 },
     doubleSideMaterials: [
       'car_Ford_Mustang_RTR_Spec_5-FD_details',

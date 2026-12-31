@@ -22,8 +22,8 @@ import {
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
   attachMeshoptDecoder, modelUrlWithCacheVersion,
-} from './car-3d-glb-loader.js?v=45';
-import { Car3DCustomizer } from './car-3d-paint.js?v=21';
+} from './car-3d-glb-loader.js?v=46';
+import { Car3DCustomizer } from './car-3d-paint.js?v=22';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -80,7 +80,7 @@ const CAR_SPECS_3D = {
   'mclaren-w1': { topSpeed: 350, engine: 'v8', gears: 8 },
   'ferrari-fxxk-real': { topSpeed: 350, engine: 'v12', gears: 7 },
   'nilu27': { topSpeed: 400, engine: 'v12', gears: 7 },
-  'jesko-sadairs-spear': { topSpeed: 360, engine: 'v8', gears: 9 },
+  'jesko-sadairs-spear': { topSpeed: 480, engine: 'v8', gears: 9 },
   'devel-sixteen': { topSpeed: 560, engine: 'v16', gears: 8 },
   'lamborghini-fenomeno': { topSpeed: 350, engine: 'v12', gears: 8 },
   'bugatti-tourbillon': { topSpeed: 445, engine: 'v16', gears: 8 },
@@ -109,7 +109,7 @@ const CAR_SPECS_3D = {
   'lamborghini-revuelto': { topSpeed: 350, engine: 'v12', gears: 8 },
   'czinger-21c': { topSpeed: 408, engine: 'v8', gears: 7 },
   'rimac-nevera': { topSpeed: 412, engine: 'electric', gears: 1 },
-  'bugatti-bolide': { topSpeed: 380, engine: 'v16', gears: 7 },
+  'bugatti-bolide': { topSpeed: 400, engine: 'v16', gears: 7 },
   'ssc-tuatara': { topSpeed: 474, engine: 'v8', gears: 7 },
 };
 for (const id of Object.keys(GENERIC_GLB_CARS)) GLB_LOADERS[id] = (m) => loadGenericGlbModel(m, id);

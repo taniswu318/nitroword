@@ -29,8 +29,8 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=45';
-import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=21';
+} from './car-3d-glb-loader.js?v=46';
+import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=22';
 
 const BASE_STUDIO_LIGHTING = {
   exposure: 1.16,
@@ -319,7 +319,7 @@ export const SHOWROOM_MODELS = {
     atmosphere: { neonColor: 0xf8fafc, sideFillColor: 0xe2e8f0, flameOuter: [124, 125, 126], flameMid: [248, 250, 252], flameCore: [248, 250, 252] },
   },
   'jesko-sadairs-spear': {
-    id: 'jesko-sadairs-spear', code: 'KOENIGSEGG JESKO SADAIR\'S SPEAR // 3D', rarityLabel: '传奇 · 极速 360 km/h',
+    id: 'jesko-sadairs-spear', code: 'KOENIGSEGG JESKO SADAIR\'S SPEAR // 3D', rarityLabel: '传奇 · 极速约 480 km/h',
     name: '柯尼塞格 Jesko Sadair\'s Spear', accentHex: '#d97706', hint: '拖拽 360° 环视柯尼塞格 Jesko Sadair\'s Spear · 滚轮缩放检视细节',
     defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
     spoilerLockReason: '原厂尾翼一体成型',
@@ -523,7 +523,7 @@ export const SHOWROOM_MODELS = {
     atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
   },
   'bugatti-bolide': {
-    id: 'bugatti-bolide', code: 'BUGATTI BOLIDE // 3D', rarityLabel: '传奇 · 极速 380 km/h',
+    id: 'bugatti-bolide', code: 'BUGATTI BOLIDE // 3D', rarityLabel: '传奇 · 极速 400+ km/h',
     name: '布加迪 Bolide', accentHex: '#2563eb', hint: '拖拽 360° 环视布加迪 Bolide · 滚轮缩放检视细节',
     defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
     spoilerLockReason: '原厂尾翼一体成型',

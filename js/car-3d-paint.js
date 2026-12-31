@@ -201,7 +201,7 @@ export const MODEL_PAINT_3D = {
   'ferrari-499p': { materials: ['Vehicle_Exterior_mm_ext'], mode: 'hue-shift', baseHue: 0.0, note: '涂装以色相偏移保留勒芒拉花，点「原厂」恢复' },
   'rimac-nevera-r': { materials: ['neveraRimac_NeveraR_2025Paint_Material1'], mode: 'tint-map', colorScale: 1.18 },
   // Mustang RTR：纯色原厂深灰；皮肤按钮换 livery01 贴图（同几何双皮肤）
-  'ford-mustang-rtr': { materials: ['car_Ford_Mustang_RTR_Spec_5-FD_carpaint'], mode: 'replace', finish: { roughness: 0.3, envMapIntensity: 0.5 }, note: '涂装条可切换 RTR拉花 皮肤，点「原厂」恢复纯色' },
+  'ford-mustang-rtr': { materials: ['car_Ford_Mustang_RTR_Spec_5-FD_carpaint'], mode: 'replace', finish: { roughness: 0.3, envMapIntensity: 0.5 }, skinFinish: { color: 0xc8c8c8, metalness: 0.18, roughness: 0.42, envMapIntensity: 0.35, neutralTone: 0.45 }, note: '涂装条可切换 RTR拉花 皮肤，点「原厂」恢复纯色' },
   /* 2026-12-31 新 10 辆（洋红探针实测；此前漏登记导致全部改不了色） */
   // RX-7 ext 是黑色车身贴图，乘色染不动，涂装时摘贴图纯色上漆，原厂恢复贴图
   'mazda-rx7': { materials: ['Vehicle_Exterior_mm_ext'], mode: 'replace', stripMap: true, finish: { roughness: 0.34 } },
@@ -409,6 +409,35 @@ function installFlow(material) {
 function setFlow(material, on) {
   const uniforms = installFlow(material);
   uniforms.uFlowOn.value = on ? 1 : 0;
+}
+
+const neutralToneUniforms = new WeakMap();
+function setNeutralTone(material, factor) {
+  let uniforms = neutralToneUniforms.get(material);
+  if (!uniforms) {
+    uniforms = { uNeutralTone: { value: 0 } };
+    neutralToneUniforms.set(material, uniforms);
+    const prevOnBeforeCompile = material.onBeforeCompile;
+    material.onBeforeCompile = (shader, renderer) => {
+      if (prevOnBeforeCompile) prevOnBeforeCompile(shader, renderer);
+      Object.assign(shader.uniforms, uniforms);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uNeutralTone;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          if (uNeutralTone > 0.001) {
+            vec3 nwC = diffuseColor.rgb;
+            float nwMax = max(nwC.r, max(nwC.g, nwC.b));
+            float nwMin = min(nwC.r, min(nwC.g, nwC.b));
+            float nwSat = nwMax > 0.001 ? (nwMax - nwMin) / nwMax : 0.0;
+            float nwW = smoothstep(0.10, 0.42, nwMax) * (1.0 - smoothstep(0.10, 0.38, nwSat));
+            diffuseColor.rgb = nwC * mix(1.0, uNeutralTone, nwW);
+          }`);
+    };
+    const prevKey = material.customProgramCacheKey?.bind(material);
+    material.customProgramCacheKey = () => `nw-neutral-tone-paint|${prevKey ? prevKey() : ''}`;
+    material.needsUpdate = true;
+  }
+  uniforms.uNeutralTone.value = factor || 0;
 }
 
 function setHueShift(material, shift, satScale, lightScale) {
@@ -653,6 +682,7 @@ export class Car3DCustomizer {
     const cfg = MODEL_PAINT_3D[this.modelId];
     if (!cfg || !this.paintMaterials.length) return;
     const skin = (MODEL_SKINS[this.modelId] || []).find((s) => s.id === this.paintId);
+    for (const mat of this.paintMaterials) setNeutralTone(mat, skin ? (cfg.skinFinish?.neutralTone || 0) : 0);
     this._applySkinVisibility(skin);
     this._applySkinDecal(skin);
     if (skin) {
@@ -662,7 +692,11 @@ export class Car3DCustomizer {
         if (hueUniforms.has(mat)) setHueShift(mat, 0, 1, 1);
         if (skin.materials.includes(mat.name)) {
           mat.map = loadSkinTexture(skin, mat.name);
-          if (mat.color) mat.color.setHex(0xffffff);
+          const sf = cfg.skinFinish || {};
+          if (mat.color) mat.color.setHex(sf.color ?? 0xffffff);
+          if (sf.metalness !== undefined && mat.metalness !== undefined) mat.metalness = sf.metalness;
+          if (sf.roughness !== undefined && mat.roughness !== undefined) mat.roughness = sf.roughness;
+          if (sf.envMapIntensity !== undefined && mat.envMapIntensity !== undefined) mat.envMapIntensity = sf.envMapIntensity;
           mat.needsUpdate = true;
         }
       }
