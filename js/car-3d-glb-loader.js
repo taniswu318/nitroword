@@ -19,9 +19,14 @@ const DEFAULT_TARGET_LENGTH = 4.72;
 // 模型 URL 带缓存版本，避免浏览器继续用覆盖前的旧模型缓存；
 // 今后再批量覆盖模型文件时递增此版本即可。
 export const MODEL_CACHE_VERSION = 'meshopt-hq1';
+// 单车模型覆盖更新时只递增该车缓存号，避免全车队重新下载。
+// RTR uvfix2：从 livery01 原几何重建，修复拉花 UV 拖影（旧版减面 weld 损坏 UV 接缝）。
+const MODEL_CACHE_OVERRIDES = { 'ford_mustang_rtr_spec_5-fd.glb': 'rtr-uvfix2' };
 export function modelUrlWithCacheVersion(url) {
   if (!url || !/\.glb($|\?)/i.test(url) || /[?&]v=/.test(url)) return url;
-  return `${url}${url.includes('?') ? '&' : '?'}v=${MODEL_CACHE_VERSION}`;
+  const file = url.split('/').pop().split('?')[0];
+  const v = MODEL_CACHE_OVERRIDES[file] || MODEL_CACHE_VERSION;
+  return `${url}${url.includes('?') ? '&' : '?'}v=${v}`;
 }
 
 // meshopt 解码器（29KB）单例懒加载：所有 GLB 统一启用，

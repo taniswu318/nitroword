@@ -22,7 +22,7 @@ import {
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
   attachMeshoptDecoder, modelUrlWithCacheVersion,
-} from './car-3d-glb-loader.js?v=46';
+} from './car-3d-glb-loader.js?v=47';
 import { Car3DCustomizer } from './car-3d-paint.js?v=22';
 
 const GLB_LOADERS = {
