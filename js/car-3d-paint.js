@@ -352,15 +352,19 @@ const flowUniforms = new WeakMap();
 function installFlow(material) {
   let uniforms = flowUniforms.get(material);
   if (uniforms) return uniforms;
-  uniforms = { uFlowOn: { value: 0 }, uFlowTime: { value: 0 } };
+  uniforms = { uFlowOn: { value: 0 }, uFlowTime: { value: 0 }, uFlowOrigin: { value: new THREE.Vector3() } };
   flowUniforms.set(material, uniforms);
   const prevOnBeforeCompile = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevOnBeforeCompile) prevOnBeforeCompile(shader, renderer);
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vNwFlowPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvNwFlowPos = (modelMatrix * vec4(position, 0.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nuniform vec3 uFlowOrigin;\nvarying vec3 vNwFlowPos;')
+      // w 必须为 1：meshopt 量化（KHR_mesh_quantization）把每块面板的
+      // 反量化偏移放在节点 translation 里，w=0 会丢掉平移，导致每块
+      // 面板各自从局部原点起算渐变、流光碎成一块一块。减去车身原点
+      // 让坐标系锚定车身，赛道横移/前进不改变色带相位。
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvNwFlowPos = (modelMatrix * vec4(position, 1.0)).xyz - uFlowOrigin;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform float uFlowOn;
@@ -757,9 +761,13 @@ export class Car3DCustomizer {
   /** 每帧调用：驱动渐变涂装变色与彩虹尾焰旋色。t 为累计秒数。 */
   update(t) {
     if (this.paintId === 'flow-light') {
+      const origin = this.carRoot?.getWorldPosition(this._flowOrigin || (this._flowOrigin = new THREE.Vector3()));
       for (const mat of this.paintMaterials) {
         const u = flowUniforms.get(mat);
-        if (u) u.uFlowTime.value = t;
+        if (u) {
+          u.uFlowTime.value = t;
+          if (origin) u.uFlowOrigin.value.copy(origin);
+        }
       }
     }
     const paintDef = PAINT_3D[this.paintId];
