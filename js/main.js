@@ -644,6 +644,18 @@ function init() {
     });
   });
 
+  const syncRenderScale = () => {
+    const cur = store.settings.renderScale || 'balanced';
+    document.querySelectorAll('#set-render-scale button').forEach((b) => b.classList.toggle('active', b.dataset.scale === cur));
+  };
+  syncRenderScale();
+  document.querySelectorAll('#set-render-scale button').forEach((b) => b.addEventListener('click', () => {
+    store.setSetting('renderScale', b.dataset.scale); syncRenderScale(); toast('渲染分辨率已切换，下一场生效');
+  }));
+  $('#btn-settings')?.addEventListener('click', () => { syncRenderScale(); $('#settings-modal').classList.remove('hidden'); });
+  $('#btn-settings-close')?.addEventListener('click', () => $('#settings-modal').classList.add('hidden'));
+  $('#settings-modal')?.addEventListener('click', (e) => { if (e.target.id === 'settings-modal') e.target.classList.add('hidden'); });
+
   document.addEventListener('pointerdown', () => { audio.resume(); }, { once: true });
 
   dom.btnChampionship.addEventListener('click', () => {
@@ -1342,7 +1354,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=56'),
+    import('./race-3d.js?v=57'),
     // 与加载器同一缓存版本 URL；no-cache 校验，避免预加载把覆盖前的旧模型钉进缓存
     file ? fetch(`${file}?v=${file.includes('ford_mustang_rtr_spec_5-fd') ? 'rtr-uvfix2' : 'meshopt-hq1'}`, { cache: 'no-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
@@ -1407,7 +1419,7 @@ function syncCar3DDisplay({ burst = false } = {}) {
   }
   if (car3dDisplayModule) { mount(car3dDisplayModule); return; }
   if (!car3dDisplayPromise) {
-    car3dDisplayPromise = import('./car-3d-display.js?v=8')
+    car3dDisplayPromise = import('./car-3d-display.js?v=9')
       .then((mod) => { car3dDisplayModule = mod; return mod; })
       .catch((err) => {
         console.warn('3D 座驾展示模块加载失败:', err);
@@ -1710,7 +1722,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=56');
+    const { Race3D } = await import('./race-3d.js?v=57');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2763,7 +2775,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=63')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=64')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

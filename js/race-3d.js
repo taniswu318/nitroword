@@ -53,7 +53,8 @@ const RAMP_INTERVAL = [420, 600];
 // 偶尔收油巡航制造拉锯；橡皮筋只做软约束：甩太远时收油等玩家追近，
 // 落太远时深踩追回，避免对手消失或永远追不上。
 // 实例在视线外回收重生（前方雾外 / 身后），让玩家觉得一直有其他车在开。
-const RIVAL_SPEED_FRACS = [1.04, 1.10, 1.16];
+function renderScaleCap(){try{const v=JSON.parse(localStorage.getItem('nitroword.v1.profile')||'{}')?.settings?.renderScale;return v==='smooth'?1:v==='high'?2:1.5;}catch{return 1.5;}}
+const RIVAL_SPEED_FRACS = [0.98, 1.03, 1.08];
 
 /**
  * 各座驾真实极速（km/h）与动力形式——连对速度阶梯按极速比例缩放。
@@ -905,7 +906,7 @@ export class Race3D {
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.dom.canvas, antialias: true, powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderScaleCap()));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1216,8 +1217,8 @@ export class Race3D {
         // AI 驾驶员：自身极速、车手水平（决定敢踩到极速的几成）、
         // 攻击性（深踩油门的概率）、当前油门目标与状态计时。
         topSpeed: rivalTop,
-        skill: 0.9 + Math.random() * 0.09,
-        aggression: 0.35 + Math.random() * 0.5,
+        skill: 0.76 + Math.random() * 0.1,
+        aggression: 0.15 + Math.random() * 0.35,
         targetSpeed: this.cruiseSpeed * fracs[i],
         throttleTimer: 1 + Math.random() * 2,
         mode: 'cruise',
@@ -1238,35 +1239,35 @@ export class Race3D {
     const push = () => {
       // 深踩：目标逼近自身极速（88%~99% 的可用上限），
       // 但至少比玩家快一截，抛离感明确；慢车则顶着自身极速跑。
-      const deep = cap * (0.88 + Math.random() * 0.11);
-      return ['push', Math.min(cap, Math.max(deep, player + 30 + Math.random() * 45)),
+      const deep = cap * (0.7 + Math.random() * 0.16);
+      return ['push', Math.min(cap, Math.max(deep, player + 10 + Math.random() * 22)),
         4.5 + Math.random() * 4];
     };
     if (z > 6) {
       // 身后追赶：多数时候踩油门追超，偶尔巡航喘息
-      if (roll < 0.55 + r.aggression * 0.35) return push();
-      return ['chase', Math.min(cap, Math.max(player + 18 + Math.random() * 30, cruise * 1.12)),
+      if (roll < 0.35 + r.aggression * 0.3) return push();
+      return ['chase', Math.min(cap, Math.max(player + 8 + Math.random() * 18, cruise * 1.04)),
         2.5 + Math.random() * 3];
     }
-    if (z < -165) {
+    if (z < -115) {
       // 前方甩太远：橡皮筋收油等玩家（偶尔仍任性深踩，靠回收兜底）
-      if (roll < (r.ownSpeed < cap * 0.8 ? 0.38 : 0.15)) return push();
-      return ['lift', Math.min(cap, Math.max(cruise * 0.96, player * 0.9)),
+      if (roll < 0.08) return push();
+      return ['lift', Math.min(cap, Math.max(cruise * 0.92, player * 0.86)),
         3 + Math.random() * 3];
     }
     if (z < -55) {
       // 前方中距离：最容易继续加速抛离，偶尔收油让玩家看到希望
-      if (roll < 0.45 + r.aggression * 0.4) return push();
+      if (roll < 0.22 + r.aggression * 0.3) return push();
       if (roll < 0.82) {
-        return ['cruise', Math.min(cap, Math.max(player + 8 + Math.random() * 22, cruise * 1.06)),
+        return ['cruise', Math.min(cap, Math.max(player + 2 + Math.random() * 14, cruise * 1.0)),
           2.5 + Math.random() * 3.5];
       }
       return ['lift', Math.min(cap, Math.max(cruise * 1.0, player * 0.94)), 2 + Math.random() * 2.5];
     }
     // 并排 / 近距离缠斗：贴着玩家速度拉锯，时而抢先时而被反超
-    if (roll < 0.4 + r.aggression * 0.35) return push();
+    if (roll < 0.2 + r.aggression * 0.3) return push();
     if (roll < 0.8) {
-      return ['battle', Math.min(cap, player + (Math.random() * 36 - 10)), 2 + Math.random() * 3];
+      return ['battle', Math.min(cap, player + (Math.random() * 26 - 14)), 2 + Math.random() * 3];
     }
     return ['lift', Math.min(cap, Math.max(cruise * 1.02, player * 0.92)), 1.8 + Math.random() * 2.2];
   }

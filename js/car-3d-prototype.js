@@ -2245,7 +2245,7 @@ export class HypercarGarage3D {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, (()=>{try{const v=JSON.parse(localStorage.getItem('nitroword.v1.profile')||'{}')?.settings?.renderScale;return v==='smooth'?1:v==='high'?2:1.5;}catch{return 1.5;}})()));
     this.renderer.setSize(width, height);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

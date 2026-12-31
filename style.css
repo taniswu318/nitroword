@@ -3721,3 +3721,11 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 }
 .car-card-art.has-blueprint .car-card-rank,
 .car-card-art.has-blueprint .car-card-flag { bottom: 32px; }
+
+.settings-modal-list{flex-direction:column;gap:14px;margin:14px 0}
+.settings-row{margin:16px 0}
+.settings-label{display:block;margin-bottom:8px;font-weight:700}
+.seg-group{display:flex;gap:8px}
+.seg-group button{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:inherit;cursor:pointer}
+.seg-group button.active{background:#0ea5e9;border-color:#38bdf8;color:#fff;font-weight:700}
+.settings-actions{margin:16px 0;flex-wrap:wrap}

@@ -18,7 +18,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=59">
+  <link rel="stylesheet" href="./style.css?v=60">
 </head>
 <body>
 <div id="app">
@@ -117,9 +117,7 @@
 
       <footer class="title-footer">
         <div class="settings">
-          <label><input type="checkbox" id="set-sound" checked><span>音效</span></label>
-          <label><input type="checkbox" id="set-voice" checked><span>英文发音</span></label>
-          <label><input type="checkbox" id="set-motion" checked><span>动效强度</span></label>
+          <button type="button" class="ghost-btn" id="btn-settings">⚙️ 设置</button>
         </div>
         <div class="footer-telemetry" aria-label="出战座驾与行驶简报">
           <span class="ft-chip ft-car"><em class="ft-key">出战座驾</em><strong id="footer-car-name">双擎烈焰</strong></span>
@@ -128,16 +126,9 @@
           <span class="ft-sep" aria-hidden="true"></span>
           <span class="ft-chip"><em class="ft-key">累计答题</em><strong id="footer-answered">0 词</strong></span>
         </div>
-        <div class="footer-actions">
-          <button type="button" class="ghost-btn cloud-btn" id="btn-cloud-sync">
-            <span class="cloud-dot off" id="cloud-status-dot" aria-hidden="true"></span>
-            <span id="cloud-status-text">云端存档 · 未开启</span>
-          </button>
-          <button type="button" class="ghost-btn danger-btn" id="btn-reset-data">🗑 清除统计数据</button>
-        </div>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2027.01.01-01:53:46</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2027.01.01-02:07:31</div>
   </section>
 
   <!-- ==================== 3D 极速模式 ==================== -->
@@ -364,6 +355,38 @@
       </div>
     </div>
   </section>
+
+  <!-- ==================== 设置窗口 ==================== -->
+  <div class="modal-backdrop hidden" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card settings-modal">
+      <div class="modal-badge">⚙️ 设置</div>
+      <h3 id="settings-modal-title">游戏设置</h3>
+      <div class="settings settings-modal-list">
+        <label><input type="checkbox" id="set-sound" checked><span>音效</span></label>
+        <label><input type="checkbox" id="set-voice" checked><span>英文发音</span></label>
+        <label><input type="checkbox" id="set-motion" checked><span>动效强度</span></label>
+      </div>
+      <div class="settings-row">
+        <span class="settings-label">渲染分辨率</span>
+        <div class="seg-group" id="set-render-scale" role="group" aria-label="渲染分辨率">
+          <button type="button" data-scale="smooth">流畅</button>
+          <button type="button" data-scale="balanced">均衡</button>
+          <button type="button" data-scale="high">高清</button>
+        </div>
+        <p class="modal-note">卡顿时选「流畅」：降低 3D 渲染像素，帧率优先；「高清」最清晰但更吃性能。切换后下一场/展厅生效。</p>
+      </div>
+      <div class="footer-actions settings-actions">
+        <button type="button" class="ghost-btn cloud-btn" id="btn-cloud-sync">
+          <span class="cloud-dot off" id="cloud-status-dot" aria-hidden="true"></span>
+          <span id="cloud-status-text">云端存档 · 未开启</span>
+        </button>
+        <button type="button" class="ghost-btn danger-btn" id="btn-reset-data">🗑 清除统计数据</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="primary-btn" id="btn-settings-close">完成</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== 清除数据二次确认弹窗 ==================== -->
   <div class="modal-backdrop hidden" id="reset-modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
@@ -630,6 +653,6 @@
   window.addEventListener('pageshow', () => checkNow());
 })();
 </script>
-<script type="module" src="./js/main.js?v=124"></script>
+<script type="module" src="./js/main.js?v=125"></script>
 </body>
 </html>

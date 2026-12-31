@@ -734,7 +734,7 @@ export const DEFAULT_PROFILE = () => ({
   },
   carCustom: {},           // { [carId]: { paint, flame, paints:[], flames:[] } } 每车独立涂装/尾焰
   wrongPool: [],           // { id, dueAt, misses }
-  settings: { sound: true, voice: true, motion: true },
+  settings: { sound: true, voice: true, motion: true, renderScale: 'balanced' },
 });
 
 /**
@@ -1159,7 +1159,7 @@ export class Store {
   /* -------------------------- 设置 -------------------------- */
 
   setSetting(key, value) {
-    this.data.settings[key] = !!value;
+    this.data.settings[key] = typeof value === 'boolean' ? value : value;
     this.save();
     return this.data.settings[key];
   }

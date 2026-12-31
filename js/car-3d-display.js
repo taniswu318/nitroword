@@ -227,7 +227,7 @@ function resizeRenderer() {
   const w = state.wrap.clientWidth;
   const h = state.wrap.clientHeight;
   if (w < 8 || h < 8) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const dpr = Math.min(window.devicePixelRatio || 1, (()=>{try{const v=JSON.parse(localStorage.getItem('nitroword.v1.profile')||'{}')?.settings?.renderScale;return v==='smooth'?1:v==='high'?2:1.5;}catch{return 1.5;}})());
   const scale = Math.min(dpr, MAX_BACKING_W / w, MAX_BACKING_H / h);
   state.renderer.setPixelRatio(Math.max(0.5, scale));
   state.renderer.setSize(w, h);
