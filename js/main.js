@@ -229,7 +229,7 @@ const S = {
   recentEndlessIds: [],
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
-  garageView: 'hub',   // hub | car | paint | spoiler | wheels | flame | showroom3d
+  garageView: 'hub',   // hub | car | paint | flame | showroom3d（spoiler/wheels 已下架，存档字段保留）
   showroom3dModel: 'nio-ep9', // SHOWROOM_MODELS 的 modelId（41 款真实车型）
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
@@ -652,7 +652,6 @@ function init() {
     requestStart('championship', S.selectedStage);
   });
   $('#btn-endless').addEventListener('click', () => requestStart('endless'));
-  initModeChoiceDialog();
   const btnRace3d = $('#btn-race3d');
   if (btnRace3d) btnRace3d.addEventListener('click', () => startRace3DEndless());
   // 主页空闲时后台预加载 3D 引擎 + 当前座驾模型（首次进 3D 不再等模型加载）
@@ -1269,7 +1268,6 @@ const CAR_3D_MODELS = {
   'ford-mustang-rtr': { topSpeed: 300, modelId: 'ford-mustang-rtr', credit: 'Ford Mustang RTR Spec 5-FD 模型：bluspycrab（Sketchfab）· CC-BY 4.0' },
 };
 
-let pendingStart = null; // { mode, stage } 等待 2D/3D 选择
 let race3dInstance = null;
 
 const CAR_3D_MODEL_FILES = {
@@ -1327,7 +1325,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=44'),
+    import('./race-3d.js?v=45'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1344,60 +1342,13 @@ function equippedCar3D() {
   return model ? { car, ...model } : null;
 }
 
-/** 进入关卡/无尽的统一入口：有 3D 模型先提问，没有直接 2D。 */
+/** 进入关卡/无尽的统一入口：直达 3D（2D 引擎保留但不再有入口）。 */
 function requestStart(mode, stage) {
   if (mode === 'championship' && !getWordsByStage(stage).length) {
     toast(`第 ${stage} 关词库尚未开放`);
     return;
   }
-  const car3d = equippedCar3D();
-  if (!car3d) {
-    if (mode === 'championship') startChampionship(stage);
-    else startEndless();
-    return;
-  }
-  pendingStart = { mode, stage };
-  const modal = $('#mode-choice-modal');
-  const meta = mode === 'championship' ? getStageMeta(stage) : null;
-  $('#mode-choice-title').textContent = mode === 'championship'
-    ? `第 ${stage} 关 · ${meta.title}` : '无尽测速台';
-  $('#mode-choice-desc').innerHTML =
-    `当前座驾 <strong>${car3d.car.name}</strong> 有 3D 模型，这局用哪种赛道？<br>题目、奖励和存档进度两种都一样。`;
-  let last = '3d';
-  try { last = localStorage.getItem('nitroword.race3d.lastChoice') || '3d'; } catch { /* ignore */ }
-  $('#btn-mode-2d').classList.toggle('is-last', last === '2d');
-  $('#btn-mode-3d').classList.toggle('is-last', last === '3d');
-  modal.classList.remove('hidden');
-  (last === '2d' ? $('#btn-mode-2d') : $('#btn-mode-3d')).focus();
-}
-
-function closeModeChoice() {
-  pendingStart = null;
-  $('#mode-choice-modal').classList.add('hidden');
-}
-
-function initModeChoiceDialog() {
-  const modal = $('#mode-choice-modal');
-  if (!modal) return;
-  const choose = (kind) => {
-    if (!pendingStart) return;
-    const { mode, stage } = pendingStart;
-    try { localStorage.setItem('nitroword.race3d.lastChoice', kind); } catch { /* ignore */ }
-    closeModeChoice();
-    if (kind === '3d') startRace3D(mode, stage);
-    else if (mode === 'championship') startChampionship(stage);
-    else startEndless();
-  };
-  $('#btn-mode-2d').addEventListener('click', () => choose('2d'));
-  $('#btn-mode-3d').addEventListener('click', () => choose('3d'));
-  $('#btn-mode-cancel').addEventListener('click', closeModeChoice);
-  modal.addEventListener('click', (e) => { if (e.target === modal) closeModeChoice(); });
-  document.addEventListener('keydown', (e) => {
-    if (modal.classList.contains('hidden')) return;
-    if (e.key === 'Escape') closeModeChoice();
-    if (e.key === '2') choose('2d');
-    if (e.key === '3') choose('3d');
-  });
+  startRace3D(mode, stage);
 }
 
 /**
@@ -1630,7 +1581,7 @@ function renderRace3DPreload(session, car3d, firstItem, onCancel) {
         <div class="r3d-loading" id="r3d-loading">
           <div class="r3d-loading-inner">
             <div class="r3d-loading-title">🏎️ ${escapeHtml(session.title || '3D 极速模式')}</div>
-            <div class="r3d-loading-sub" id="r3d-loading-sub">赛道加载中，正在把${escapeHtml(car3d.car.name)}开上赛道…先看看第一个单词 👀</div>
+            <div class="r3d-loading-sub" id="r3d-loading-sub">赛道加载中，正在把${escapeHtml(car3d.car.name)}开上赛道，资源齐了马上发车…</div>
             <div class="r3d-loading-bar"><div id="r3d-loading-fill"></div></div>
           </div>
         </div>
@@ -1648,16 +1599,11 @@ function renderRace3DPreload(session, car3d, firstItem, onCancel) {
  *   没解锁模型车也能玩（默认试驾 Zonda R），有模型车则用自己的座驾。
  */
 async function startRace3D(mode, stage, opts = {}) {
-  const car3d = equippedCar3D() || (opts.trialEndless ? {
+  const car3d = equippedCar3D() || {
     car: { name: '帕加尼 Zonda R（试驾）' },
     modelId: 'pagani-zonda-r',
     credit: CAR_3D_MODELS['pagani-zonda-r'].credit,
-  } : null);
-  if (!car3d) { // 理论上不会发生，兜底回 2D
-    if (mode === 'championship') startChampionship(stage);
-    else startEndless();
-    return;
-  }
+  };
   audio.stopMusic();
   // 同步段（仍在点击手势内）：备局、预抽首题、先把首题面板渲染出来，
   // 再真发音解锁 iOS TTS——看到词的同时听到词，不再是点击后凭空出声。
@@ -1668,23 +1614,20 @@ async function startRace3D(mode, stage, opts = {}) {
   S.stage = stage || S.stage;
   const session = createRace3DSession(mode, stage);
   if (opts.trialEndless) session.title = '🏎️ 3D 无尽模式';
-  const firstItem = session.primeFirstQuestion();
   let loadCancelled = false;
   showScreen('race3d');
-  renderRace3DPreload(session, car3d, firstItem, () => {
+  // 加载门：资源（引擎/赛车/景物/词库）全部就绪前不显示题目、不发音、不答题。
+  // 首题发音可能被 iOS 手势链丢弃，已接受（点 🔊 可重听）。
+  renderRace3DPreload(session, car3d, null, () => {
     loadCancelled = true;
     showScreen('title');
   });
-  if (firstItem && !firstItem._preSpoken) {
-    firstItem._preSpoken = true;
-    audio.speakNow(firstItem.word.en);
-  }
   if (mode === 'endless' && !isExtendedVocabLoaded()) {
     await loadExtendedVocab();
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=44');
+    const { Race3D } = await import('./race-3d.js?v=45');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -1705,19 +1648,28 @@ async function startRace3D(mode, stage, opts = {}) {
         S.selectedZone = Math.ceil(next / 10);
         requestStart('championship', next);
       },
-      onFallback2D: () => {
-        race3dInstance = null;
-        if (mode === 'championship') startChampionship(stage);
-        else startEndless();
-      },
     });
     const ok = await race3dInstance.init();
     if (!ok) race3dInstance = null;
   } catch (err) {
     console.error('[Race3D] load failed', err);
-    toast('3D 赛道加载失败，已切回 2D 模式');
-    if (mode === 'championship') startChampionship(stage);
-    else startEndless();
+    if (loadCancelled) return;
+    const sub = $('#r3d-loading-sub');
+    if (sub) sub.textContent = '3D 赛道加载失败，检查网络后重试。';
+    const inner = document.querySelector('.r3d-loading-inner');
+    if (inner && !inner.querySelector('[data-r3d-retry]')) {
+      const retry = document.createElement('button');
+      retry.className = 'primary-btn r3d-back-btn';
+      retry.dataset.r3dRetry = '1';
+      retry.textContent = '重新加载';
+      retry.addEventListener('click', () => startRace3D(mode, stage, opts));
+      inner.appendChild(retry);
+      const back = document.createElement('button');
+      back.className = 'ghost-btn r3d-back-btn';
+      back.textContent = '返回主控台';
+      back.addEventListener('click', () => showScreen('title'));
+      inner.appendChild(back);
+    }
   }
 }
 
@@ -2508,8 +2460,6 @@ const GARAGE_CATEGORIES = [
   { id: 'car',        en: 'CARS',        name: '传奇座驾',    icon: '🏎️', hint: '点击已拥有座驾立即出战；点击未解锁座驾仅展台预览，点「购买」按钮消耗 EP 解锁' },
   { id: 'showroom3d', en: '3D SHOWROOM', name: '3D 殿堂展厅', icon: '💎', isShowroom3D: true, hint: '360° 自由拖拽检视合金车模清漆光影、双层鹅颈尾翼与动态氮气尾焰' },
   { id: 'paint',      en: 'PAINT',       name: '涂装配色',    icon: '🎨', hint: '点击卡片实时预览金属漆反光质感，装车后 3D 展厅与 3D 赛道同步换装；EP 足够时点「购买」按钮解锁装车' },
-  { id: 'spoiler',    en: 'SPOILER',     name: '尾翼套件',    icon: '🪽', hint: '点击卡片预览碳纤鹅颈翼与赛博光刃；EP 足够时点「购买」按钮解锁装车' },
-  { id: 'wheels',     en: 'WHEELS',      name: '轮毂样式',    icon: '🛞', hint: '点击卡片预览锻造轮毂与磁能光环；EP 足够时点「购买」按钮解锁装车' },
   { id: 'flame',      en: 'NITRO FLAME', name: '氮气尾焰',    icon: '🔥', hint: '点击卡片预览喷焰色彩与音爆特效，装车后 3D 展厅与 3D 赛道尾焰同步变色；EP 足够时点「购买」按钮解锁装车' },
 ];
 

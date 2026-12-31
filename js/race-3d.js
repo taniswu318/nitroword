@@ -782,7 +782,7 @@ export class Race3D {
   /**
    * @param {HTMLElement} container #screen-race3d 内的挂载点
    * @param {object} ctx { store, audio, makeQuestion, session, car:{name,modelId,credit},
-   *                       onExit, onRetry, onNextStage, onFallback2D }
+   *                       onExit, onRetry, onNextStage }
    */
   constructor(container, ctx) {
     this.container = container;
@@ -889,14 +889,14 @@ export class Race3D {
       await this.loadCar();
     } catch (err) {
       console.error('[Race3D] init failed', err);
-      this.dom.loadingSub.textContent = '3D 引擎或赛车模型加载失败，可以改玩 2D 模式，进度照样算。';
+      this.dom.loadingSub.textContent = '3D 引擎或赛车模型加载失败，检查网络后重试。';
       this.dom.loadingFill.style.width = '100%';
       const inner = this.dom.loading.querySelector('.r3d-loading-inner');
-      if (typeof this.ctx.onFallback2D === 'function') {
+      if (typeof this.ctx.onRetry === 'function') {
         const fb = document.createElement('button');
         fb.className = 'primary-btn r3d-back-btn';
-        fb.textContent = '改玩 2D 模式';
-        fb.addEventListener('click', () => { this.dispose(); this.ctx.onFallback2D(); });
+        fb.textContent = '重新加载';
+        fb.addEventListener('click', () => { this.dispose(); this.ctx.onRetry(); });
         inner.appendChild(fb);
       }
       const back = document.createElement('button');
@@ -907,13 +907,9 @@ export class Race3D {
       return false;
     }
     this.resetRun();
-    // 景物只靠模型包：等模型加载完再揭晓场景（上限 6 秒，超时先开局后补），
-    // 避免开局赛道两侧空无一物、景物中途弹出。首题面板已预渲染不受影响。
+    // 加载门：景物模型全部加载完才揭晓场景并出首题（不再超时先开局后补）。
     this.dom.loadingFill.style.width = '92%';
-    await Promise.race([
-      this.loadSceneryModels(),
-      new Promise((r) => setTimeout(r, 6000)),
-    ]);
+    await this.loadSceneryModels();
     if (this.disposed) return false;
     this.dom.loading.classList.add('hidden');
     this.showBanner(`🏁 ${this.theme.name}`, 'ramp');
@@ -1286,6 +1282,7 @@ export class Race3D {
     this.carY = 0;
     this.skidTime = 0;
     this.nitroTime = 0;
+    this.finishSprint = 0;
     this.flight = null;
     this.rampPending = 0;
     this.rampSideNext = 1;
@@ -1474,8 +1471,20 @@ export class Race3D {
   finishRun() {
     if (this.finished) return;
     this.finished = true;
-    if (typeof this.ctx.audio.stopRaceEngine === 'function') this.ctx.audio.stopRaceEngine();
     this.inputHeld = true;
+    // 终点冲刺：结算卡出现前氮气全开冲线 1.6 秒（尾焰/速度线/FOV 拉伸）
+    this.finishSprint = 1.6;
+    this.nitroTime = 1.6;
+    this.targetSpeed = this.spec.topSpeed;
+    this.dom.quiz.classList.add('hidden');
+    this.dom.dontKnow.classList.add('hidden');
+    this.showBanner('🏁 冲线冲刺！', 'ramp');
+    if (typeof this.ctx.audio.nitro === 'function') this.ctx.audio.nitro();
+    setTimeout(() => { if (!this.disposed) this.showFinishResult(); }, 1600);
+  }
+
+  showFinishResult() {
+    if (typeof this.ctx.audio.stopRaceEngine === 'function') this.ctx.audio.stopRaceEngine();
     const res = this.ctx.session.finish({
       score: this.score,
       answered: this.answered,
@@ -1647,8 +1656,10 @@ export class Race3D {
     const accel = (this.targetSpeed > this.speed ? 46 : 120) * accelScale;
     this.speed += clamp(this.targetSpeed - this.speed, -accel * dt, accel * dt);
     this.topSpeed = Math.max(this.topSpeed, this.speed);
-    const world = worldSpeedFor(this.speed, this.spec);
-    const speedT = clamp((this.speed - this.cruiseSpeed) / (this.spec.topSpeed - this.cruiseSpeed), 0, 1);
+    if (this.finishSprint > 0) this.finishSprint -= dt;
+    const sprinting = this.finishSprint > 0;
+    const world = worldSpeedFor(this.speed, this.spec) * (sprinting ? 1.45 : 1);
+    const speedT = sprinting ? 1 : clamp((this.speed - this.cruiseSpeed) / (this.spec.topSpeed - this.cruiseSpeed), 0, 1);
     this.speedT = speedT;
 
     // 路面滚动
