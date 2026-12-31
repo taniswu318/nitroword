@@ -2163,7 +2163,26 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   border-left-color: var(--green);
   box-shadow: 0 0 22px rgba(56, 255, 122, 0.18);
 }
-/* 未解锁车卡不再整卡调暗：快照与顶部预览同亮度，锁定靠🔒/按钮区分 */
+/* 狂野飙车式未解锁：整卡覆盖暗层，车与卡背一起变暗；蓝图条/星级等 UI 在暗层之上保持可读 */
+.garage-item-card.car-card.locked::after,
+.garage-item-card.car-card.unlockable::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(2, 6, 16, 0.52), rgba(2, 6, 16, 0.62));
+}
+.garage-item-card.car-card.unlockable::after {
+  background: linear-gradient(180deg, rgba(2, 10, 8, 0.38), rgba(2, 10, 8, 0.48));
+}
+.garage-item-card.car-card.locked.previewing::after {
+  background: linear-gradient(180deg, rgba(2, 6, 16, 0.34), rgba(2, 6, 16, 0.44));
+}
+.garage-item-card.car-card.unlockable .item-buy-btn {
+  position: relative;
+  z-index: 3;
+}
 
 /* 狂野飙车式车卡：3D 快照 + 星级/RANK/等级字母 */
 .garage-item-card.car-card {
@@ -3731,7 +3750,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   padding: 3px 7px; border-radius: 4px; vertical-align: middle; white-space: nowrap;
 }
 
-/* 狂野飙车式锁定：车图保持鲜艳不调暗，底部蓝图进度条表达未解锁 */
+/* 狂野飙车式锁定：整卡暗层（见上方 locked::after）+ 底部蓝图进度条 */
 .car-card-blueprint {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
   height: 24px; display: flex; align-items: center;
