@@ -29,7 +29,7 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=41';
+} from './car-3d-glb-loader.js?v=42';
 import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=19';
 
 const BASE_STUDIO_LIGHTING = {
@@ -2211,12 +2211,12 @@ export class HypercarGarage3D {
     return buildHypercarModel(this.materials);
   }
 
-  _loadGlbModel(modelId) {
+  _loadGlbModel(modelId, variant) {
     if (modelId === 'nio-ep9') return loadNioEp9GlbModel(this.materials);
     if (modelId === 'koenigsegg-jesko-attack') return loadJeskoAttackGlbModel(this.materials);
     if (modelId === 'lego-ferrari-fxxk') return loadLegoFxxkGlbModel(this.materials);
     if (modelId === 'lego-mclaren-senna-gtr') return loadLegoSennaGtrGlbModel(this.materials);
-    if (modelId === 'tesla-cybertruck') return loadTeslaCybertruckGlbModel(this.materials);
+    if (modelId === 'tesla-cybertruck') return loadTeslaCybertruckGlbModel(this.materials, variant === 'meshopt' ? { url: './assets/models/tesla_cybertruck_meshopt.glb', meshopt: true } : {});
     if (modelId === 'lykan-hypersport') return loadLykanHyperSportGlbModel(this.materials);
     if (modelId === 'ford-mustang-gt') return loadFordMustangGtGlbModel(this.materials);
     if (modelId === 'dodge-challenger-demon') return loadDodgeChallengerDemonGlbModel(this.materials);
@@ -2287,12 +2287,12 @@ export class HypercarGarage3D {
     }
   }
 
-  _activateCachedModel(targetId) {
+  _activateCachedModel(targetId, cacheKey = targetId) {
     for (const [id, entry] of Object.entries(this._models)) {
-      entry.carRoot.visible = (id === targetId);
+      entry.carRoot.visible = (id === cacheKey);
     }
     this.state.model = targetId;
-    this.car = this._models[targetId];
+    this.car = this._models[cacheKey];
 
     const meta = SHOWROOM_MODELS[targetId];
     // 当前涂装/尾焰套到新车（原厂则精确恢复该车出厂漆面）
@@ -2303,16 +2303,19 @@ export class HypercarGarage3D {
     this.setLighting(meta?.defaultLighting ?? 1.0);
   }
 
-  setModel(modelId) {
+  setModel(modelId, variant) {
     const targetId = SHOWROOM_MODELS[modelId] ? modelId : 'nio-ep9';
     const meta = SHOWROOM_MODELS[targetId];
-    this._requestedModel = targetId;
+    // 压缩试压对比：同一辆车原版/压缩版各自缓存，state.model 不变
+    const cacheKey = variant ? `${targetId}#${variant}` : targetId;
+    this._requestedModel = cacheKey;
+    this.state.variant = variant || null;
 
     // 命中内存缓存：秒切、零请求、无闪烁
-    if (this._models[targetId]) {
-      this._activateCachedModel(targetId);
+    if (this._models[cacheKey]) {
+      this._activateCachedModel(targetId, cacheKey);
       if (this._onModelLoadingChange) this._onModelLoadingChange(false, targetId);
-      return Promise.resolve(this._models[targetId]);
+      return Promise.resolve(this._models[cacheKey]);
     }
 
     // 程序化模型同步构建并缓存
@@ -2328,32 +2331,32 @@ export class HypercarGarage3D {
     // GLB 模型懒加载 + 并发去重（防止快速重复点击发起多次请求）
     if (this._onModelLoadingChange) this._onModelLoadingChange(true, targetId);
 
-    if (!this._loadingModels[targetId]) {
-      this._loadingModels[targetId] = this._loadGlbModel(targetId)
+    if (!this._loadingModels[cacheKey]) {
+      this._loadingModels[cacheKey] = this._loadGlbModel(targetId, variant)
         .then((loaded) => {
           if (this._disposed) return null;
           loaded.carRoot.visible = false;
-          this._models[targetId] = loaded;
+          this._models[cacheKey] = loaded;
           this.scene.add(loaded.carRoot);
-          if (this._requestedModel === targetId) {
-            this._activateCachedModel(targetId);
+          if (this._requestedModel === cacheKey) {
+            this._activateCachedModel(targetId, cacheKey);
             if (this._onModelLoadingChange) this._onModelLoadingChange(false, targetId);
           }
           return loaded;
         })
         .catch((err) => {
           console.error(`[Showroom3D] 模型 ${targetId} 加载失败:`, err);
-          if (this._requestedModel === targetId && this._onModelLoadingChange) {
+          if (this._requestedModel === cacheKey && this._onModelLoadingChange) {
             this._onModelLoadingChange(false, targetId, err);
           }
           throw err;
         })
         .finally(() => {
-          delete this._loadingModels[targetId];
+          delete this._loadingModels[cacheKey];
         });
     }
 
-    return this._loadingModels[targetId];
+    return this._loadingModels[cacheKey];
   }
 
   _bindEvents() {

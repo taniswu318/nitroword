@@ -137,7 +137,7 @@
         </div>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.31-19:09:32</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2026.12.31-19:48:57</div>
   </section>
 
   <!-- ==================== 3D 极速模式 ==================== -->
@@ -344,6 +344,12 @@
           <div class="s3d-dock-group s3d-paint-group" role="group" aria-label="涂装配色（与车库涂装同步，点选仅展厅预览）" data-s3d-paint-group>
             <span class="s3d-dock-label">涂装</span>
             <span class="s3d-paint-btns" id="s3d-paint-btns"></span>
+          </div>
+          <div class="s3d-dock-sep hidden" data-s3d-compare-sep aria-hidden="true"></div>
+          <div class="s3d-dock-group hidden" role="group" aria-label="压缩试压对比（仅 Cybertruck）" data-s3d-compare-group>
+            <span class="s3d-dock-label">试压</span>
+            <button type="button" class="s3d-toggle-btn" data-s3d-variant="original" aria-pressed="true">原版 12.0MB</button>
+            <button type="button" class="s3d-toggle-btn" data-s3d-variant="meshopt" aria-pressed="false">压缩版 2.7MB</button>
           </div>
           <div class="s3d-dock-sep" aria-hidden="true"></div>
           <div class="s3d-dock-group" role="group" aria-label="机械与特效控制">
@@ -630,6 +636,6 @@
   window.addEventListener('pageshow', () => checkNow());
 })();
 </script>
-<script type="module" src="./js/main.js?v=113"></script>
+<script type="module" src="./js/main.js?v=114"></script>
 </body>
 </html>

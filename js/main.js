@@ -2604,6 +2604,18 @@ function syncShowroom3DUI(modelId, paintId) {
     if (b.classList.contains('active')) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
 
+  const compareGroup = dom.garageShowroom3d.querySelector('[data-s3d-compare-group]');
+  const compareSep = dom.garageShowroom3d.querySelector('[data-s3d-compare-sep]');
+  const showCompare = modelId === 'tesla-cybertruck';
+  compareGroup?.classList.toggle('hidden', !showCompare);
+  compareSep?.classList.toggle('hidden', !showCompare);
+  if (showCompare) {
+    const variant = garage3dInstance?.state.variant === 'meshopt' ? 'meshopt' : 'original';
+    dom.garageShowroom3d.querySelectorAll('[data-s3d-variant]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.s3dVariant === variant));
+    });
+  }
+
   const spoilerBtn = dom.garageShowroom3d.querySelector('[data-s3d-toggle="spoiler"]');
   if (spoilerBtn) {
     spoilerBtn.disabled = !supportsSpoiler;
@@ -2661,6 +2673,29 @@ function bindShowroom3DControls() {
       audio.combo(2);
     });
   }
+
+  dom.garageShowroom3d.querySelectorAll('[data-s3d-variant]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!garage3dInstance || S.showroom3dModel !== 'tesla-cybertruck') return;
+      const variant = btn.dataset.s3dVariant;
+      dom.garageShowroom3d.querySelectorAll('[data-s3d-variant]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      garage3dInstance.setModel('tesla-cybertruck', variant === 'meshopt' ? 'meshopt' : undefined)
+        .catch(() => {
+          // 压缩版文件未上传/加载失败：回退原版并提示
+          dom.garageShowroom3d.querySelectorAll('[data-s3d-variant]').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b.dataset.s3dVariant === 'original'));
+          });
+          if (dom.garage3dLoading) {
+            dom.garage3dLoading.innerHTML = '<span>压缩版模型还没上传，先看原版</span>';
+            dom.garage3dLoading.classList.remove('hidden');
+            setTimeout(() => dom.garage3dLoading.classList.add('hidden'), 2600);
+          }
+          garage3dInstance.setModel('tesla-cybertruck');
+        });
+    });
+  });
 
   const camBtns = dom.garageShowroom3d.querySelectorAll('[data-s3d-cam]');
   camBtns.forEach((btn) => {
@@ -2744,7 +2779,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=58')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=59')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

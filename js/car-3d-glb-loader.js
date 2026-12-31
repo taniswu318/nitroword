@@ -955,6 +955,12 @@ export async function loadShowroomGlbModel(materials, config) {
   const noCastShadowMaterials = config.noCastShadowMaterials || null;
 
   const loader = new GLTFLoader();
+  // meshopt 压缩版模型（EXT_meshopt_compression）需解码器，懒加载 29KB
+  if (config.meshopt) {
+    const { MeshoptDecoder } = await import('./vendor/meshopt_decoder.mjs');
+    await MeshoptDecoder.ready;
+    loader.setMeshoptDecoder(MeshoptDecoder);
+  }
   const gltf = await loadGltfSanitized(loader, config.url, logTag);
   // 隐藏模型自带灯光辉光面等非车体件（如 lights_position 长条辉光面）
   if (config.hideNodeIncludes?.length || config.hideNodePatterns?.length) {
@@ -1557,6 +1563,7 @@ export function loadLegoSennaGtrGlbModel(materials, options = {}) {
 export function loadTeslaCybertruckGlbModel(materials, options = {}) {
   return loadShowroomGlbModel(materials, {
     url: options.url || './assets/models/tesla_cybertruck.glb',
+    meshopt: Boolean(options.meshopt),
     logTag: '[Tesla Cybertruck GLB]',
     rootName: 'TeslaCybertruckHypercar',
     prefix: 'Cybertruck',
