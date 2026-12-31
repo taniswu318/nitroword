@@ -2505,9 +2505,9 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
 
 const GARAGE_CATEGORIES = [
   { id: 'car',        en: 'CARS',        name: '传奇座驾',    icon: '🏎️', hint: '点击已拥有座驾立即出战；点击未解锁座驾仅展台预览，点「购买」按钮消耗 EP 解锁' },
-  { id: 'showroom3d', en: '3D SHOWROOM', name: '3D 殿堂展厅', icon: '💎', isShowroom3D: true, hint: '360° 自由拖拽检视合金车模清漆光影、双层鹅颈尾翼与动态氮气尾焰' },
   { id: 'paint',      en: 'PAINT',       name: '专属涂装',    icon: '🎨', hint: '每辆车有自己的涂装目录（含专属皮肤），只对当前预览座驾生效；点击预览，EP 足够时点「购买」解锁装车' },
   { id: 'flame',      en: 'NITRO FLAME', name: '专属尾焰',    icon: '🔥', hint: '尾焰按车独立解锁，仅燃油/混动车有尾焰，纯电车无尾焰；点击预览，EP 足够时点「购买」解锁装车' },
+  { id: 'showroom3d', en: '3D SHOWROOM', name: '3D 殿堂展厅', icon: '💎', isShowroom3D: true, hint: '360° 自由拖拽检视合金车模清漆光影、双层鹅颈尾翼与动态氮气尾焰' },
 ];
 
 let garage3dInstance = null;
