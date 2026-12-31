@@ -275,6 +275,16 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   white-space: nowrap;
   text-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
 }
+.hero-slogan-wrap { line-height: 0; }
+.hero-slogan {
+  display: block;
+  width: min(600px, 100%);
+  height: auto;
+  -webkit-mask-image: radial-gradient(ellipse 71% 74% at 50% 50%, #000 54%, transparent 99%);
+  mask-image: radial-gradient(ellipse 71% 74% at 50% 50%, #000 54%, transparent 99%);
+  pointer-events: none;
+  user-select: none;
+}
 .hero h1 .ink {
   color: var(--unite);
   text-shadow: 0 0 34px rgba(255, 0, 85, 0.55);
