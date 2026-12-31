@@ -29,7 +29,7 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=42';
+} from './car-3d-glb-loader.js?v=43';
 import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=20';
 
 const BASE_STUDIO_LIGHTING = {
@@ -2211,12 +2211,12 @@ export class HypercarGarage3D {
     return buildHypercarModel(this.materials);
   }
 
-  _loadGlbModel(modelId, variant) {
+  _loadGlbModel(modelId) {
     if (modelId === 'nio-ep9') return loadNioEp9GlbModel(this.materials);
     if (modelId === 'koenigsegg-jesko-attack') return loadJeskoAttackGlbModel(this.materials);
     if (modelId === 'lego-ferrari-fxxk') return loadLegoFxxkGlbModel(this.materials);
     if (modelId === 'lego-mclaren-senna-gtr') return loadLegoSennaGtrGlbModel(this.materials);
-    if (modelId === 'tesla-cybertruck') return loadTeslaCybertruckGlbModel(this.materials, variant === 'meshopt' ? { url: './assets/models/tesla_cybertruck_meshopt.glb', meshopt: true } : {});
+    if (modelId === 'tesla-cybertruck') return loadTeslaCybertruckGlbModel(this.materials);
     if (modelId === 'lykan-hypersport') return loadLykanHyperSportGlbModel(this.materials);
     if (modelId === 'ford-mustang-gt') return loadFordMustangGtGlbModel(this.materials);
     if (modelId === 'dodge-challenger-demon') return loadDodgeChallengerDemonGlbModel(this.materials);
@@ -2303,13 +2303,11 @@ export class HypercarGarage3D {
     this.setLighting(meta?.defaultLighting ?? 1.0);
   }
 
-  setModel(modelId, variant) {
+  setModel(modelId) {
     const targetId = SHOWROOM_MODELS[modelId] ? modelId : 'nio-ep9';
     const meta = SHOWROOM_MODELS[targetId];
-    // 压缩试压对比：同一辆车原版/压缩版各自缓存，state.model 不变
-    const cacheKey = variant ? `${targetId}#${variant}` : targetId;
+    const cacheKey = targetId;
     this._requestedModel = cacheKey;
-    this.state.variant = variant || null;
 
     // 命中内存缓存：秒切、零请求、无闪烁
     if (this._models[cacheKey]) {
@@ -2332,7 +2330,7 @@ export class HypercarGarage3D {
     if (this._onModelLoadingChange) this._onModelLoadingChange(true, targetId);
 
     if (!this._loadingModels[cacheKey]) {
-      this._loadingModels[cacheKey] = this._loadGlbModel(targetId, variant)
+      this._loadingModels[cacheKey] = this._loadGlbModel(targetId)
         .then((loaded) => {
           if (this._disposed) return null;
           loaded.carRoot.visible = false;

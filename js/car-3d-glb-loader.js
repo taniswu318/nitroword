@@ -15,6 +15,30 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const DEFAULT_TARGET_LENGTH = 4.72;
 
+// 全车队模型已换为 meshopt 几何压缩 + 高质量 WebP 贴图版（同名覆盖上传）。
+// 模型 URL 带缓存版本，避免浏览器继续用覆盖前的旧模型缓存；
+// 今后再批量覆盖模型文件时递增此版本即可。
+export const MODEL_CACHE_VERSION = 'meshopt-hq1';
+export function modelUrlWithCacheVersion(url) {
+  if (!url || !/\.glb($|\?)/i.test(url) || /[?&]v=/.test(url)) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}v=${MODEL_CACHE_VERSION}`;
+}
+
+// meshopt 解码器（29KB）单例懒加载：所有 GLB 统一启用，
+// 未压缩模型不受影响，压缩模型（EXT_meshopt_compression）可直接加载。
+let meshoptDecoderPromise = null;
+export async function attachMeshoptDecoder(loader) {
+  if (!meshoptDecoderPromise) {
+    meshoptDecoderPromise = import('./vendor/meshopt_decoder.mjs')
+      .then(async ({ MeshoptDecoder }) => {
+        await MeshoptDecoder.ready;
+        return MeshoptDecoder;
+      });
+  }
+  loader.setMeshoptDecoder(await meshoptDecoderPromise);
+  return loader;
+}
+
 /**
  * 只统计可见网格的包围盒。Box3.setFromObject 不看 visible：模型自带
  * 辉光条（lights_position）等被隐藏的非车体件若伸出车身，会把归一化
@@ -152,9 +176,11 @@ async function fetchGlbBuffer(url, logTag) {
       try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 60000);
-        const res = await fetch(url, {
+        const res = await fetch(modelUrlWithCacheVersion(url), {
           signal: ctrl.signal,
-          cache: attempt === 0 ? 'default' : 'reload',
+          // 首试 no-cache 强制向服务器校验（ETag 未变走 304 不重下），
+          // 保证同名覆盖上传的压缩模型不会被旧缓存挡住；重试绕缓存。
+          cache: attempt === 0 ? 'no-cache' : 'reload',
         }).finally(() => clearTimeout(timer));
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const buf = await res.arrayBuffer();
@@ -955,12 +981,7 @@ export async function loadShowroomGlbModel(materials, config) {
   const noCastShadowMaterials = config.noCastShadowMaterials || null;
 
   const loader = new GLTFLoader();
-  // meshopt 压缩版模型（EXT_meshopt_compression）需解码器，懒加载 29KB
-  if (config.meshopt) {
-    const { MeshoptDecoder } = await import('./vendor/meshopt_decoder.mjs');
-    await MeshoptDecoder.ready;
-    loader.setMeshoptDecoder(MeshoptDecoder);
-  }
+  await attachMeshoptDecoder(loader);
   const gltf = await loadGltfSanitized(loader, config.url, logTag);
   // 隐藏模型自带灯光辉光面等非车体件（如 lights_position 长条辉光面）
   if (config.hideNodeIncludes?.length || config.hideNodePatterns?.length) {
@@ -1563,7 +1584,6 @@ export function loadLegoSennaGtrGlbModel(materials, options = {}) {
 export function loadTeslaCybertruckGlbModel(materials, options = {}) {
   return loadShowroomGlbModel(materials, {
     url: options.url || './assets/models/tesla_cybertruck.glb',
-    meshopt: Boolean(options.meshopt),
     logTag: '[Tesla Cybertruck GLB]',
     rootName: 'TeslaCybertruckHypercar',
     prefix: 'Cybertruck',

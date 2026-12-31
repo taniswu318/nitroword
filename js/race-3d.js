@@ -21,7 +21,8 @@ import {
   loadLegoFxxkGlbModel, loadLegoSennaGtrGlbModel, loadTeslaCybertruckGlbModel,
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=42';
+  attachMeshoptDecoder, modelUrlWithCacheVersion,
+} from './car-3d-glb-loader.js?v=43';
 import { Car3DCustomizer } from './car-3d-paint.js?v=20';
 
 const GLB_LOADERS = {
@@ -949,11 +950,12 @@ export class Race3D {
     } catch { return; }
     if (!uploaded.size) return;
     const loader = new GLTFLoader();
+    await attachMeshoptDecoder(loader);
     for (const [rel, targetH, xRange, perSide, rotY = 0, fitWidth = false] of list) {
       const spacing = 380 / perSide; // 按回收跨度均分，全程无空档
       if (this.disposed) return;
       if (!uploaded.has(rel)) continue;
-      const url = SCENERY_BASE + rel;
+      const url = modelUrlWithCacheVersion(SCENERY_BASE + rel);
       try {
         const gltf = await loader.loadAsync(url);
         if (this.disposed) return;
