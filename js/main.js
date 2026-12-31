@@ -1387,7 +1387,7 @@ function syncCar3DDisplay({ burst = false } = {}) {
   }
   if (car3dDisplayModule) { mount(car3dDisplayModule); return; }
   if (!car3dDisplayPromise) {
-    car3dDisplayPromise = import('./car-3d-display.js?v=4')
+    car3dDisplayPromise = import('./car-3d-display.js?v=5')
       .then((mod) => { car3dDisplayModule = mod; return mod; })
       .catch((err) => {
         console.warn('3D 座驾展示模块加载失败:', err);

@@ -417,19 +417,26 @@ export async function mountCar3DDisplay(container, config) {
 
 /** 仅更新涂装/尾焰（车库预览点选时调用，不重挂载）。 */
 export function updateCar3DDisplay(config) {
-  if (!state.renderer || !state.currentModelId) return;
+  // 模型加载中（currentModelId 尚为空）也要先记下涂装/尾焰，
+  // 否则加载完成 activate 用旧值套装，预览仍是原厂色、像快照没关。
   let changed = false;
   if (config.paint && config.paint !== state.paint) {
     state.paint = config.paint;
-    state.customizer.setPaint(config.paint);
+    state.customizer?.setPaint(config.paint);
     changed = true;
   }
   if (config.flame && config.flame !== state.flame) {
     state.flame = config.flame;
-    state.customizer.setFlame(config.flame);
+    state.customizer?.setFlame(config.flame);
     changed = true;
   }
-  if (changed) requestRender({ burst: true });
+  if (!changed) return;
+  // 已有模型在场时确保快照占位已摘除，涂装变化直接可见
+  if (state.currentModelId && state.wrap) {
+    state.wrap.classList.remove('is-loading');
+    state.wrap.classList.add('is-ready');
+  }
+  if (state.renderer && state.currentModelId) requestRender({ burst: true });
 }
 
 /** 换装脉冲（购买/装车反馈时调用）。 */
