@@ -15,12 +15,12 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar } from './store.js?v=31';
+import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar } from './store.js?v=32';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=5';
 import { audio } from './audio.js?v=10';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
-import { Car } from './car.js?v=28';
+import { Car } from './car.js?v=29';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
 
 
@@ -232,7 +232,7 @@ const S = {
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | flame | showroom3d（spoiler/wheels 已下架，存档字段保留）
-  showroom3dModel: 'nio-ep9', // SHOWROOM_MODELS 的 modelId（41 款真实车型）
+  showroom3dModel: 'nio-ep9', // SHOWROOM_MODELS 的 modelId（51 款真实车型）
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
 
@@ -1263,6 +1263,16 @@ const CAR_3D_MODELS = {
   'ferrari-499p': { topSpeed: 340, modelId: 'ferrari-499p', credit: 'Ferrari 499P 模型：kjxws（Sketchfab）· CC-BY 4.0' },
   'rimac-nevera-r': { topSpeed: 431, modelId: 'rimac-nevera-r', credit: 'Rimac Nevera R 模型：007（Sketchfab）· CC-BY 4.0' },
   'ford-mustang-rtr': { topSpeed: 300, modelId: 'ford-mustang-rtr', credit: 'Ford Mustang RTR Spec 5-FD 模型：bluspycrab（Sketchfab）· CC-BY 4.0' },
+  'mazda-rx7': { topSpeed: 250, modelId: 'mazda-rx7', credit: 'Mazda RX-7 模型（Sketchfab）' },
+  'nissan-r34': { topSpeed: 265, modelId: 'nissan-r34', credit: 'Nissan R34 模型（Sketchfab）' },
+  'mercedes-g63': { topSpeed: 220, modelId: 'mercedes-g63', credit: 'Mercedes G63 模型：Ddiaz Design（Sketchfab）· CC-BY-NC-SA 4.0' },
+  'porsche-911-gt3rs': { topSpeed: 312, modelId: 'porsche-911-gt3rs', credit: 'Porsche 911 GT3 RS 模型（Sketchfab）· CC-BY 4.0' },
+  'ferrari-sf90': { topSpeed: 340, modelId: 'ferrari-sf90', credit: 'Ferrari SF90 模型（Sketchfab）' },
+  'lamborghini-revuelto': { topSpeed: 350, modelId: 'lamborghini-revuelto', credit: 'Lamborghini Revuelto 模型：ALIEEEN（Sketchfab）· CC-BY 4.0' },
+  'czinger-21c': { topSpeed: 408, modelId: 'czinger-21c', credit: 'Czinger 21C 模型（Sketchfab）· CC-BY 4.0' },
+  'rimac-nevera': { topSpeed: 412, modelId: 'rimac-nevera', credit: 'Rimac Nevera 模型（Sketchfab）· CC-BY 4.0' },
+  'bugatti-bolide': { topSpeed: 380, modelId: 'bugatti-bolide', credit: 'Bugatti Bolide 模型（Sketchfab）· CC-BY 4.0' },
+  'ssc-tuatara': { topSpeed: 474, modelId: 'ssc-tuatara', credit: 'SSC Tuatara 模型：Man City Fan（Sketchfab）· CC-BY 4.0' },
 };
 
 let race3dInstance = null;
@@ -1309,6 +1319,16 @@ const CAR_3D_MODEL_FILES = {
   'ferrari-499p': './assets/models/ferrari_499p.glb',
   'rimac-nevera-r': './assets/models/2025_rimac_nevera_r.glb',
   'ford-mustang-rtr': './assets/models/ford_mustang_rtr_spec_5-fd.glb',
+  'mazda-rx7': './assets/models/2002_mazda_rx-7_spirit-r.glb',
+  'nissan-r34': './assets/models/nissan_skyline_r34_gt-r.glb',
+  'mercedes-g63': './assets/models/2015_mercedes-benz_g-class_g_63_amg.glb',
+  'porsche-911-gt3rs': './assets/models/porsche_911_gt3_rs_991.1_16.glb',
+  'ferrari-sf90': './assets/models/2020_ferrari_sf90_stradale.glb',
+  'lamborghini-revuelto': './assets/models/free_lamborghini_revuelto.glb',
+  'czinger-21c': './assets/models/asphalt_8_czinger_21c.glb',
+  'rimac-nevera': './assets/models/2021_rimac_nevera.glb',
+  'bugatti-bolide': './assets/models/2021_bugatti_bolide.glb',
+  'ssc-tuatara': './assets/models/2019_ssc_tuatara.glb',
 };
 let race3dPreloadStarted = false;
 /** 后台预加载 race-3d 模块（含 Three.js）与当前座驾 GLB 进 HTTP 缓存。
@@ -1322,7 +1342,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=48'),
+    import('./race-3d.js?v=49'),
     // 与加载器同一缓存版本 URL；no-cache 校验，避免预加载把覆盖前的旧模型钉进缓存
     file ? fetch(`${file}?v=meshopt-hq1`, { cache: 'no-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
@@ -1690,7 +1710,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=48');
+    const { Race3D } = await import('./race-3d.js?v=49');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2743,7 +2763,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=60')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=61')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);
@@ -2842,14 +2862,14 @@ function activeGarageCarId() {
   return (S.previewConfig || store.equipped).car;
 }
 
-/* 狂野飙车式车卡快照：41 辆 3D 模型影棚快照（data URI，懒加载模块，
+/* 狂野飙车式车卡快照：51 辆 3D 模型影棚快照（data URI，懒加载模块，
    进车库才拉，不拖慢主页；未到货时卡面先显示影棚蓝占位） */
 let carCardSnaps = null;
 let carCardSnapsPromise = null;
 function ensureCarCardSnaps() {
   if (carCardSnaps) return Promise.resolve(carCardSnaps);
   if (carCardSnapsPromise) return carCardSnapsPromise;
-  carCardSnapsPromise = import('./car-card-snaps.js?v=5')
+  carCardSnapsPromise = import('./car-card-snaps.js?v=6')
     .then((m) => {
       carCardSnaps = m.CAR_CARD_SNAPS;
       if (S.screen === 'garage' && (S.garageView === 'hub' || S.garageView === 'car')) renderGarage();
@@ -2981,7 +3001,7 @@ function renderGarageHub() {
           <div class="hub-title-cn">${cat.name}</div>
         </div>
         <div class="hub-card-foot">
-          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>41 款 3D 传奇展车 · Mustang RTR / Nevera R / 499P 等</span>
+          <span class="hub-current"><span class="swatch-sm" style="background:linear-gradient(135deg,#4d79d6,#0ea5e9,#94a3b8)"></span>51 款 3D 传奇展车 · Mustang RTR / Nevera R / 499P 等</span>
           <span class="hub-enter">进入鉴赏 →</span>
         </div>
       </button>`;

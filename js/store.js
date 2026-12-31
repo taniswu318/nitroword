@@ -477,6 +477,46 @@ export const CARS = [
     has3D: true,
     desc: '漂移赛车 · 5.0L 机械增压 V8 · 纯色/RTR拉花双皮肤',
   },
+  {
+    id: 'mazda-rx7', name: '马自达 RX-7 Spirit R', en: 'Mazda RX-7 Spirit R', rarity: 'rare', unlockStage: 8, cost: 300,
+    palette: ['#f8fafc', '#111827'], has3D: true, desc: '1.3L 双转子涡轮 · Spirit R 末代限定 · 极速 250 km/h',
+  },
+  {
+    id: 'nissan-r34', name: '日产 Skyline GT-R R34', en: 'Nissan Skyline GT-R R34', rarity: 'rare', unlockStage: 12, cost: 400,
+    palette: ['#2563eb', '#111827'], has3D: true, desc: '2.6L 双涡轮直六 RB26 · 东瀛战神初代传奇 · 极速 265 km/h',
+  },
+  {
+    id: 'mercedes-g63', name: '奔驰 G63 AMG', en: 'Mercedes-AMG G 63', rarity: 'rare', unlockStage: 16, cost: 480,
+    palette: ['#111827', '#cbd5e1'], has3D: true, desc: '4.0L 双涡轮 V8 · 方盒子越野猛兽 · 极速 220 km/h',
+  },
+  {
+    id: 'porsche-911-gt3rs', name: '保时捷 911 GT3 RS', en: 'Porsche 911 GT3 RS', rarity: 'epic', unlockStage: 24, cost: 780,
+    palette: ['#f8fafc', '#dc2626'], has3D: true, desc: '4.0L 自吸水平对置六缸 · 991.1 GT3 RS · 极速 312 km/h',
+  },
+  {
+    id: 'ferrari-sf90', name: '法拉利 SF90 Stradale', en: 'Ferrari SF90 Stradale', rarity: 'legendary', unlockStage: 44, cost: 1520,
+    palette: ['#dc2626', '#111827'], has3D: true, desc: '4.0L 双涡轮 V8 混动 1000 马力 · 宣称极速 340 km/h',
+  },
+  {
+    id: 'lamborghini-revuelto', name: '兰博基尼 Revuelto', en: 'Lamborghini Revuelto', rarity: 'legendary', unlockStage: 45, cost: 1580,
+    palette: ['#f97316', '#111827'], has3D: true, desc: '6.5L 自吸 V12 混动 1015 马力 · 宣称极速 350 km/h',
+  },
+  {
+    id: 'czinger-21c', name: 'Czinger 21C', en: 'Czinger 21C', rarity: 'legendary', unlockStage: 47, cost: 1680,
+    palette: ['#cbd5e1', '#111827'], has3D: true, desc: '2.88L 双涡轮 V8 混动 · 3D 打印超跑 · 宣称极速 408 km/h',
+  },
+  {
+    id: 'rimac-nevera', name: 'Rimac Nevera', en: 'Rimac Nevera', rarity: 'legendary', unlockStage: 48, cost: 1750,
+    palette: ['#334155', '#38bdf8'], has3D: true, desc: '四电机纯电 1914 马力 · 宣称极速 412 km/h',
+  },
+  {
+    id: 'bugatti-bolide', name: '布加迪 Bolide', en: 'Bugatti Bolide', rarity: 'legendary', unlockStage: 49, cost: 1850,
+    palette: ['#2563eb', '#111827'], has3D: true, desc: '8.0L W16 赛道猛兽 · 极速 380 km/h 限速',
+  },
+  {
+    id: 'ssc-tuatara', name: 'SSC Tuatara', en: 'SSC Tuatara', rarity: 'legendary', unlockStage: 50, cost: 1950,
+    palette: ['#f8fafc', '#dc2626'], has3D: true, desc: '5.9L 双涡轮 V8 · 宣称极速 474 km/h',
+  },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -550,7 +590,7 @@ export const PARTS = {
 export const EV_CAR_IDS = new Set([
   'tesla-cybertruck', 'future-maglev', 'nio-ep9', 'vw-idr',
   'mercedes-silver-lightning', 'byd-yangwang-u9',
-  'pininfarina-battista', 'rimac-nevera-r',
+  'pininfarina-battista', 'rimac-nevera-r', 'rimac-nevera',
 ]);
 export const isElectricCar = (carId) => EV_CAR_IDS.has(carId);
 

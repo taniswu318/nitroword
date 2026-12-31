@@ -1523,3 +1523,14 @@ export class Car {
     if (this.container) this.container.innerHTML = '';
   }
 }
+
+CAR_BLUEPRINTS['mazda-rx7'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['nissan-r34'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['mercedes-g63'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['porsche-911-gt3rs'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['ferrari-sf90'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['lamborghini-revuelto'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['czinger-21c'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['rimac-nevera'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['bugatti-bolide'] = CAR_BLUEPRINTS['hw-cyber'];
+CAR_BLUEPRINTS['ssc-tuatara'] = CAR_BLUEPRINTS['hw-cyber'];

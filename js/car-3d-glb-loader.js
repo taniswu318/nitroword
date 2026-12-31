@@ -2112,6 +2112,17 @@ export const GENERIC_GLB_CARS = {
     ],
     exhaust: [[-2.34, 0.35, -0.63], [-2.34, 0.35, -0.51], [-2.34, 0.35, 0.51], [-2.34, 0.35, 0.63]],
   },
+  /* 2026-12-31 儿子惦记的 10 辆（meshopt HQ 压缩，Tuatara 225k->90k 减面） */
+  'mazda-rx7': { url: './assets/models/2002_mazda_rx-7_spirit-r.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['Vehicle_Exterior_mm_wheel','Vehicle_Exterior_mm_tyre','Vehicle_Exterior_mm_rotor'] }, exhaust: [[-2.28,0.32,0.55]] },
+  'nissan-r34': { url: './assets/models/nissan_skyline_r34_gt-r.glb', rotationY: Math.PI * 0.5, exhaust: [[-2.28,0.32,0.55]] },
+  'mercedes-g63': { url: './assets/models/2015_mercedes-benz_g-class_g_63_amg.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^3DWheel[ _]'+(id[0]=='F'?'Front':'Rear')+'[ _]'+id[1]+'$')]})), exhaust: [[-2.28,0.35,-0.55],[-2.28,0.35,0.55]] },
+  'porsche-911-gt3rs': { url: './assets/models/porsche_911_gt3_rs_991.1_16.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['Rim1Mtl','Tyre1Mtl','Rotor1Mtl'] }, exhaust: [[-2.28,0.35,-0.18],[-2.28,0.35,0.18]] },
+  'ferrari-sf90': { url: './assets/models/2020_ferrari_sf90_stradale.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^3DWheel[ _]'+(id[0]=='F'?'Front':'Rear')+'[ _]'+id[1]+'$')]})), exhaust: [[-2.28,0.72,-0.22],[-2.28,0.72,0.22]] },
+  'lamborghini-revuelto': { url: './assets/models/free_lamborghini_revuelto.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^Wheel_'+id+'$')]})), exhaust: [[-2.28,0.78,-0.20],[-2.28,0.78,0.20]] },
+  'czinger-21c': { url: './assets/models/asphalt_8_czinger_21c.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation$')]})), exhaust: [[-2.28,0.55,-0.15],[-2.28,0.55,0.15]] },
+  'rimac-nevera': { url: './assets/models/2021_rimac_nevera.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^wheel_'+id+'$')]})), exhaust: [] },
+  'bugatti-bolide': { url: './assets/models/2021_bugatti_bolide.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^wheel_'+id+'$')]})), exhaust: [[-2.28,0.55,0]], flameRadius: 0.07 },
+  'ssc-tuatara': { url: './assets/models/2019_ssc_tuatara.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['SSC_Tuatara_2019_Wheel1A_3D_3DWheel1A_Material'] }, exhaust: [[-2.28,0.55,-0.18],[-2.28,0.55,0.18]] },
 };
 
 export function loadGenericGlbModel(materials, modelId, options = {}) {

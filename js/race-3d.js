@@ -22,7 +22,7 @@ import {
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
   attachMeshoptDecoder, modelUrlWithCacheVersion,
-} from './car-3d-glb-loader.js?v=43';
+} from './car-3d-glb-loader.js?v=44';
 import { Car3DCustomizer } from './car-3d-paint.js?v=20';
 
 const GLB_LOADERS = {
@@ -101,6 +101,16 @@ const CAR_SPECS_3D = {
   'ferrari-499p': { topSpeed: 340, engine: 'v6tt', gears: 7 },
   'rimac-nevera-r': { topSpeed: 431, engine: 'electric', gears: 1 },
   'ford-mustang-rtr': { topSpeed: 300, engine: 'v8sc', gears: 6 },
+  'mazda-rx7': { topSpeed: 250, engine: 'rotary', gears: 5 },
+  'nissan-r34': { topSpeed: 265, engine: 'v6tt', gears: 6 },
+  'mercedes-g63': { topSpeed: 220, engine: 'v8', gears: 7 },
+  'porsche-911-gt3rs': { topSpeed: 312, engine: 'flat6', gears: 7 },
+  'ferrari-sf90': { topSpeed: 340, engine: 'v8', gears: 8 },
+  'lamborghini-revuelto': { topSpeed: 350, engine: 'v12', gears: 8 },
+  'czinger-21c': { topSpeed: 408, engine: 'v8', gears: 7 },
+  'rimac-nevera': { topSpeed: 412, engine: 'electric', gears: 1 },
+  'bugatti-bolide': { topSpeed: 380, engine: 'v16', gears: 7 },
+  'ssc-tuatara': { topSpeed: 474, engine: 'v8', gears: 7 },
 };
 for (const id of Object.keys(GENERIC_GLB_CARS)) GLB_LOADERS[id] = (m) => loadGenericGlbModel(m, id);
 /** 连对阶梯占极速的比例（巡航约 47% → 连对 7 触顶真实极速） */

@@ -29,7 +29,7 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=43';
+} from './car-3d-glb-loader.js?v=44';
 import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=20';
 
 const BASE_STUDIO_LIGHTING = {
@@ -465,6 +465,76 @@ export const SHOWROOM_MODELS = {
     defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
     spoilerLockReason: '原厂尾翼一体成型',
     atmosphere: { neonColor: 0xf59e0b, sideFillColor: 0xfde68a, flameOuter: [146, 64, 14], flameMid: [245, 158, 11], flameCore: [255, 251, 235] },
+  },
+  'mazda-rx7': {
+    id: 'mazda-rx7', code: 'MAZDA RX-7 SPIRIT R // 3D', rarityLabel: '稀有 · 极速 250 km/h',
+    name: '马自达 RX-7 Spirit R', accentHex: '#f8fafc', hint: '拖拽 360° 环视马自达 RX-7 Spirit R · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'nissan-r34': {
+    id: 'nissan-r34', code: 'NISSAN SKYLINE GT-R R34 // 3D', rarityLabel: '稀有 · 极速 265 km/h',
+    name: '日产 Skyline GT-R R34', accentHex: '#2563eb', hint: '拖拽 360° 环视日产 Skyline GT-R R34 · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'mercedes-g63': {
+    id: 'mercedes-g63', code: 'MERCEDES-AMG G 63 // 3D', rarityLabel: '稀有 · 极速 220 km/h',
+    name: '奔驰 G63 AMG', accentHex: '#111827', hint: '拖拽 360° 环视奔驰 G63 AMG · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'porsche-911-gt3rs': {
+    id: 'porsche-911-gt3rs', code: 'PORSCHE 911 GT3 RS // 3D', rarityLabel: '史诗 · 极速 312 km/h',
+    name: '保时捷 911 GT3 RS', accentHex: '#f8fafc', hint: '拖拽 360° 环视保时捷 911 GT3 RS · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'ferrari-sf90': {
+    id: 'ferrari-sf90', code: 'FERRARI SF90 STRADALE // 3D', rarityLabel: '传奇 · 极速 340 km/h',
+    name: '法拉利 SF90 Stradale', accentHex: '#dc2626', hint: '拖拽 360° 环视法拉利 SF90 Stradale · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'lamborghini-revuelto': {
+    id: 'lamborghini-revuelto', code: 'LAMBORGHINI REVUELTO // 3D', rarityLabel: '传奇 · 极速 350 km/h',
+    name: '兰博基尼 Revuelto', accentHex: '#f97316', hint: '拖拽 360° 环视兰博基尼 Revuelto · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'czinger-21c': {
+    id: 'czinger-21c', code: 'CZINGER 21C // 3D', rarityLabel: '传奇 · 极速 408 km/h',
+    name: 'Czinger 21C', accentHex: '#cbd5e1', hint: '拖拽 360° 环视Czinger 21C · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'rimac-nevera': {
+    id: 'rimac-nevera', code: 'RIMAC NEVERA // 3D', rarityLabel: '传奇 · 极速 412 km/h',
+    name: 'Rimac Nevera', accentHex: '#334155', hint: '拖拽 360° 环视Rimac Nevera · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'bugatti-bolide': {
+    id: 'bugatti-bolide', code: 'BUGATTI BOLIDE // 3D', rarityLabel: '传奇 · 极速 380 km/h',
+    name: '布加迪 Bolide', accentHex: '#2563eb', hint: '拖拽 360° 环视布加迪 Bolide · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
+  },
+  'ssc-tuatara': {
+    id: 'ssc-tuatara', code: 'SSC TUATARA // 3D', rarityLabel: '传奇 · 极速 474 km/h',
+    name: 'SSC Tuatara', accentHex: '#f8fafc', hint: '拖拽 360° 环视SSC Tuatara · 滚轮缩放检视细节',
+    defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
+    spoilerLockReason: '原厂尾翼一体成型',
+    atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
   },
 };
 
