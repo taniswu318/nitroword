@@ -17,7 +17,7 @@ import {
 } from './scoring.js?v=13';
 import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar } from './store.js?v=33';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=5';
-import { audio } from './audio.js?v=10';
+import { audio } from './audio.js?v=11';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=29';
