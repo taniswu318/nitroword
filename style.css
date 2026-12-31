@@ -280,8 +280,6 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   display: block;
   width: min(600px, 100%);
   height: auto;
-  -webkit-mask-image: radial-gradient(ellipse 71% 74% at 50% 50%, #000 54%, transparent 99%);
-  mask-image: radial-gradient(ellipse 71% 74% at 50% 50%, #000 54%, transparent 99%);
   pointer-events: none;
   user-select: none;
 }
