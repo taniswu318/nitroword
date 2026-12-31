@@ -432,13 +432,55 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   position: relative;
   z-index: 2;
   width: 100%;
+  height: clamp(185px, 26vh, 255px);
   overflow: visible;
 }
-.hero-car .car-svg {
+
+/* 主页/车库顶部固定机位实时 3D 座驾（共享单渲染器迁移挂载） */
+.car-3d-display {
+  position: relative;
   width: 100%;
-  height: auto;
-  overflow: visible;
-  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.65));
+  height: 100%;
+  pointer-events: none;
+}
+.car-3d-display-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.car-3d-display.is-ready .car-3d-display-canvas { opacity: 1; }
+/* 加载中以车卡快照同机位占位（边缘羽化融入页面氛围），3D 就绪后淡出 */
+.car-3d-display::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--car-3d-fallback, none);
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  -webkit-mask-image: radial-gradient(ellipse 72% 78% at 50% 52%, #000 52%, transparent 82%);
+  mask-image: radial-gradient(ellipse 72% 78% at 50% 52%, #000 52%, transparent 82%);
+}
+.car-3d-display.is-loading::before { opacity: 0.9; }
+.car-3d-display-fallback {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  -webkit-mask-image: radial-gradient(ellipse 72% 78% at 50% 52%, #000 52%, transparent 82%);
+  mask-image: radial-gradient(ellipse 72% 78% at 50% 52%, #000 52%, transparent 82%);
+}
+.car-3d-display-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font: 800 14px/1 var(--body);
 }
 
 .car-garage-cue {
@@ -1710,14 +1752,18 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   pointer-events: none;
   z-index: 0;
 }
-.garage-preview .car-svg {
+.garage-preview .car-3d-display {
   position: relative;
   z-index: 1;
-  width: min(640px, 68%);
-  max-height: 220px;
-  height: auto;
-  overflow: visible !important;
-  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.62));
+  width: min(760px, 72%);
+  height: 100%;
+  margin-left: auto;
+}
+.garage-preview .car-3d-display-fallback {
+  position: relative;
+  z-index: 1;
+  width: min(760px, 72%);
+  margin-left: auto;
 }
 
 /* 换装部位 0.4s 斜向白色/金色扫描高光与微弱脉冲光圈 */
@@ -3363,7 +3409,8 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .garage-car-plate { position: relative; left: auto; top: auto; max-width: 100%; }
   .garage-preview { height: clamp(145px, 21vh, 205px); justify-content: center; padding-right: 0; }
   .garage-preview::before { left: 50%; right: auto; transform: translateX(-50%); width: min(500px, 84%); }
-  .garage-preview .car-svg { width: min(640px, 94%); max-height: 195px; }
+  .garage-preview .car-3d-display { width: 100%; margin-left: 0; }
+  .garage-preview .car-3d-display-fallback { width: 100%; margin-left: 0; }
   .garage-hub-grid { grid-template-columns: repeat(2, 1fr); }
   .hub-card, .hub-card.is-cars, .hub-card.is-showroom3d, .hub-card.is-paint { grid-column: span 1; }
   .garage-sub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3414,7 +3461,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   .garage-wallet { width: 100%; }
   .garage-stage { margin: 10px 0 12px; padding: 12px 16px 6px; }
   .garage-preview { height: clamp(118px, 19vh, 165px); }
-  .garage-preview .car-svg { max-height: 155px; }
+  .hero-car { height: clamp(160px, 24vh, 210px); }
   .plate-cn { font-size: 22px; }
   .plate-desc { font-size: 13px; }
   .garage-hub-grid { grid-template-columns: 1fr; }

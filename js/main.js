@@ -181,8 +181,10 @@ const cat = new CAT();
 const bg = new Background(dom.bg);
 const fx = new FX(dom.fx);
 const raceCar = new Car(dom.carLayer, store.equipped);
-const titleCar = new Car(dom.titleCar, store.equipped);
-const garageCar = new Car(dom.garageCar, store.equipped);
+// 主页/车库顶部座驾：固定机位实时 3D 模型（共享单渲染器，懒加载模块）
+let car3dDisplayModule = null;
+let car3dDisplayPromise = null;
+let car3dDisplayKey = '';
 
 const S = {
   screen: 'title',
@@ -241,6 +243,7 @@ const S = {
 function showScreen(name) {
   S.screen = name;
   if (name !== 'garage') leaveShowroom3D();
+  if (name !== 'title' && name !== 'garage') disposeCar3DDisplay();
   $$('.screen').forEach((el) => el.classList.toggle('active', el.id === `screen-${name}`));
   if (name === 'race') {
     raceCar.setConfig(store.equipped);
@@ -248,7 +251,7 @@ function showScreen(name) {
   }
   if (name === 'title') {
     refreshTitle();
-    titleCar.setConfig(store.equipped);
+    syncCar3DDisplay();
   }
   if (name === 'garage') {
     S.garageView = 'hub';
@@ -459,10 +462,9 @@ function applyStoreToUI() {
   audio.setEnabled(settings.sound);
   audio.setVoiceEnabled(settings.voice);
   document.body.classList.toggle('no-motion', !settings.motion);
-  titleCar.setConfig(store.equipped);
   raceCar.setConfig(store.equipped);
-  garageCar.setConfig(store.equipped);
   S.previewConfig = { ...store.equipped };
+  syncCar3DDisplay();
   refreshTitle();
   if (S.screen === 'garage') renderGarage();
 }
@@ -654,6 +656,9 @@ function init() {
   $('#btn-endless').addEventListener('click', () => requestStart('endless'));
   const btnRace3d = $('#btn-race3d');
   if (btnRace3d) btnRace3d.addEventListener('click', () => startRace3DEndless());
+  // 主页座驾直接上实时 3D 模型（固定机位、按需渲染）；快照作加载占位/回退
+  ensureCarCardSnaps();
+  syncCar3DDisplay();
   // 主页空闲时后台预加载 3D 引擎 + 当前座驾模型（首次进 3D 不再等模型加载）
   scheduleRace3DPreload();
   [btnRace3d, dom.btnChampionship, $('#btn-endless')].forEach((el) => {
@@ -735,9 +740,8 @@ function init() {
     S.selectedZone = 1;
     S.selectedStage = 1;
     S.previewConfig = null;
-    titleCar.setConfig(store.equipped);
     raceCar.setConfig(store.equipped);
-    garageCar.setConfig(store.equipped);
+    syncCar3DDisplay();
     refreshTitle();
     closeResetModal();
     toast('已清除全部统计与进度数据');
@@ -760,10 +764,8 @@ function init() {
       S.previewConfig = { ...store.equipped };
       if (garage3dInstance && cat === 'paint') garage3dInstance.setPaint(id);
       if (garage3dInstance && cat === 'flame') garage3dInstance.setFlame(id);
-      garageCar.setConfig(store.equipped);
       raceCar.setConfig(store.equipped);
-      titleCar.setConfig(store.equipped);
-      garageCar.boost();
+      syncCar3DDisplay({ burst: true });
       triggerGarageEquipFeedback(cat);
       audio.crate();
       renderGarage();
@@ -1139,11 +1141,7 @@ function refreshTitle() {
 
 function onFrame(dt) {
   tweens.update(dt);
-  if (S.screen === 'title') {
-    titleCar.update(dt, { speed: 22, gear: 3 });
-  } else if (S.screen === 'garage') {
-    garageCar.update(dt, { speed: 6, gear: 1, showroom: true });
-  }
+  // 主页/车库 3D 座驾按需渲染（静止零帧），不在主帧循环里驱动
 
   if (S.screen !== 'race') return;
 
@@ -1334,6 +1332,68 @@ function preloadRace3D() {
 function scheduleRace3DPreload() {
   if ('requestIdleCallback' in window) requestIdleCallback(preloadRace3D, { timeout: 4000 });
   else setTimeout(preloadRace3D, 2500);
+}
+
+
+/* 主页/车库顶部固定机位 3D 座驾：共享单渲染器迁移挂载、按需渲染，
+   进赛道/3D 展厅前 dispose 释放 WebGL 上下文（模型缓存保留上限 4 辆）。 */
+function car3DDisplayTarget() {
+  if (S.screen === 'title') {
+    return { container: dom.titleCar, cfg: store.equipped };
+  }
+  if (S.screen === 'garage' && S.garageView !== 'showroom3d') {
+    return { container: dom.garageCar, cfg: S.previewConfig || store.equipped };
+  }
+  return null;
+}
+
+function syncCar3DDisplay({ burst = false } = {}) {
+  const target = car3DDisplayTarget();
+  if (!target) return;
+  const modelId = CAR_3D_MODELS[target.cfg.car]?.modelId;
+  if (!modelId) return;
+  const key = `${target.container.id}|${modelId}|${target.cfg.paint}|${target.cfg.flame}`;
+  if (car3dDisplayModule && car3dDisplayKey) {
+    const [prevContainer, prevModel] = car3dDisplayKey.split('|');
+    if (key === car3dDisplayKey) {
+      if (burst) car3dDisplayModule.burstCar3DDisplay();
+      return;
+    }
+    // 同容器同车仅换涂装/尾焰：原地更新，不重挂载
+    if (prevContainer === target.container.id && prevModel === modelId) {
+      car3dDisplayKey = key;
+      car3dDisplayModule.updateCar3DDisplay({ paint: target.cfg.paint, flame: target.cfg.flame });
+      return;
+    }
+  }
+  car3dDisplayKey = key;
+  const mount = (mod) => {
+    // 异步加载期间可能已切屏/换配置：以最新目标为准，过期挂载跳过
+    if (car3dDisplayKey !== key) return;
+    mod.mountCar3DDisplay(target.container, {
+      modelId,
+      paint: target.cfg.paint,
+      flame: target.cfg.flame,
+      fallbackSrc: carCardSnaps?.[target.cfg.car] || null,
+    });
+  };
+  if (car3dDisplayModule) { mount(car3dDisplayModule); return; }
+  if (!car3dDisplayPromise) {
+    car3dDisplayPromise = import('./car-3d-display.js?v=1')
+      .then((mod) => { car3dDisplayModule = mod; return mod; })
+      .catch((err) => {
+        console.warn('3D 座驾展示模块加载失败:', err);
+        car3dDisplayPromise = null;
+        car3dDisplayKey = '';
+        return null;
+      });
+  }
+  car3dDisplayPromise.then((mod) => { if (mod) mount(mod); });
+}
+
+function disposeCar3DDisplay() {
+  car3dDisplayKey = '';
+  if (car3dDisplayModule) car3dDisplayModule.disposeCar3DDisplay();
 }
 
 function equippedCar3D() {
@@ -2825,23 +2885,16 @@ function openPurchaseModal(cat, id, meta) {
 
 function triggerGarageEquipFeedback(cat) {
   if (!dom.garageCar) return;
-  const anchors = garageCar.getPartAnchors(dom.garageCar);
-  if (!anchors) return;
-
-  const s = Math.max(0.55, anchors.scale || 1);
+  const rect = dom.garageCar.getBoundingClientRect();
+  const w = rect.width || 640;
+  const h = rect.height || 220;
+  const s = Math.max(0.55, Math.min(1.15, w / 900));
+  // 3D 座驾固定前 3/4 机位：车身居中偏右、排气在左后、轮毂在下部两侧
   let spots = [];
-  if (cat === 'wheels') {
-    spots = [
-      { pt: anchors.rearWheel, w: 96 * s, h: 96 * s, ring: 84 * s },
-      { pt: anchors.frontWheel, w: 92 * s, h: 92 * s, ring: 80 * s },
-    ];
-  } else if (cat === 'spoiler') {
-    spots = [{ pt: anchors.spoiler, w: 120 * s, h: 74 * s, ring: 86 * s }];
-  } else if (cat === 'flame') {
-    spots = [{ pt: anchors.exhaust, w: 138 * s, h: 76 * s, ring: 90 * s }];
+  if (cat === 'flame') {
+    spots = [{ pt: { x: w * 0.30, y: h * 0.72 }, w: 138 * s, h: 76 * s, ring: 90 * s }];
   } else {
-    // paint / car：覆盖车身中段的高光扫描与脉冲光圈
-    spots = [{ pt: anchors.body, w: 340 * s, h: 120 * s, ring: 148 * s }];
+    spots = [{ pt: { x: w * 0.58, y: h * 0.52 }, w: 340 * s, h: 120 * s, ring: 148 * s }];
   }
 
   for (const spot of spots) {
@@ -2868,11 +2921,8 @@ function handleGarageItemAction(cat, id) {
     S.previewConfig = { ...store.equipped };
     if (garage3dInstance && cat === 'paint') garage3dInstance.setPaint(id);
     if (garage3dInstance && cat === 'flame') garage3dInstance.setFlame(id);
-    garageCar.setConfig(store.equipped);
     raceCar.setConfig(store.equipped);
-    titleCar.setConfig(store.equipped);
-    if (cat === 'car' || cat === 'flame') garageCar.boost();
-    else garageCar.wheelie();
+    syncCar3DDisplay({ burst: true });
     triggerGarageEquipFeedback(cat);
     audio.nitro();
     renderGarage();
@@ -2882,9 +2932,7 @@ function handleGarageItemAction(cat, id) {
 
   // 2. 未拥有：先装上展台实时预览
   S.previewConfig = { ...(S.previewConfig || store.equipped), [cat]: id };
-  garageCar.setConfig(S.previewConfig);
-  if (cat === 'car' || cat === 'flame') garageCar.boost();
-  else garageCar.wheelie();
+  syncCar3DDisplay({ burst: true });
   triggerGarageEquipFeedback(cat);
   audio.combo(3);
   renderGarage();
@@ -2904,7 +2952,6 @@ function handleGarageBuyAction(cat, id) {
   if (!status.meta || !status.canUnlock) return;
 
   S.previewConfig = { ...(S.previewConfig || store.equipped), [cat]: id };
-  garageCar.setConfig(S.previewConfig);
   renderGarage();
   openPurchaseModal(cat, id, status.meta);
 }
@@ -3116,6 +3163,7 @@ function renderGarage() {
   dom.garageMilestone.textContent = store.clearedCount;
 
   if (S.garageView === 'showroom3d') {
+    disposeCar3DDisplay();
     enterShowroom3D();
     return;
   }
@@ -3123,7 +3171,7 @@ function renderGarage() {
   leaveShowroom3D();
   if (S.garageView === 'hub' || S.garageView === 'car') ensureCarCardSnaps();
   dom.garageStage.classList.remove('hidden');
-  garageCar.setConfig(S.previewConfig || store.equipped);
+  syncCar3DDisplay();
   renderGarageStageInfo();
 
   if (S.garageView === 'hub') {
