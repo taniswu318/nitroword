@@ -47,8 +47,11 @@ const LANES = [-3.6, 0, 3.6];
 // 之后每 480~680 一座（巡航约每 12~16 秒、高速约每 6~9 秒一座）。
 const RAMP_FIRST_AT = 320;
 const RAMP_INTERVAL = [420, 600];
-// 对手车：每局随机 2~3 种项目 GLB 车型，每种一个实例常驻赛道——
-// 速度略高于玩家巡航，答题不佳（掉回巡航）会被超车，连对即可追回反超。
+// 对手车：每局随机 2~3 种项目 GLB 车型，每种一个实例常驻赛道。
+// AI 速度控制（赛车游戏式）：每辆有自己的真实极速与油门状态机——
+// 身后会踩油门追赶超车，前方也会继续加速抛离玩家（最高逼近自身极速），
+// 偶尔收油巡航制造拉锯；橡皮筋只做软约束：甩太远时收油等玩家追近，
+// 落太远时深踩追回，避免对手消失或永远追不上。
 // 实例在视线外回收重生（前方雾外 / 身后），让玩家觉得一直有其他车在开。
 const RIVAL_SPEED_FRACS = [1.04, 1.10, 1.16];
 
@@ -146,7 +149,9 @@ function hermite(t, p0, m0, p1, m1) {
 /** 表显速度 → 世界滚动速度（单位/秒）。322 时体感为巡航两倍。 */
 function worldSpeedFor(kmh, spec) {
   const cruise = spec.topSpeed * COMBO_SPEED_FRACS[0];
-  const t = clamp((kmh - cruise) / (spec.topSpeed - cruise), 0, 1);
+  // 对手车速度可低于玩家巡航、也可超过玩家极速（用自身极速加速抛离），
+  // 故 t 允许越界：下限对应收油慢行，上限封顶避免相对速度失控瞬间消失。
+  const t = clamp((kmh - cruise) / (spec.topSpeed - cruise), -0.35, 1.3);
   // 巡航世界速度随极速略增（慢车也不老太太），触顶时体感翻倍
   const base = 37 + 11 * Math.min(spec.topSpeed, 482) / 482;
   return base * (1 + t);
@@ -1197,13 +1202,68 @@ export class Race3D {
       blob.position.y = 0.02;
       group.add(blob);
       this.scene.add(group);
+      const rivalTop = (CAR_SPECS_3D[id] || {}).topSpeed || 320;
       return {
         group, kind: 'traffic', persistent: true, modelId: id, model,
         lane: 0, x: 0, ownSpeed: this.cruiseSpeed * fracs[i],
         baseFrac: fracs[i], phase: Math.random() * Math.PI * 2,
         laneTimer: 4 + Math.random() * 6, passed: false, wasAhead: true,
+        // AI 驾驶员：自身极速、车手水平（决定敢踩到极速的几成）、
+        // 攻击性（深踩油门的概率）、当前油门目标与状态计时。
+        topSpeed: rivalTop,
+        skill: 0.9 + Math.random() * 0.09,
+        aggression: 0.35 + Math.random() * 0.5,
+        targetSpeed: this.cruiseSpeed * fracs[i],
+        throttleTimer: 1 + Math.random() * 2,
+        mode: 'cruise',
       };
     });
+  }
+
+  /** 对手车 AI 油门决策：按与玩家的相对位置选目标速度（km/h）。
+   *  z<0 在玩家前方，z>0 在身后。返回 [mode, targetSpeed, 持续秒数]。
+   *  核心：前方不等于巡航——没到自身极速就可能继续深踩抛离；
+   *  橡皮筋只在差距过大时软介入，保证竞速不断档。 */
+  rivalAiDecision(r) {
+    const z = r.group.position.z;
+    const cap = r.topSpeed * r.skill; // 车手敢用到的极速上限
+    const player = this.speed;
+    const cruise = this.cruiseSpeed;
+    const roll = Math.random();
+    const push = () => {
+      // 深踩：目标逼近自身极速（88%~99% 的可用上限），
+      // 但至少比玩家快一截，抛离感明确；慢车则顶着自身极速跑。
+      const deep = cap * (0.88 + Math.random() * 0.11);
+      return ['push', Math.min(cap, Math.max(deep, player + 30 + Math.random() * 45)),
+        4.5 + Math.random() * 4];
+    };
+    if (z > 6) {
+      // 身后追赶：多数时候踩油门追超，偶尔巡航喘息
+      if (roll < 0.55 + r.aggression * 0.35) return push();
+      return ['chase', Math.min(cap, Math.max(player + 18 + Math.random() * 30, cruise * 1.12)),
+        2.5 + Math.random() * 3];
+    }
+    if (z < -165) {
+      // 前方甩太远：橡皮筋收油等玩家（偶尔仍任性深踩，靠回收兜底）
+      if (roll < (r.ownSpeed < cap * 0.8 ? 0.38 : 0.15)) return push();
+      return ['lift', Math.min(cap, Math.max(cruise * 0.96, player * 0.9)),
+        3 + Math.random() * 3];
+    }
+    if (z < -55) {
+      // 前方中距离：最容易继续加速抛离，偶尔收油让玩家看到希望
+      if (roll < 0.45 + r.aggression * 0.4) return push();
+      if (roll < 0.82) {
+        return ['cruise', Math.min(cap, Math.max(player + 8 + Math.random() * 22, cruise * 1.06)),
+          2.5 + Math.random() * 3.5];
+      }
+      return ['lift', Math.min(cap, Math.max(cruise * 1.0, player * 0.94)), 2 + Math.random() * 2.5];
+    }
+    // 并排 / 近距离缠斗：贴着玩家速度拉锯，时而抢先时而被反超
+    if (roll < 0.4 + r.aggression * 0.35) return push();
+    if (roll < 0.8) {
+      return ['battle', Math.min(cap, player + (Math.random() * 36 - 10)), 2 + Math.random() * 3];
+    }
+    return ['lift', Math.min(cap, Math.max(cruise * 1.02, player * 0.92)), 1.8 + Math.random() * 2.2];
   }
 
   /** 对手车放置：开局前方错开、身后一辆追赶；回收时在视线外重生，
@@ -1219,6 +1279,10 @@ export class Race3D {
       r.wasAhead = s.z < 0;
       // 身后实例给较快速度，保证能追上来超车
       if (s.z > 0) r.baseFrac = Math.max(r.baseFrac, 1.08);
+      r.ownSpeed = Math.min(r.topSpeed * r.skill, this.cruiseSpeed * r.baseFrac);
+      r.targetSpeed = r.ownSpeed;
+      r.throttleTimer = 0.6 + Math.random() * 1.6; // 开局不久就做第一次油门决策
+      r.mode = 'cruise';
     }
     r.x = LANES[r.lane];
     r.passed = false;
@@ -1251,6 +1315,15 @@ export class Race3D {
     r.passed = false;
     r.wasAhead = toAhead;
     r.laneTimer = 4 + Math.random() * 6;
+    // 重生速度与位置匹配：前方重生带着速度（可能继续抛离），
+    // 身后重生速度更高保证追得上来；随后立刻进入油门决策。
+    const cap = r.topSpeed * r.skill;
+    r.ownSpeed = toAhead
+      ? clamp(this.speed + (Math.random() * 45 - 8), this.cruiseSpeed * 0.98, cap)
+      : clamp(this.speed + 24 + Math.random() * 30, this.cruiseSpeed * 1.1, cap);
+    r.targetSpeed = r.ownSpeed;
+    r.throttleTimer = 0.4 + Math.random() * 1.4;
+    r.mode = 'cruise';
   }
 
   /* ---------------- 对局状态 ---------------- */
@@ -1682,17 +1755,36 @@ export class Race3D {
     let desiredLane = this.lane;
     for (const ob of this.obstacles) {
       if (ob.persistent) {
-        // 对手车竞速：自身速度略高于玩家巡航，起伏 ±3% 制造拉锯；
-        // 玩家掉回巡航时对手相对前进（超车），连对加速时被玩家追上反超。
-        const wobble = 1 + Math.sin(tNow * 0.35 + ob.phase) * 0.03;
-        ob.ownSpeed = this.cruiseSpeed * ob.baseFrac * wobble;
+        // 对手车 AI：油门状态机决定目标速度，加减速按真实车辆感积分——
+        // 低速加速猛、逼近自身极速时加速度被风阻吃掉逐渐衰减；
+        // 收油滑行减速缓，目标远低于当前速度时才重刹。
+        ob.throttleTimer -= dt;
+        if (ob.throttleTimer <= 0) {
+          const [mode, target, hold] = this.rivalAiDecision(ob);
+          ob.mode = mode;
+          ob.targetSpeed = target;
+          ob.throttleTimer = hold;
+        }
+        // 目标速度带 ±1.5% 呼吸起伏，避免 AI 速度像定速巡航一样死板
+        let desired = ob.targetSpeed * (1 + Math.sin(tNow * 0.35 + ob.phase) * 0.015);
         // 同车道跟车：前方近距离有对手车时压速不重叠，并尝试变道超越
         const aheadSame = this.rivals.find((o) => o !== ob && o.lane === ob.lane
           && o.group.position.z < ob.group.position.z
           && ob.group.position.z - o.group.position.z < 11);
         if (aheadSame) {
-          ob.ownSpeed = Math.min(ob.ownSpeed, aheadSame.ownSpeed);
+          desired = Math.min(desired, aheadSame.ownSpeed);
           if (ob.laneTimer > 1.2) ob.laneTimer = 1.2;
+        }
+        const cap = ob.topSpeed * ob.skill;
+        desired = clamp(desired, 60, cap);
+        if (desired > ob.ownSpeed) {
+          const headroom = clamp(1 - ob.ownSpeed / Math.max(1, ob.topSpeed), 0, 1);
+          const accel = (18 + 58 * headroom) * (0.85 + ob.aggression * 0.3);
+          ob.ownSpeed = Math.min(desired, ob.ownSpeed + accel * dt);
+        } else {
+          const gap = ob.ownSpeed - desired;
+          const decel = gap > 70 ? 95 : gap > 30 ? 58 : 34; // 重刹 / 收油 / 滑行
+          ob.ownSpeed = Math.max(desired, ob.ownSpeed - decel * dt);
         }
         const rivalWorld = worldSpeedFor(ob.ownSpeed, this.spec);
         ob.group.position.z += (world - rivalWorld) * dt;
