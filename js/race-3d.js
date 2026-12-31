@@ -2,7 +2,7 @@
  * race-3d.js — NitroWord 3D 极速模式
  *
  * 第三人称追车视角 · 霓虹夜赛道 · 答对加速 / 答错减半
- * 慢车与路障避让漂移 · 连对里程碑侧边倾斜斜坡飞跃 + 空中翻滚（狂野飙车9式）
+ * GLB 对手车竞速（答题不佳会被超车）· 路障避让漂移 · 按距离出现的侧边斜坡飞跃
  *
  * 座驾：当前装备的带 3D 模型座驾（27 台真实车型 GLB），
  * 或主页试玩入口的默认 Pagani Zonda R。各模型作者/许可见页面左下角署名。
@@ -43,8 +43,13 @@ const GLB_LOADERS = {
 /* ------------------------------------------------------------------ */
 
 const LANES = [-3.6, 0, 3.6];
-// 起跳频率：每连对 2 题一座斜坡（原 3/6/9 里程碑，Tanis 要求加倍）
-const RAMP_COMBO_STEP = 2;
+// 起跳频率：不看连对，按行驶距离出现——首座约 380 世界单位后，
+// 之后每 480~680 一座（巡航约每 12~16 秒、高速约每 6~9 秒一座）。
+const RAMP_FIRST_AT = 320;
+const RAMP_INTERVAL = [420, 600];
+// 对手车：每局随机 2~3 辆项目 GLB 车型，速度略高于玩家巡航——
+// 答题不佳（掉回巡航）会被超车，连对 1~2 题即可追回反超，营造竞速感。
+const RIVAL_SPEED_FRACS = [1.04, 1.10, 1.16]; // 相对玩家巡航速度
 
 /**
  * 各座驾真实极速（km/h）与动力形式——连对速度阶梯按极速比例缩放。
@@ -402,136 +407,6 @@ function synthSunTexture() {
   return tex;
 }
 
-
-/* ------------------------------------------------------------------ */
-/* 交通车（侧面轮廓拉伸 + 倒角，非方块拼凑）                            */
-/* ------------------------------------------------------------------ */
-
-const TRAFFIC_COLORS = [0xb8bcc6, 0x3a6fd8, 0xc23b2e, 0x2e8f86, 0xe8e4da, 0x54586a, 0xd98a2b, 0x6a4fd8];
-
-function carProfileShape(kind) {
-  const s = new THREE.Shape();
-  if (kind === 'suv') {
-    s.moveTo(-2.25, 0.32); s.lineTo(-2.3, 0.95); s.quadraticCurveTo(-2.3, 1.12, -2.05, 1.16);
-    s.lineTo(-1.15, 1.24); s.quadraticCurveTo(-0.75, 1.72, -0.25, 1.76);
-    s.lineTo(1.15, 1.76); s.quadraticCurveTo(1.7, 1.72, 1.95, 1.3);
-    s.lineTo(2.28, 1.05); s.quadraticCurveTo(2.36, 0.7, 2.3, 0.34);
-    s.lineTo(1.62, 0.3); s.absarc(1.25, 0.32, 0.4, 0, Math.PI, false);
-    s.lineTo(-0.85, 0.3); s.absarc(-1.25, 0.32, 0.4, 0, Math.PI, false);
-    s.closePath();
-  } else if (kind === 'hatch') {
-    s.moveTo(-2.05, 0.3); s.quadraticCurveTo(-2.18, 0.72, -1.95, 0.92);
-    s.lineTo(-1.0, 1.02); s.quadraticCurveTo(-0.55, 1.48, 0.05, 1.5);
-    s.lineTo(0.95, 1.48); s.quadraticCurveTo(1.6, 1.42, 1.95, 0.95);
-    s.quadraticCurveTo(2.14, 0.6, 2.05, 0.3);
-    s.lineTo(1.55, 0.28); s.absarc(1.18, 0.3, 0.38, 0, Math.PI, false);
-    s.lineTo(-0.8, 0.28); s.absarc(-1.18, 0.3, 0.38, 0, Math.PI, false);
-    s.closePath();
-  } else { // sedan
-    s.moveTo(-2.3, 0.3); s.quadraticCurveTo(-2.42, 0.66, -2.2, 0.86);
-    s.lineTo(-1.25, 0.98); s.quadraticCurveTo(-0.8, 1.42, -0.15, 1.46);
-    s.lineTo(0.75, 1.44); s.quadraticCurveTo(1.45, 1.36, 1.95, 0.92);
-    s.lineTo(2.32, 0.82); s.quadraticCurveTo(2.42, 0.55, 2.3, 0.3);
-    s.lineTo(1.72, 0.28); s.absarc(1.35, 0.3, 0.38, 0, Math.PI, false);
-    s.lineTo(-0.98, 0.28); s.absarc(-1.35, 0.3, 0.38, 0, Math.PI, false);
-    s.closePath();
-  }
-  return s;
-}
-
-function buildTrafficCar(kind, color) {
-  const group = new THREE.Group();
-  const paint = new THREE.MeshPhysicalMaterial({
-    color, metalness: 0.55, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.25,
-  });
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: 0x10151f, metalness: 0.9, roughness: 0.12, envMapIntensity: 1.4,
-  });
-  const bodyGeo = new THREE.ExtrudeGeometry(carProfileShape(kind), {
-    depth: 1.62, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.09,
-    bevelSegments: 3, curveSegments: 14,
-  });
-  bodyGeo.translate(0, 0, -0.81);
-  const body = new THREE.Mesh(bodyGeo, paint);
-  body.castShadow = true; body.receiveShadow = true;
-  group.add(body);
-
-  // 玻璃座舱：略内缩的轮廓拉伸
-  const cabin = new THREE.Shape();
-  const topY = kind === 'suv' ? 1.72 : 1.44;
-  cabin.moveTo(-0.95, 0.98);
-  cabin.quadraticCurveTo(-0.55, topY - 0.04, 0.0, topY);
-  cabin.lineTo(0.72, topY - 0.03);
-  cabin.quadraticCurveTo(1.3, topY - 0.1, 1.72, 0.98);
-  cabin.closePath();
-  const cabinGeo = new THREE.ExtrudeGeometry(cabin, {
-    depth: 1.5, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07,
-    bevelSegments: 2, curveSegments: 12,
-  });
-  cabinGeo.translate(0, 0, -0.75);
-  group.add(new THREE.Mesh(cabinGeo, glass));
-
-  // 车轮
-  const tireGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.26, 24);
-  tireGeo.rotateX(Math.PI / 2);
-  const hubGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.28, 12);
-  hubGeo.rotateX(Math.PI / 2);
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.92 });
-  const hubMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd6, metalness: 0.9, roughness: 0.3 });
-  const wheelX = kind === 'hatch' ? 1.18 : 1.35;
-  const wheels = [];
-  for (const [wx, wz] of [[-wheelX, -0.82], [-wheelX, 0.82], [wheelX, -0.82], [wheelX, 0.82]]) {
-    const wheel = new THREE.Group();
-    wheel.position.set(wx, 0.34, wz);
-    const tire = new THREE.Mesh(tireGeo, tireMat); tire.castShadow = true;
-    wheel.add(tire, new THREE.Mesh(hubGeo, hubMat));
-    group.add(wheel); wheels.push(wheel);
-  }
-
-  // 轮廓约定：车头在 -X（低引擎盖→前挡风），车尾在 +X（后窗→行李厢）。
-  // 贯穿式尾灯带在车尾 +X（朝向后方追赶的玩家）+ 前大灯在车头 -X。
-  const tailMat = new THREE.MeshStandardMaterial({
-    color: 0x33060a, emissive: 0xff1e2e, emissiveIntensity: 2.6, roughness: 0.4,
-  });
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 1.5), tailMat);
-  tail.position.set(2.34, kind === 'suv' ? 1.02 : 0.8, 0);
-  group.add(tail);
-  const headMat = new THREE.MeshStandardMaterial({
-    color: 0x222211, emissive: 0xfff2c4, emissiveIntensity: 2.2, roughness: 0.4,
-  });
-  for (const hz of [-0.58, 0.58]) {
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 0.42), headMat);
-    head.position.set(-2.34, 0.74, hz);
-    group.add(head);
-  }
-  // 车尾细节（玩家从后方看到）：车牌 + 双排气 + 扩散器
-  const plate = new THREE.Mesh(
-    new THREE.BoxGeometry(0.05, 0.2, 0.62),
-    new THREE.MeshStandardMaterial({ color: 0xe8ecf4, roughness: 0.5, emissive: 0x333a44 }),
-  );
-  plate.position.set(2.36, 0.55, 0);
-  group.add(plate);
-  const exhaustMat = new THREE.MeshStandardMaterial({ color: 0x9aa0ae, metalness: 0.95, roughness: 0.35 });
-  const exhaustGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.16, 14);
-  exhaustGeo.rotateZ(Math.PI / 2);
-  for (const ez of [-0.55, 0.55]) {
-    const exhaust = new THREE.Mesh(exhaustGeo, exhaustMat);
-    exhaust.position.set(2.34, 0.3, ez);
-    group.add(exhaust);
-  }
-  const diffuser = new THREE.Mesh(
-    new THREE.BoxGeometry(0.08, 0.16, 1.35),
-    new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.8 }),
-  );
-  diffuser.position.set(2.32, 0.22, 0);
-  group.add(diffuser);
-  // 车头 -X 转到赛道朝向（车头 -Z，与玩家同向；车尾 +X 朝向镜头）
-  group.rotation.y = -Math.PI / 2;
-  const wrap = new THREE.Group();
-  wrap.add(group);
-  wrap.userData.wheels = wheels;
-  return wrap;
-}
 
 function buildCone() {
   const group = new THREE.Group();
@@ -1200,10 +1075,11 @@ export class Race3D {
 
     // 障碍物池
     this.obstacles = [];
+    this.rivals = []; // GLB 对手车（常驻竞速，回收循环）
     this.spawnTimer = 2.2;
+    this.distance = 0; // 本局已行驶世界单位（坡道按距离出现）
+    this.nextRampAt = RAMP_FIRST_AT;
     this.ramp = null;
-    this.rampPending = 0; // 待触发的翻滚圈数
-    this.rampPendingSide = 1; // 待触发斜坡所在侧（-1 左 / +1 右）
     this.rampSideNext = 1; // 斜坡左右交替出现
     this.landBounce = 0;
     this.recovery = null; // 落地恢复（悬挂回弹 + 渐进回正车道）
@@ -1230,7 +1106,7 @@ export class Race3D {
     });
     const materials = { flameOuter, flameInner, flameShock };
     const loader = GLB_LOADERS[this.ctx.car.modelId] || loadPaganiZondaRModel;
-    const model = await loader(materials);
+    const [model] = await Promise.all([loader(materials), this.loadRivals()]);
     this.dom.loadingFill.style.width = '85%';
     this.carModel = model;
 
@@ -1278,6 +1154,67 @@ export class Race3D {
     this.scene.add(blob);
   }
 
+  /** 对手车：随机抽 2~3 辆不同 GLB 车型（避开玩家座驾），常驻赛道竞速。
+   *  与玩家车并行加载；单辆失败只少一辆，不挡开局。 */
+  async loadRivals() {
+    const ids = Object.keys(GLB_LOADERS).filter((id) => id !== this.ctx.car.modelId);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    const count = 2 + Math.floor(Math.random() * 2); // 2~3 辆
+    const fracs = RIVAL_SPEED_FRACS.slice(0, count)
+      .sort(() => Math.random() - 0.5);
+    const models = await Promise.all(ids.slice(0, count).map(async (id) => {
+      try {
+        const mats = {
+          flameOuter: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }),
+          flameInner: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }),
+          flameShock: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }),
+        };
+        return { id, model: await GLB_LOADERS[id](mats) };
+      } catch { return null; }
+    }));
+    this.rivals = models.filter(Boolean).map(({ id, model }, i) => {
+      model.flamesGroup.visible = false;
+      // 对手车不投阴影省绘制，用接触阴影 blob 贴地
+      model.carRoot.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+      const yaw = new THREE.Group();
+      yaw.rotation.y = Math.PI / 2; // 车头 +X → -Z，与玩家同向
+      yaw.add(model.carRoot);
+      const group = new THREE.Group();
+      group.add(yaw);
+      const blob = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.4, 5.6),
+        new THREE.MeshBasicMaterial({
+          map: this.glowTex, color: 0x000000, transparent: true,
+          opacity: 0.4, depthWrite: false,
+        }),
+      );
+      blob.rotation.x = -Math.PI / 2;
+      blob.position.y = 0.02;
+      group.add(blob);
+      this.scene.add(group);
+      return {
+        group, kind: 'traffic', persistent: true, modelId: id, model,
+        lane: 0, x: 0, ownSpeed: this.cruiseSpeed * fracs[i],
+        baseFrac: fracs[i], phase: Math.random() * Math.PI * 2,
+        laneTimer: 4 + Math.random() * 6, passed: false, wasAhead: true,
+      };
+    });
+  }
+
+  /** 对手车初始/回收放置：开局在前方错开车道；回收时轮换前后。 */
+  placeRival(r, i, initial = false) {
+    if (initial) {
+      r.lane = [0, 2, 1][i % 3];
+      r.group.position.set(LANES[r.lane], 0, [-34, -62, -92][i % 3]);
+      r.wasAhead = true;
+    }
+    r.x = LANES[r.lane];
+    r.passed = false;
+  }
+
   /* ---------------- 对局状态 ---------------- */
 
   resetRun() {
@@ -1296,14 +1233,14 @@ export class Race3D {
     this.nitroTime = 0;
     this.finishSprint = 0;
     this.flight = null;
-    this.rampPending = 0;
+    this.distance = 0;
+    this.nextRampAt = RAMP_FIRST_AT;
     this.rampSideNext = 1;
     this.landBounce = 0;
     this.recovery = null;
     this.landShake = 0;
     for (const p of this.smoke) this.scene.remove(p.sprite);
     this.smoke = [];
-    this.rampMilestonesHit = new Set();
     this.inputHeld = false;
     this.finished = false;
     this.question = null;
@@ -1311,8 +1248,9 @@ export class Race3D {
     this.waitingRescue = false;
     this.answeredCurrent = false;
     this.pendingDontKnow = false;
-    for (const ob of this.obstacles) this.scene.remove(ob.group);
-    this.obstacles = [];
+    for (const ob of this.obstacles) if (!ob.persistent) this.scene.remove(ob.group);
+    this.obstacles = this.rivals.slice();
+    this.rivals.forEach((r, i) => this.placeRival(r, i, true));
     if (this.ramp) { this.scene.remove(this.ramp.group); this.ramp = null; }
     this.spawnTimer = 2.4;
     this.dom.result.classList.add('hidden');
@@ -1389,17 +1327,6 @@ export class Race3D {
       this.ctx.audio.correct(Math.min(this.combo, 7));
       if (typeof this.ctx.audio.nitro === 'function') this.ctx.audio.nitro();
       this.showBanner(this.combo >= 3 ? `🔥 连对 ×${this.combo} · +${gained}` : `✅ +${gained}`, 'good');
-      // 每连对 2 题 → 一座侧边斜坡（连对 8+ 升级 720° 双翻滚）。
-      // 斜坡从 -200 处驶来约需 2~3 秒、飞行约 1.5 秒，答题节奏下不会堆叠：
-      // 飞行/爬坡期间触发的下一座只记 pending，落地后才生成。
-      if (this.combo >= RAMP_COMBO_STEP && this.combo % RAMP_COMBO_STEP === 0) {
-        this.rampPending = this.combo >= 8 ? 2 : 1;
-        this.rampPendingSide = this.rampSideNext;
-        this.rampSideNext *= -1; // 下一座斜坡换另一侧
-        this.showBanner(
-          `🛫 前方${this.rampPendingSide < 0 ? '左侧' : '右侧'}斜坡！变道上坡翻滚！`, 'ramp',
-        );
-      }
       this.updateHud();
       setTimeout(() => {
         if (this.disposed) return;
@@ -1431,7 +1358,6 @@ export class Race3D {
     });
     if (wrongIdx >= 0) buttons[wrongIdx].classList.add('wrong');
     this.combo = 0;
-    this.rampMilestonesHit.clear();
     this.targetSpeed = Math.max(this.cruiseSpeed, this.speed * 0.5);
     this.skidTime = 0.85;
     this.ctx.audio.wrong();
@@ -1564,18 +1490,10 @@ export class Race3D {
   /* ---------------- 障碍与斜坡 ---------------- */
 
   spawnObstacle() {
-    const roll = Math.random();
-    let group, kind, ownSpeed;
-    if (roll < 0.62) {
-      kind = 'traffic';
-      const types = ['sedan', 'hatch', 'suv'];
-      group = buildTrafficCar(types[Math.floor(Math.random() * 3)],
-        TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)]);
-      ownSpeed = 88 + Math.random() * 26; // km/h 慢车
-    } else if (roll < 0.82) {
+    let group, kind;
+    if (Math.random() < 0.55) {
       kind = 'barrier';
       group = buildBarrier(this.glowTex);
-      ownSpeed = 0;
     } else {
       kind = 'cones';
       group = new THREE.Group();
@@ -1584,24 +1502,29 @@ export class Race3D {
         cone.position.set((i - 1) * 0.85, 0, (i % 2) * 0.7);
         group.add(cone);
       }
-      ownSpeed = 0;
     }
     const lane = Math.floor(Math.random() * 3);
     group.position.set(LANES[lane], 0, -195);
     this.scene.add(group);
-    this.obstacles.push({ group, kind, lane, ownSpeed, passed: false, nearMissed: false });
+    this.obstacles.push({ group, kind, lane, ownSpeed: 0, passed: false, nearMissed: false });
   }
 
   spawnRamp() {
-    // 清掉场上障碍，保证变道上坡的路线干净
-    for (const ob of this.obstacles) this.scene.remove(ob.group);
-    this.obstacles = [];
-    const side = this.rampPendingSide;
+    // 清掉场上路障，保证变道上坡的路线干净（对手车常驻，只让开坡侧车道）
+    for (const ob of this.obstacles) if (!ob.persistent) this.scene.remove(ob.group);
+    this.obstacles = this.rivals.slice();
+    const side = this.rampSideNext;
+    this.rampSideNext *= -1;
+    for (const r of this.rivals) {
+      if (r.lane === (side < 0 ? 0 : 2)) r.lane = 1;
+    }
     const group = buildSlantRamp(side, this.glowTex);
     group.position.set(0, 0, -200);
     this.scene.add(group);
-    this.ramp = { group, rolls: this.rampPending, side, triggered: false, climbP: 0 };
-    this.rampPending = 0;
+    this.ramp = { group, rolls: this.combo >= 6 ? 2 : 1, side, triggered: false, climbP: 0 };
+    this.nextRampAt = this.distance
+      + RAMP_INTERVAL[0] + Math.random() * (RAMP_INTERVAL[1] - RAMP_INTERVAL[0]);
+    this.showBanner(`🛫 前方${side < 0 ? '左侧' : '右侧'}斜坡！变道上坡翻滚！`, 'ramp');
   }
 
   startFlight(rolls, side) {
@@ -1675,6 +1598,7 @@ export class Race3D {
     this.speedT = speedT;
 
     // 路面滚动
+    this.distance += world * dt;
     this.roadTex.offset.y += (world * dt) / (340 / 26);
 
     // 环境回收
@@ -1704,22 +1628,60 @@ export class Race3D {
       this.speedLineGeo.attributes.position.needsUpdate = true;
     }
 
-    // 障碍生成（斜坡在场时暂停生成，避免堵路）
+    // 障碍生成（斜坡在场时暂停生成，避免堵路；对手车常驻所以路障略疏）
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && !this.ramp && !this.flight && !this.finished) {
       this.spawnObstacle();
-      const gap = lerp(2.5, 1.55, speedT) * (0.8 + Math.random() * 0.55);
+      const gap = lerp(3.4, 2.2, speedT) * (0.8 + Math.random() * 0.55);
       this.spawnTimer = gap;
     }
-    if (this.rampPending > 0 && !this.ramp && !this.flight) this.spawnRamp();
+    // 斜坡按距离出现，不看连对：到点且不在坡/空中就生成下一座
+    if (!this.finished && !this.ramp && !this.flight && this.distance >= this.nextRampAt) {
+      this.spawnRamp();
+    }
 
     // 障碍移动与避让判定
     let desiredLane = this.lane;
     for (const ob of this.obstacles) {
-      const rel = world - worldSpeedFor(Math.max(ob.ownSpeed, 0), this.spec) * (ob.ownSpeed / this.cruiseSpeed);
-      ob.group.position.z += (ob.kind === 'traffic' ? world - 26 : world) * dt;
-      if (ob.kind === 'traffic' && ob.group.userData.wheels) {
-        for (const w of ob.group.userData.wheels) w.rotation.z += dt * 9; // 车头 -X 向前滚
+      if (ob.persistent) {
+        // 对手车竞速：自身速度略高于玩家巡航，起伏 ±3% 制造拉锯；
+        // 玩家掉回巡航时对手相对前进（超车），连对加速时被玩家追上反超。
+        const wobble = 1 + Math.sin(tNow * 0.35 + ob.phase) * 0.03;
+        ob.ownSpeed = this.cruiseSpeed * ob.baseFrac * wobble;
+        const rivalWorld = worldSpeedFor(ob.ownSpeed, this.spec);
+        ob.group.position.z += (world - rivalWorld) * dt;
+        for (const w of ob.model.wheelSpinGroups) w.rotation.z -= rivalWorld * dt * 2.4;
+        // 偶尔变道；从后方同车道逼近玩家时主动让开，避免穿模超车
+        ob.laneTimer -= dt;
+        const zNow = ob.group.position.z;
+        if (zNow > 5 && zNow < 42 && ob.lane === this.lane) {
+          ob.lane = this.lane === 1 ? (Math.random() < 0.5 ? 0 : 2) : 1;
+          ob.laneTimer = 5 + Math.random() * 6;
+        } else if (ob.laneTimer <= 0 && !this.ramp) {
+          ob.lane = clamp(ob.lane + (Math.random() < 0.5 ? -1 : 1), 0, 2);
+          ob.laneTimer = 5 + Math.random() * 7;
+        }
+        ob.x = lerp(ob.x, LANES[ob.lane], 1 - Math.exp(-dt * 1.6));
+        ob.group.position.x = ob.x;
+        ob.group.rotation.y = clamp((LANES[ob.lane] - ob.x) * -0.06, -0.18, 0.18);
+        // 被对手超车提示（对手从前方落到玩家身后 = 玩家反超；反之被超）
+        if (ob.wasAhead && zNow > 3) ob.wasAhead = false;
+        if (!ob.wasAhead && zNow < -3) {
+          ob.wasAhead = true;
+          if (!this.finished && !this.flight) {
+            this.showBanner('🏎️ 被超车了！答对追回去！', 'bad');
+          }
+        }
+        // 回收：被玩家甩到身后远处 → 回到后方再追上来；跑太远 → 回到后方重新竞速
+        if (zNow > 34 || zNow < -240) {
+          ob.lane = Math.floor(Math.random() * 3);
+          ob.x = LANES[ob.lane];
+          ob.group.position.set(ob.x, 0, 20 + Math.random() * 14);
+          ob.passed = false;
+          ob.wasAhead = false;
+        }
+      } else {
+        ob.group.position.z += world * dt;
       }
       if (ob.kind === 'barrier' && ob.group.userData.lamps) {
         const on = Math.sin(tNow * 9) > 0;
@@ -1741,7 +1703,7 @@ export class Race3D {
         if (candidates.length) desiredLane = candidates[0];
       }
       // 贴身超车奖励
-      if (!ob.passed && z > 1.5) {
+      if (!ob.passed && z > 1.5 && z < 12) {
         ob.passed = true;
         const lateral = Math.abs(ob.group.position.x - this.carX);
         if (lateral > 1.6 && lateral < 4.4 && speedT > 0.12 && !this.flight) {
@@ -1754,7 +1716,10 @@ export class Race3D {
       }
     }
     this.obstacles = this.obstacles.filter((ob) => {
-      if (ob.group.position.z > 26) { this.scene.remove(ob.group); return false; }
+      if (!ob.persistent && ob.group.position.z > 26) {
+        this.scene.remove(ob.group);
+        return false;
+      }
       return true;
     });
 
