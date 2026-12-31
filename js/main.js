@@ -766,7 +766,6 @@ function init() {
       if (garage3dInstance && cat === 'flame') garage3dInstance.setFlame(id);
       raceCar.setConfig(store.equipped);
       syncCar3DDisplay({ burst: true });
-      triggerGarageEquipFeedback(cat);
       audio.crate();
       renderGarage();
       refreshTitle();
@@ -2893,34 +2892,6 @@ function openPurchaseModal(cat, id, meta) {
   dom.btnPurchaseConfirm.focus();
 }
 
-function triggerGarageEquipFeedback(cat) {
-  if (!dom.garageCar) return;
-  const rect = dom.garageCar.getBoundingClientRect();
-  const w = rect.width || 640;
-  const h = rect.height || 220;
-  const s = Math.max(0.55, Math.min(1.15, w / 900));
-  // 3D 座驾固定前 3/4 机位：车身居中偏右、排气在左后、轮毂在下部两侧
-  let spots = [];
-  if (cat === 'flame') {
-    spots = [{ pt: { x: w * 0.30, y: h * 0.72 }, w: 138 * s, h: 76 * s, ring: 90 * s }];
-  } else {
-    spots = [{ pt: { x: w * 0.58, y: h * 0.52 }, w: 340 * s, h: 120 * s, ring: 148 * s }];
-  }
-
-  for (const spot of spots) {
-    const fxEl = document.createElement('div');
-    fxEl.className = 'garage-equip-fx';
-    fxEl.style.left = `${spot.pt.x.toFixed(1)}px`;
-    fxEl.style.top = `${spot.pt.y.toFixed(1)}px`;
-    fxEl.style.setProperty('--sweep-w', `${Math.round(spot.w)}px`);
-    fxEl.style.setProperty('--sweep-h', `${Math.round(spot.h)}px`);
-    fxEl.style.setProperty('--ring-size', `${Math.round(spot.ring)}px`);
-    fxEl.innerHTML = '<span class="equip-sweep-mask"><span class="equip-sweep-beam"></span></span><span class="equip-pulse-ring"></span>';
-    dom.garageCar.appendChild(fxEl);
-    setTimeout(() => fxEl.remove(), 440);
-  }
-}
-
 function handleGarageItemAction(cat, id) {
   const carId = cat === 'car' ? id : activeGarageCarId();
   const status = store.inspectItem(cat, id, carId);
@@ -2940,7 +2911,6 @@ function handleGarageItemAction(cat, id) {
     if (garage3dInstance && cat === 'flame') garage3dInstance.setFlame(id);
     raceCar.setConfig(store.equipped);
     syncCar3DDisplay({ burst: true });
-    triggerGarageEquipFeedback(cat);
     audio.nitro();
     renderGarage();
     toast(`${status.meta.name} 已装车生效！`);
@@ -2953,7 +2923,6 @@ function handleGarageItemAction(cat, id) {
         paint: store.carCustomOf(id).paint, flame: store.carCustomOf(id).flame }
     : { ...(S.previewConfig || store.equipped), [cat]: id };
   syncCar3DDisplay({ burst: true });
-  triggerGarageEquipFeedback(cat);
   audio.combo(3);
   renderGarage();
 

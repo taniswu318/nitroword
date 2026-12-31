@@ -1780,67 +1780,6 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   margin-left: auto;
 }
 
-/* 换装部位 0.4s 斜向白色/金色扫描高光与微弱脉冲光圈 */
-.garage-equip-fx {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  z-index: 4;
-}
-.equip-sweep-mask {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: var(--sweep-w, 120px);
-  height: var(--sweep-h, 80px);
-  transform: translate(-50%, -50%);
-  overflow: hidden;
-  border-radius: 16px;
-}
-.equip-sweep-beam {
-  position: absolute;
-  top: -30%;
-  left: -75%;
-  width: 58%;
-  height: 160%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.92) 38%,
-    rgba(255, 213, 74, 0.9) 62%,
-    transparent 100%
-  );
-  transform: skewX(-26deg);
-  mix-blend-mode: screen;
-  filter: blur(1.5px);
-  animation: equipSweepMove 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.equip-pulse-ring {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: var(--ring-size, 84px);
-  height: var(--ring-size, 84px);
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 224, 120, 0.85);
-  box-shadow: 0 0 18px rgba(255, 213, 74, 0.42), inset 0 0 12px rgba(255, 255, 255, 0.22);
-  transform: translate(-50%, -50%) scale(0.55);
-  opacity: 0;
-  animation: equipPulseRing 0.4s ease-out forwards;
-}
-@keyframes equipSweepMove {
-  0% { left: -75%; opacity: 0.2; }
-  25% { opacity: 1; }
-  85% { opacity: 0.9; }
-  100% { left: 135%; opacity: 0; }
-}
-@keyframes equipPulseRing {
-  0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0.85; }
-  100% { transform: translate(-50%, -50%) scale(1.38); opacity: 0; }
-}
-
 /* 稀有度徽章 */
 .rarity-pill {
   display: inline-block;
