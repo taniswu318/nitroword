@@ -792,13 +792,13 @@ function attachQuadrantWheelNodes(gltfScene, carRoot, cfg, prefix, logTag) {
   const carRootInvMatrix = carRoot.matrixWorld.clone().invert();
   const exclude = new Set(cfg.excludeMaterials || []);
   const materials = cfg.materials ? new Set(cfg.materials) : null;
-  let scope = gltfScene;
-  if (cfg.parentName) {
-    scope = gltfScene.getObjectByName(cfg.parentName) || gltfScene;
-  }
+  const parentNames = cfg.parentNames || (cfg.parentName ? [cfg.parentName] : null);
+  const scopes = parentNames
+    ? parentNames.map((n) => gltfScene.getObjectByName(n)).filter(Boolean)
+    : [gltfScene];
   const candidates = [];
   const collect = (obj) => {
-    if (obj === scope && cfg.parentName) {
+    if (scopes.includes(obj) && parentNames) {
       for (const child of obj.children) collect(child);
       return;
     }
@@ -813,7 +813,7 @@ function attachQuadrantWheelNodes(gltfScene, carRoot, cfg, prefix, logTag) {
       if (o.isMesh && !exclude.has(getMaterialName(o.material))) candidates.push(o);
     });
   };
-  collect(scope);
+  for (const scope of scopes) collect(scope);
 
   const quads = { FL: [], FR: [], BL: [], BR: [] };
   for (const node of candidates) {
@@ -989,6 +989,23 @@ export async function loadShowroomGlbModel(materials, config) {
       if (config.hideNodeIncludes?.some((s) => obj.name?.includes(s))) obj.visible = false;
       if (config.hideNodePatterns?.some((re) => re.test(obj.name || ''))) obj.visible = false;
     });
+  }
+  // 车身与轮盖等共用同一材质时，按节点克隆出独立车漆材质（Czinger），
+  // 否则涂装会连轮盖一起变色
+  if (config.materialCloneRules?.length) {
+    for (const rule of config.materialCloneRules) {
+      let cloned = null;
+      gltf.scene.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        if (!rule.nodePatterns.some((re) => re.test(obj.name || ''))) return;
+        const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+        const idx = list.findIndex((m) => m?.name === rule.from);
+        if (idx < 0) return;
+        if (!cloned) { cloned = list[idx].clone(); cloned.name = rule.to; }
+        if (Array.isArray(obj.material)) obj.material[idx] = cloned;
+        else obj.material = cloned;
+      });
+    }
   }
   gltf.scene.updateMatrixWorld(true);
 
@@ -2114,15 +2131,15 @@ export const GENERIC_GLB_CARS = {
   },
   /* 2026-12-31 儿子惦记的 10 辆（meshopt HQ 压缩，Tuatara 225k->90k 减面） */
   'mazda-rx7': { url: './assets/models/2002_mazda_rx-7_spirit-r.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['Vehicle_Exterior_mm_wheel','Vehicle_Exterior_mm_tyre','Vehicle_Exterior_mm_rotor'] }, exhaust: [[-2.28,0.32,0.55]] },
-  'nissan-r34': { url: './assets/models/nissan_skyline_r34_gt-r.glb', rotationY: Math.PI * 0.5, exhaust: [[-2.28,0.32,0.55]] },
+  'nissan-r34': { url: './assets/models/nissan_skyline_r34_gt-r.glb', rotationY: Math.PI * 0.5, rimMaterialName: 'Material.012', pureWheelMaterials: ['Material.012','Material.010'], tireSubsetMaterials: ['Material.003'], exhaust: [[-2.28,0.32,0.55]] }, // 合并网格：轮毂.012/轮胎.010 纯轮拆分，.003 含轮拱只拆包络内，红卡钳.015 不进旋转组
   'mercedes-g63': { url: './assets/models/2015_mercedes-benz_g-class_g_63_amg.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^3DWheel[ _]'+(id[0]=='F'?'Front':'Rear')+'[ _]'+id[1]+'$')]})), exhaust: [[-2.28,0.35,-0.55],[-2.28,0.35,0.55]] },
-  'porsche-911-gt3rs': { url: './assets/models/porsche_911_gt3_rs_991.1_16.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['Rim1Mtl','Tyre1Mtl','Rotor1Mtl'] }, exhaust: [[-2.28,0.35,-0.18],[-2.28,0.35,0.18]] },
-  'ferrari-sf90': { url: './assets/models/2020_ferrari_sf90_stradale.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^3DWheel[ _]'+(id[0]=='F'?'Front':'Rear')+'[ _]'+id[1]+'$')]})), exhaust: [[-2.28,0.72,-0.22],[-2.28,0.72,0.22]] },
-  'lamborghini-revuelto': { url: './assets/models/free_lamborghini_revuelto.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^Wheel_'+id+'$')]})), exhaust: [[-2.28,0.78,-0.20],[-2.28,0.78,0.20]] },
-  'czinger-21c': { url: './assets/models/asphalt_8_czinger_21c.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation$')]})), exhaust: [[-2.28,0.55,-0.15],[-2.28,0.55,0.15]] },
-  'rimac-nevera': { url: './assets/models/2021_rimac_nevera.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^wheel_'+id+'$')]})), exhaust: [] },
-  'bugatti-bolide': { url: './assets/models/2021_bugatti_bolide.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^wheel_'+id+'$')]})), exhaust: [[-2.28,0.55,0]], flameRadius: 0.07 },
-  'ssc-tuatara': { url: './assets/models/2019_ssc_tuatara.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['SSC_Tuatara_2019_Wheel1A_3D_3DWheel1A_Material'] }, exhaust: [[-2.28,0.55,-0.18],[-2.28,0.55,0.18]] },
+  'porsche-911-gt3rs': { url: './assets/models/porsche_911_gt3_rs_991.1_16.glb', rotationY: Math.PI * 0.5, rimMaterialName: 'Rim1Mtl', pureWheelMaterials: ['Rim1Mtl','Tyre1Mtl','Rotor1Mtl'], exhaust: [[-2.28,0.35,-0.18],[-2.28,0.35,0.18]] }, // 合并网格按材质拆四轮，Caliper1Mtl 不进旋转组（旧象限归组把整组轮挂单枢轴乱飞）
+  'ferrari-sf90': { url: './assets/models/2020_ferrari_sf90_stradale.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^3DWheel[ _]'+(id[0]=='F'?'Front':'Rear')+'[ _]'+id[1]+'$')]})), staticWheelChildPatterns: [/SM_Brake_(FL|FR|RL|RR)/], exhaust: [[-2.28,0.72,-0.22],[-2.28,0.72,0.22]] }, // 卡钳 SM_Brake_* 摘出轮组静止，Disk/Hub 随轮转
+  'lamborghini-revuelto': { url: './assets/models/free_lamborghini_revuelto.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^Wheel_'+id+'$')]})), staticWheelChildPatterns: [/_Caliper_\d+$/], exhaust: [[-2.28,0.78,-0.20],[-2.28,0.78,0.20]] }, // 卡钳 Wheel_*_Caliper_0 摘出轮组静止，Brake_rotor 随轮转
+  'czinger-21c': { url: './assets/models/asphalt_8_czinger_21c.glb', rotationY: Math.PI * 0.5, materialCloneRules: [{ from: 'wheelBL_dcarbone_fiber__0', to: 'czinger_carpaint', nodePatterns: [/^chassis_/, /^detach_door/] }], wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation$')]})), exhaust: [[-2.28,0.55,-0.15],[-2.28,0.55,0.15]] },
+  'rimac-nevera': { url: './assets/models/2021_rimac_nevera.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^wheel_'+id+'$')]})), staticWheelChildPatterns: [/BRAKE_CALIPER/], exhaust: [] },
+  'bugatti-bolide': { url: './assets/models/2021_bugatti_bolide.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^wheel_'+id+'$')]})), staticWheelChildPatterns: [/BRAKE_CALIPER/], exhaust: [[-2.28,0.55,0]], flameRadius: 0.07 },
+  'ssc-tuatara': { url: './assets/models/2019_ssc_tuatara.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { parentNames: ['Combined_Wheels_3D_','Combined_Wheels_3D_Carbon1'] }, exhaust: [[-2.28,0.55,-0.18],[-2.28,0.55,0.18]] },
 };
 
 export function loadGenericGlbModel(materials, modelId, options = {}) {
@@ -2139,6 +2156,12 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     wheelNodePatterns: cfg.wheelNodePatterns,
     wheelBonePatterns: cfg.wheelBonePatterns,
     wheelQuadrantNodes: cfg.wheelQuadrantNodes,
+    rimMaterialName: cfg.rimMaterialName,
+    pureWheelMaterials: cfg.pureWheelMaterials ? new Set(cfg.pureWheelMaterials) : undefined,
+    tireSubsetMaterials: cfg.tireSubsetMaterials ? new Set(cfg.tireSubsetMaterials) : undefined,
+    manualWheelSpecs: cfg.manualWheelSpecs,
+    manualWheelExcludeMaterials: cfg.manualWheelExcludeMaterials ? new Set(cfg.manualWheelExcludeMaterials) : undefined,
+    materialCloneRules: cfg.materialCloneRules,
     colorScaleRules: cfg.colorScaleRules,
     materialTintRules: cfg.materialTintRules,
     staticWheelChildPatterns: cfg.staticWheelChildPatterns,

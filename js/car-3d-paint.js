@@ -202,6 +202,20 @@ export const MODEL_PAINT_3D = {
   'rimac-nevera-r': { materials: ['neveraRimac_NeveraR_2025Paint_Material1'], mode: 'tint-map', colorScale: 1.18 },
   // Mustang RTR：纯色原厂深灰；皮肤按钮换 livery01 贴图（同几何双皮肤）
   'ford-mustang-rtr': { materials: ['car_Ford_Mustang_RTR_Spec_5-FD_carpaint'], mode: 'replace', finish: { roughness: 0.3, envMapIntensity: 0.5 }, note: '涂装条可切换 RTR拉花 皮肤，点「原厂」恢复纯色' },
+  /* 2026-12-31 新 10 辆（洋红探针实测；此前漏登记导致全部改不了色） */
+  // RX-7 ext 是黑色车身贴图，乘色染不动，涂装时摘贴图纯色上漆，原厂恢复贴图
+  'mazda-rx7': { materials: ['Vehicle_Exterior_mm_ext'], mode: 'replace', stripMap: true, finish: { roughness: 0.34 } },
+  'nissan-r34': { materials: ['Material.001'], mode: 'replace', finish: { roughness: 0.34 } },
+  'mercedes-g63': { materials: ['M_Carpaint'], mode: 'replace', finish: { roughness: 0.34 } },
+  'porsche-911-gt3rs': { materials: ['Paint1Mtl'], mode: 'replace', finish: { roughness: 0.32 } },
+  // SF90 黑色 NERO 是饰件保留，只染 ROSSO 主车身
+  'ferrari-sf90': { materials: ['modelMAT_Carpaint_ROSSO_CORSA1'], mode: 'replace', finish: { roughness: 0.3 } },
+  'lamborghini-revuelto': { materials: ['Body'], mode: 'replace', finish: { roughness: 0.32 } },
+  // Czinger 车身与轮盖共用材质，loader 按节点克隆出 czinger_carpaint 专供涂装
+  'czinger-21c': { materials: ['czinger_carpaint'], mode: 'replace', stripMap: true, finish: { roughness: 0.34 } },
+  'rimac-nevera': { materials: ['Vehicle_Exterior_mm_ext'], mode: 'hue-shift', baseHue: 0.55, note: '涂装以色相偏移保留车身明暗，点「原厂」恢复' },
+  'bugatti-bolide': { materials: ['Vehicle_Exterior_mm_ext'], mode: 'hue-shift', baseHue: 0.55, note: '涂装以色相偏移保留蓝黑拉花，点「原厂」恢复' },
+  'ssc-tuatara': { materials: ['SSC_Tuatara_2019Paint_Material'], mode: 'replace', finish: { roughness: 0.32 } },
 };
 
 /* ------------------------------------------------------------------ */
@@ -703,6 +717,9 @@ export class Car3DCustomizer {
     const color = this._paintColorAt(t, this._tmpColor);
     for (const mat of this.paintMaterials) {
       const snap = snapshotFactory(mat);
+      // 黑色车身贴图乘色染不动（RX-7/Czinger）：涂装摘贴图纯色上漆，
+      // 上方非皮肤路径已先恢复原厂贴图，切回原厂/流光自动带回
+      if (cfg.stripMap && mat.map) { mat.map = null; mat.needsUpdate = true; }
       if (mat.color) mat.color.copy(color);
       // 涂装漆面统一压制洗白来源：高金属度吃环境色、RoomEnvironment 白反射、
       // clearcoat 白高光、sheen 绒光。逐车 cfg.finish 可覆盖。
