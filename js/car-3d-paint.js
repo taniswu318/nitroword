@@ -57,6 +57,7 @@ export const PAINT_3D = {
   'stealth-carbon':  { hex: 0x475569 },
   'solar-gold':      { hex: 0xf59e0b },
   rainbow:           { hex: 0xff2bd6, animated: 'rainbow' },
+  'flow-light':      { hex: 0x818cf8, animated: 'flow' }, // 流光：shader 渐变沿车身流动
   'galaxy-holo':     { hex: 0xa855f7, animated: 'galaxy' },
 };
 
@@ -340,6 +341,58 @@ function installHueShift(material) {
   return uniforms;
 }
 
+
+/* ------------------------------------------------------------------ */
+/* 流光涂装 shader：渐变色带沿车身纵轴流动（object-space 位置驱动，   */
+/* 与贴图/拉花叠加混合，保留车身明暗；uFlowOn=0 时完全不影响原材质）  */
+/* ------------------------------------------------------------------ */
+
+const flowUniforms = new WeakMap();
+
+function installFlow(material) {
+  let uniforms = flowUniforms.get(material);
+  if (uniforms) return uniforms;
+  uniforms = { uFlowOn: { value: 0 }, uFlowTime: { value: 0 } };
+  flowUniforms.set(material, uniforms);
+  const prevOnBeforeCompile = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prevOnBeforeCompile) prevOnBeforeCompile(shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vNwFlowPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvNwFlowPos = (modelMatrix * vec4(position, 0.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uFlowOn;
+        uniform float uFlowTime;
+        varying vec3 vNwFlowPos;
+        vec3 nwFlowPalette(float t) {
+          // 青 -> 蓝紫 -> 品红 -> 金 -> 青 的余弦色带
+          return 0.42 + 0.40 * cos(6.28318 * (t + vec3(0.00, 0.33, 0.67)));
+        }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        if (uFlowOn > 0.5) {
+          float nwFlowBand = vNwFlowPos.x * 0.30 + vNwFlowPos.y * 0.45 - uFlowTime * 0.25;
+          vec3 nwFlowCol = pow(nwFlowPalette(nwFlowBand), vec3(1.7)) * 1.55;
+          // 亮带扫过车身：主色带 + 一道高光流光
+          float nwSweep = pow(0.5 + 0.5 * sin(6.28318 * (nwFlowBand * 1.0)), 6.0);
+          nwFlowCol += nwSweep * 0.35;
+          float nwLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          diffuseColor.rgb = mix(diffuseColor.rgb, nwFlowCol * (0.45 + nwLum * 0.5), 0.95);
+        }`);
+  };
+  // 与 hue-shift 共存：cache key 需区分组合
+  const prevKey = material.customProgramCacheKey?.bind(material);
+  material.customProgramCacheKey = () => `nw-flow-paint|${prevKey ? prevKey() : ''}`;
+  material.needsUpdate = true;
+  return uniforms;
+}
+
+function setFlow(material, on) {
+  const uniforms = installFlow(material);
+  uniforms.uFlowOn.value = on ? 1 : 0;
+}
+
 function setHueShift(material, shift, satScale, lightScale) {
   const uniforms = installHueShift(material);
   uniforms.uHueShift.value = shift;
@@ -427,7 +480,7 @@ export class Car3DCustomizer {
   _rawPaintColorAt(t, target) {
     const def = PAINT_3D[this.paintId];
     if (!def) return null;
-    if (def.animated) animatedPaintColor(def.animated, t, target);
+    if (def.animated && def.animated !== 'flow') animatedPaintColor(def.animated, t, target);
     else target.setHex(def.hex);
     return target;
   }
@@ -459,7 +512,7 @@ export class Car3DCustomizer {
   _paintColorAt(t, target) {
     const def = PAINT_3D[this.paintId];
     if (!def) return null;
-    if (def.animated) animatedPaintColor(def.animated, t, target);
+    if (def.animated && def.animated !== 'flow') animatedPaintColor(def.animated, t, target);
     else target.setHex(def.hex);
     // 影棚/赛道强光 + ACES 会把漆面洗向白：上色前加深并提饱和，
     // 让渲染结果接近 2D 色卡（珍珠白只轻压，避免变灰）
@@ -586,6 +639,7 @@ export class Car3DCustomizer {
     this._applySkinDecal(skin);
     if (skin) {
       for (const mat of this.paintMaterials) {
+        if (flowUniforms.has(mat)) setFlow(mat, false);
         restoreFactory(mat);
         if (hueUniforms.has(mat)) setHueShift(mat, 0, 1, 1);
         if (skin.materials.includes(mat.name)) {
@@ -604,6 +658,7 @@ export class Car3DCustomizer {
     if (this.paintId === 'factory') {
       const factoryColor = this._factoryColor(this._tmpColor);
       for (const mat of this.paintMaterials) {
+        if (flowUniforms.has(mat)) setFlow(mat, false);
         restoreFactory(mat);
         if (hueUniforms.has(mat)) setHueShift(mat, 0, 1, 1);
         // 指定了原厂色的车：恢复快照后乘上原厂色（贴图拉花保留）
@@ -612,6 +667,22 @@ export class Car3DCustomizer {
       return;
     }
     const def = PAINT_3D[this.paintId];
+    if (this.paintId === 'flow-light') {
+      // 流光：恢复原厂贴图/明暗作底，shader 渐变色带沿车身流动
+      for (const mat of this.paintMaterials) {
+        restoreFactory(mat);
+        if (hueUniforms.has(mat)) setHueShift(mat, 0, 1, 1);
+        if (mat.color) mat.color.setHex(0xffffff);
+        const fin = cfg.finish || {};
+        if (mat.roughness !== undefined) mat.roughness = fin.roughness ?? 0.32;
+        if (mat.envMapIntensity !== undefined) mat.envMapIntensity = Math.min(fin.envMapIntensity ?? 0.5, 0.28);
+        setFlow(mat, true);
+      }
+      return;
+    }
+    for (const mat of this.paintMaterials) {
+      if (flowUniforms.has(mat)) setFlow(mat, false);
+    }
     if (cfg.mode === 'hue-shift') {
       const params = this._hueParamsAt(t);
       for (const mat of this.paintMaterials) {
@@ -685,8 +756,14 @@ export class Car3DCustomizer {
 
   /** 每帧调用：驱动渐变涂装变色与彩虹尾焰旋色。t 为累计秒数。 */
   update(t) {
+    if (this.paintId === 'flow-light') {
+      for (const mat of this.paintMaterials) {
+        const u = flowUniforms.get(mat);
+        if (u) u.uFlowTime.value = t;
+      }
+    }
     const paintDef = PAINT_3D[this.paintId];
-    if (paintDef?.animated && this.paintMaterials.length) {
+    if (paintDef?.animated && paintDef.animated !== 'flow' && this.paintMaterials.length) {
       if (MODEL_PAINT_3D[this.modelId]?.mode === 'hue-shift') {
         const params = this._hueParamsAt(t);
         if (params) {

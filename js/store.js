@@ -8,7 +8,7 @@
  */
 
 const KEY = 'nitroword.v1.profile';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const RARITIES = {
   common:    { id: 'common',    label: '普通', en: 'COMMON',    color: '#94a3b8', bg: 'rgba(148,163,184,0.14)' },
@@ -539,6 +539,100 @@ export const PARTS = {
   ],
 };
 
+
+/* ------------------------------------------------------------------ */
+/* 每车独立涂装/尾焰（2026-12-31 狂野飙车式车辆系统第一步）            */
+/* 公共涂装/尾焰商店下架：每辆车原厂 + 约 5 色精选（按车身 palette     */
+/* 就近取色 + 轮换补色）+ 专属皮肤；尾焰仅燃油/混动车，纯电无尾焰。   */
+/* 颜色 id 复用原 PARTS.paint/flame 的 id，3D 渲染层无需改动。          */
+/* ------------------------------------------------------------------ */
+
+export const EV_CAR_IDS = new Set([
+  'tesla-cybertruck', 'future-maglev', 'nio-ep9', 'vw-idr',
+  'mercedes-silver-lightning', 'byd-yangwang-u9',
+  'pininfarina-battista', 'rimac-nevera-r',
+]);
+export const isElectricCar = (carId) => EV_CAR_IDS.has(carId);
+
+export const CAR_SPECIAL_SKINS = {
+  'toyota-ae86': [{ id: 'skin:ae86-nitro', name: 'Nitro拉花', color: 'linear-gradient(135deg,#0ea5e9,#f59e0b,#dc2626)', rarity: 'epic', cost: 600, desc: '专属皮肤 · 深蓝青渐变+扫掠条纹+机盖动漫赛车手' }],
+  'byd-yangwang-u9': [{ id: 'skin:u9-nitro-itasha', name: 'Nitro痛车', color: 'linear-gradient(135deg,#0ea5e9,#f59e0b,#dc2626)', rarity: 'legendary', cost: 900, desc: '专属皮肤 · 真烘焙痛车贴图，机盖/车门动漫人物' }],
+  'ford-mustang-rtr': [{ id: 'skin:rtr-livery01', name: 'RTR拉花', color: 'linear-gradient(135deg,#0ea5e9,#f59e0b,#dc2626)', rarity: 'epic', cost: 700, desc: '专属皮肤 · RTR 漂移赛车原厂拉花' }],
+};
+
+const RARITY_COST_MULT = { common: 0.7, rare: 1, epic: 1.3, legendary: 1.7 };
+const round10 = (n) => Math.max(10, Math.round(n / 10) * 10);
+
+function hexHue(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return null;
+  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  if (max - min < 0.08) return null; // 无彩色不参与就近取色
+  let h;
+  if (max === r) h = ((g - b) / (max - min)) % 6;
+  else if (max === g) h = (b - r) / (max - min) + 2;
+  else h = (r - g) / (max - min) + 4;
+  return (h * 60 + 360) % 360;
+}
+const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+
+/** 每车涂装目录：原厂(免费) + 5 色精选 + 专属皮肤 */
+export function getCarPaints(carId) {
+  const car = CARS.find((c) => c.id === carId) || CARS[0];
+  const pool = PARTS.paint.filter((p) => p.id !== 'factory');
+  const idx = Math.max(0, CARS.indexOf(car));
+  const picked = [];
+  // 1) 与车身 palette 就近的 2 色
+  for (const hex of car.palette || []) {
+    const h = hexHue(hex);
+    if (h === null) continue;
+    const sorted = [...pool].filter((p) => !picked.includes(p) && hexHue(p.color) !== null)
+      .sort((a, b) => hueDist(hexHue(a.color), h) - hueDist(hexHue(b.color), h));
+    if (sorted[0] && hueDist(hexHue(sorted[0].color), h) < 45) picked.push(sorted[0]);
+    if (picked.length >= 2) break;
+  }
+  // 2) 按车序轮换补齐到 5 色（动态漆只给史诗/传奇作压轴）
+  const plain = pool.filter((p) => p.id !== 'rainbow' && p.id !== 'galaxy-holo');
+  for (let i = 0; picked.length < 5 && i < plain.length * 2; i++) {
+    const cand = plain[(idx * 3 + i * 2) % plain.length];
+    if (!picked.includes(cand)) picked.push(cand);
+  }
+  if (car.rarity === 'epic' || car.rarity === 'legendary') {
+    picked[4] = pool.find((p) => p.id === (idx % 2 ? 'rainbow' : 'galaxy-holo'));
+  }
+  const mult = RARITY_COST_MULT[car.rarity] || 1;
+  const baseCosts = [90, 140, 200, 300, 450];
+  return [
+    { id: 'factory', name: '原厂涂装', color: 'linear-gradient(135deg,#e2e8f0,#64748b,#1e293b)', rarity: 'common', cost: 0, desc: `${car.name} 出厂漆面` },
+    ...picked.map((p, i) => ({ ...p, cost: round10(baseCosts[i] * mult), desc: `${car.name} 专属配色` })),
+    { id: 'flow-light', name: '流光涂装', color: 'linear-gradient(120deg,#22d3ee,#818cf8,#e879f9,#fbbf24,#22d3ee)', rarity: 'legendary', cost: round10(900 * mult), desc: `${car.name} 高级涂装 · 渐变流光在车身上流动` },
+    ...(CAR_SPECIAL_SKINS[car.id] || []),
+  ];
+}
+
+/** 每车尾焰目录：纯电返回 []；燃油/混动 原厂蓝(免费) + 4 色 */
+export function getCarFlames(carId) {
+  const car = CARS.find((c) => c.id === carId) || CARS[0];
+  if (isElectricCar(car.id)) return [];
+  const pool = PARTS.flame.filter((f) => f.id !== 'blue');
+  const idx = Math.max(0, CARS.indexOf(car));
+  const picked = [];
+  for (let i = 0; picked.length < 4 && i < pool.length * 2; i++) {
+    const cand = pool[(idx * 2 + i * 3) % pool.length];
+    if (!picked.includes(cand)) picked.push(cand);
+  }
+  const mult = RARITY_COST_MULT[car.rarity] || 1;
+  const baseCosts = [80, 150, 240, 360];
+  return [
+    { id: 'blue', name: '原厂幽蓝氮气', color: '#38bdf8', rarity: 'common', cost: 0, desc: `${car.name} 出厂尾焰` },
+    ...picked.map((f, i) => ({ ...f, cost: round10(baseCosts[i] * mult), desc: `${car.name} 专属尾焰` })),
+  ];
+}
+
+export function defaultCarCustom() {
+  return { paint: 'factory', flame: 'blue', paints: ['factory'], flames: ['blue'] };
+}
+
 /* ------------------------------------------------------------------ */
 /* 能量点产出参数（50 关长线经济平衡）                                 */
 /* ------------------------------------------------------------------ */
@@ -593,11 +687,12 @@ export const DEFAULT_PROFILE = () => ({
   },
   equipped: {
     car: 'hw-twinflame',
-    paint: 'flame-orange',
+    paint: 'factory',
     spoiler: 'stock',
     wheels: 'five-spoke',
     flame: 'blue',
   },
+  carCustom: {},           // { [carId]: { paint, flame, paints:[], flames:[] } } 每车独立涂装/尾焰
   wrongPool: [],           // { id, dueAt, misses }
   settings: { sound: true, voice: true, motion: true },
 });
@@ -680,6 +775,55 @@ export function migrateProfile(raw) {
     flame: unlockedParts.flame.includes(rawEq.flame) ? rawEq.flame : 'blue',
   };
 
+
+  // v3 每车独立涂装/尾焰迁移：公共涂装/尾焰商店下架。
+  // 已购公共涂装/尾焰（免费款除外）全额退 EP；当前装备的涂装/尾焰
+  // 免费授予当前座驾（不丢外观）；其余车从原厂开始。旧 unlockedParts
+  // 字段保留不动（可逆/审计），新系统只读 carCustom。
+  const carCustom = {};
+  const rawCustom = raw.carCustom && typeof raw.carCustom === 'object' ? raw.carCustom : null;
+  if (rawCustom) {
+    for (const car of CARS) {
+      const c = rawCustom[car.id];
+      if (!c || typeof c !== 'object') continue;
+      const paintIds = new Set(getCarPaints(car.id).map((p) => p.id));
+      const flameIds = new Set(getCarFlames(car.id).map((f) => f.id));
+      const paints = Array.from(new Set(['factory', ...(Array.isArray(c.paints) ? c.paints.filter((id) => paintIds.has(id)) : [])]));
+      const flames = Array.from(new Set(['blue', ...(Array.isArray(c.flames) ? c.flames.filter((id) => flameIds.has(id)) : [])]));
+      carCustom[car.id] = {
+        paint: paints.includes(c.paint) ? c.paint : 'factory',
+        flame: flames.includes(c.flame) ? c.flame : 'blue',
+        paints, flames,
+      };
+    }
+  } else {
+    let refund = 0;
+    for (const id of unlockedParts.paint) {
+      const meta = PARTS.paint.find((p) => p.id === id);
+      if (meta && meta.cost > 0) refund += meta.cost;
+    }
+    for (const id of unlockedParts.flame) {
+      const meta = PARTS.flame.find((f) => f.id === id);
+      if (meta && meta.cost > 0) refund += meta.cost;
+    }
+    energy += refund;
+    const cur = defaultCarCustom();
+    // 当前外观免费保留：装备涂装须在该车目录内（皮肤/目录外则回原厂，EP 已退）
+    if (getCarPaints(equipped.car).some((p) => p.id === equipped.paint)) {
+      cur.paint = equipped.paint;
+      if (!cur.paints.includes(equipped.paint)) cur.paints.push(equipped.paint);
+    }
+    if (!isElectricCar(equipped.car) && getCarFlames(equipped.car).some((f) => f.id === equipped.flame)) {
+      cur.flame = equipped.flame;
+      if (!cur.flames.includes(equipped.flame)) cur.flames.push(equipped.flame);
+    }
+    carCustom[equipped.car] = cur;
+  }
+  // equipped.paint/flame 是当前座驾的派生缓存（赛道/展示/2D 旧路径共用）
+  const curCustom = carCustom[equipped.car] || defaultCarCustom();
+  equipped.paint = curCustom.paint;
+  equipped.flame = curCustom.flame;
+
   // 过滤旧版 L1-xx 格式的失效错题 ID，保留新版 Sxx-xx / 扩展词库 E00001 错题记录
   const wrongPool = Array.isArray(raw.wrongPool)
     ? raw.wrongPool.filter((w) => w && typeof w.id === 'string' && (w.id.startsWith('S') || w.id.startsWith('E')))
@@ -703,6 +847,7 @@ export function migrateProfile(raw) {
     stageStars: raw.stageStars && typeof raw.stageStars === 'object' ? { ...raw.stageStars } : {},
     unlockedCars: Array.from(new Set(unlockedCars)),
     unlockedParts,
+    carCustom,
     equipped,
     wrongPool,
     settings: { ...def.settings, ...(raw.settings || {}) },
@@ -713,8 +858,10 @@ export function migrateProfile(raw) {
   };
 }
 
-export function getItemMeta(cat, id) {
+export function getItemMeta(cat, id, carId) {
   if (cat === 'car') return CARS.find((c) => c.id === id) || null;
+  if (cat === 'paint' && carId) return getCarPaints(carId).find((p) => p.id === id) || null;
+  if (cat === 'flame' && carId) return getCarFlames(carId).find((f) => f.id === id) || null;
   return (PARTS[cat] || []).find((p) => p.id === id) || null;
 }
 
@@ -858,36 +1005,43 @@ export class Store {
   /* -------------------------- 双轨解锁与装车 -------------------------- */
 
   hasCar(id) { return this.data.unlockedCars.includes(id); }
-  hasPart(cat, id) { return (this.data.unlockedParts[cat] || []).includes(id); }
-  hasItem(cat, id) { return cat === 'car' ? this.hasCar(id) : this.hasPart(cat, id); }
+  /** 每车涂装/尾焰状态（不存在则回默认，不写存档） */
+  carCustomOf(carId) {
+    return this.data.carCustom?.[carId] || defaultCarCustom();
+  }
+  _ensureCarCustom(carId) {
+    if (!this.data.carCustom) this.data.carCustom = {};
+    if (!this.data.carCustom[carId]) this.data.carCustom[carId] = defaultCarCustom();
+    return this.data.carCustom[carId];
+  }
+  hasPart(cat, id, carId) {
+    if (cat === 'paint') return this.carCustomOf(carId || this.data.equipped.car).paints.includes(id);
+    if (cat === 'flame') return this.carCustomOf(carId || this.data.equipped.car).flames.includes(id);
+    return (this.data.unlockedParts[cat] || []).includes(id);
+  }
+  hasItem(cat, id, carId) { return cat === 'car' ? this.hasCar(id) : this.hasPart(cat, id, carId); }
 
-  /** 检查解锁状态：{ owned, stageMet, energyMet, canUnlock, meta }（仅需足够 EP 即可解锁） */
-  inspectItem(cat, id) {
-    const meta = getItemMeta(cat, id);
+  /** 检查解锁状态（paint/flame 按 carId 的专属目录，默认当前座驾） */
+  inspectItem(cat, id, carId) {
+    const meta = getItemMeta(cat, id, carId || this.data.equipped.car);
     if (!meta) return { owned: false, stageMet: false, energyMet: false, canUnlock: false, meta: null };
-    const owned = this.hasItem(cat, id);
-    const stageMet = true;
+    const owned = this.hasItem(cat, id, carId);
     const energyMet = this.data.energy >= meta.cost;
-    return {
-      owned,
-      stageMet,
-      energyMet,
-      canUnlock: !owned && energyMet,
-      meta,
-    };
+    return { owned, stageMet: true, energyMet, canUnlock: !owned && energyMet, meta };
   }
 
-  /** 消耗能量点解锁并自动装备 */
-  purchaseItem(cat, id) {
-    const status = this.inspectItem(cat, id);
+  /** 消耗 EP 解锁并自动装备（paint/flame 装到 carId，默认当前座驾） */
+  purchaseItem(cat, id, carId) {
+    const targetCar = carId || this.data.equipped.car;
+    const status = this.inspectItem(cat, id, targetCar);
     if (!status.meta) return { ok: false, reason: 'invalid' };
     if (status.owned) return { ok: false, reason: 'already', meta: status.meta };
     if (!status.energyMet) return { ok: false, reason: 'energy', meta: status.meta };
-
     this.data.energy -= status.meta.cost;
-    if (cat === 'car') this.data.unlockedCars.push(id);
-    else this.data.unlockedParts[cat].push(id);
-    this.data.equipped[cat] = id;
+    if (cat === 'car') { this.data.unlockedCars.push(id); this._equipCar(id); }
+    else if (cat === 'paint') { const c = this._ensureCarCustom(targetCar); c.paints.push(id); c.paint = id; this._syncEquippedCustom(); }
+    else if (cat === 'flame') { const c = this._ensureCarCustom(targetCar); c.flames.push(id); c.flame = id; this._syncEquippedCustom(); }
+    else { this.data.unlockedParts[cat].push(id); this.data.equipped[cat] = id; }
     this.save();
     return { ok: true, meta: status.meta };
   }
@@ -899,16 +1053,39 @@ export class Store {
     return true;
   }
 
-  unlockPart(cat, id) {
-    if (!PARTS[cat] || this.hasPart(cat, id)) return false;
-    this.data.unlockedParts[cat].push(id);
+  unlockPart(cat, id, carId) {
+    if (this.hasPart(cat, id, carId)) return false;
+    if (cat === 'paint') this._ensureCarCustom(carId || this.data.equipped.car).paints.push(id);
+    else if (cat === 'flame') this._ensureCarCustom(carId || this.data.equipped.car).flames.push(id);
+    else if (PARTS[cat]) this.data.unlockedParts[cat].push(id);
+    else return false;
     this.save();
     return true;
   }
 
-  equip(cat, id) {
-    if (!this.hasItem(cat, id)) return false;
-    this.data.equipped[cat] = id;
+  _syncEquippedCustom() {
+    const c = this.carCustomOf(this.data.equipped.car);
+    this.data.equipped.paint = c.paint;
+    this.data.equipped.flame = c.flame;
+  }
+  _equipCar(id) {
+    this.data.equipped.car = id;
+    this._syncEquippedCustom();
+  }
+
+  equip(cat, id, carId) {
+    if (cat === 'car') {
+      if (!this.hasCar(id)) return false;
+      this._equipCar(id);
+    } else if (cat === 'paint' || cat === 'flame') {
+      const targetCar = carId || this.data.equipped.car;
+      if (!this.hasPart(cat, id, targetCar)) return false;
+      this._ensureCarCustom(targetCar)[cat] = id;
+      this._syncEquippedCustom();
+    } else {
+      if (!this.hasItem(cat, id)) return false;
+      this.data.equipped[cat] = id;
+    }
     this.save();
     return true;
   }

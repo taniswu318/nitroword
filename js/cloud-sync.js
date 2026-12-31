@@ -185,6 +185,20 @@ export function mergeProfiles(localRaw, remoteRaw) {
     ]));
   }
 
+  // 每车涂装/尾焰：解锁取并集，装备取较新存档
+  const carCustom = {};
+  for (const carId of new Set([...Object.keys(local.carCustom || {}), ...Object.keys(remote.carCustom || {})])) {
+    const a = (local.carCustom || {})[carId] || {};
+    const b = (remote.carCustom || {})[carId] || {};
+    const pref = localNewer ? a : b;
+    carCustom[carId] = {
+      paint: pref.paint || 'factory',
+      flame: pref.flame || 'blue',
+      paints: Array.from(new Set(['factory', ...(a.paints || []), ...(b.paints || [])])),
+      flames: Array.from(new Set(['blue', ...(a.flames || []), ...(b.flames || [])])),
+    };
+  }
+
   const stageStars = {};
   const allStageKeys = new Set([
     ...Object.keys(local.stageStars || {}),
@@ -224,6 +238,7 @@ export function mergeProfiles(localRaw, remoteRaw) {
     stageStars,
     unlockedCars,
     unlockedParts,
+    carCustom,
     energy: preferred.energy,
     equipped: preferred.equipped,
     settings: preferred.settings,

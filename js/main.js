@@ -15,14 +15,14 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY } from './store.js?v=30';
-import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=4';
+import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar } from './store.js?v=31';
+import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=5';
 import { audio } from './audio.js?v=10';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
 import { Car } from './car.js?v=28';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
-import { MODEL_SKINS } from './car-3d-skins.js?v=4';
+
 
 const POS_DISPLAY = { 'phr.': '短语', idiom: '习语', slang: '俚语' };
 function formatPosLabel(pos) {
@@ -755,11 +755,13 @@ function init() {
   });
   dom.btnPurchaseConfirm.addEventListener('click', () => {
     if (!S.pendingPurchase) return;
-    const { cat, id } = S.pendingPurchase;
-    const res = store.purchaseItem(cat, id);
+    const { cat, id, carId } = S.pendingPurchase;
+    const res = store.purchaseItem(cat, id, carId);
     closePurchaseModal();
     if (res.ok) {
-      S.previewConfig = { ...store.equipped };
+      S.previewConfig = (cat === 'paint' || cat === 'flame') && carId && carId !== store.equipped.car
+        ? { ...store.equipped, car: carId, paint: store.carCustomOf(carId).paint, flame: store.carCustomOf(carId).flame }
+        : { ...store.equipped };
       if (garage3dInstance && cat === 'paint') garage3dInstance.setPaint(id);
       if (garage3dInstance && cat === 'flame') garage3dInstance.setFlame(id);
       raceCar.setConfig(store.equipped);
@@ -1321,7 +1323,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=45'),
+    import('./race-3d.js?v=46'),
     file ? fetch(file, { cache: 'force-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
     window.__nitrowordRace3DPreloadMs = Math.round(performance.now() - t0);
@@ -1377,7 +1379,7 @@ function syncCar3DDisplay({ burst = false } = {}) {
   };
   if (car3dDisplayModule) { mount(car3dDisplayModule); return; }
   if (!car3dDisplayPromise) {
-    car3dDisplayPromise = import('./car-3d-display.js?v=2')
+    car3dDisplayPromise = import('./car-3d-display.js?v=3')
       .then((mod) => { car3dDisplayModule = mod; return mod; })
       .catch((err) => {
         console.warn('3D 座驾展示模块加载失败:', err);
@@ -1680,7 +1682,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=45');
+    const { Race3D } = await import('./race-3d.js?v=46');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2504,8 +2506,8 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
 const GARAGE_CATEGORIES = [
   { id: 'car',        en: 'CARS',        name: '传奇座驾',    icon: '🏎️', hint: '点击已拥有座驾立即出战；点击未解锁座驾仅展台预览，点「购买」按钮消耗 EP 解锁' },
   { id: 'showroom3d', en: '3D SHOWROOM', name: '3D 殿堂展厅', icon: '💎', isShowroom3D: true, hint: '360° 自由拖拽检视合金车模清漆光影、双层鹅颈尾翼与动态氮气尾焰' },
-  { id: 'paint',      en: 'PAINT',       name: '涂装配色',    icon: '🎨', hint: '点击卡片实时预览金属漆反光质感，装车后 3D 展厅与 3D 赛道同步换装；EP 足够时点「购买」按钮解锁装车' },
-  { id: 'flame',      en: 'NITRO FLAME', name: '氮气尾焰',    icon: '🔥', hint: '点击卡片预览喷焰色彩与音爆特效，装车后 3D 展厅与 3D 赛道尾焰同步变色；EP 足够时点「购买」按钮解锁装车' },
+  { id: 'paint',      en: 'PAINT',       name: '专属涂装',    icon: '🎨', hint: '每辆车有自己的涂装目录（含专属皮肤），只对当前预览座驾生效；点击预览，EP 足够时点「购买」解锁装车' },
+  { id: 'flame',      en: 'NITRO FLAME', name: '专属尾焰',    icon: '🔥', hint: '尾焰按车独立解锁，仅燃油/混动车有尾焰，纯电车无尾焰；点击预览，EP 足够时点「购买」解锁装车' },
 ];
 
 let garage3dInstance = null;
@@ -2546,20 +2548,18 @@ function renderShowroom3DModelList(modelsMap) {
 function renderShowroomPaintDock(modelId) {
   const wrap = $('#s3d-paint-btns');
   if (!wrap) return;
-  const factoryEquipped = store.equipped.paint === 'factory';
-  const factoryBtn = `<button type="button" class="s3d-paint-btn" data-s3d-paint="factory" title="原厂漆面${factoryEquipped ? '（当前已装备）' : '（展厅预览，去车库涂装页装车）'}">
-      <span class="s3d-swatch s3d-swatch-factory" aria-hidden="true"></span>原厂${factoryEquipped ? ' ●' : ''}
-    </button>`;
-  const paintBtns = PARTS.paint.filter((p) => p.id !== 'factory').map((p) => {
-    const equipped = store.equipped.paint === p.id;
+  const car = CAR_BY_MODEL_ID[modelId];
+  const paints = car ? getCarPaints(car.id) : PARTS.paint;
+  const custom = car ? store.carCustomOf(car.id) : null;
+  wrap.innerHTML = paints.map((p) => {
+    const equipped = custom && custom.paint === p.id;
+    const owned = !custom || custom.paints.includes(p.id);
+    const label = p.id === 'factory' ? '原厂' : p.name;
     return `<button type="button" class="s3d-paint-btn" data-s3d-paint="${p.id}"
-      title="${p.name}${equipped ? '（当前已装备）' : '（展厅预览，去车库涂装页装车）'}">
-      <span class="s3d-swatch" style="background:${swatchStyle(p.color)}" aria-hidden="true"></span>${p.name}${equipped ? ' ●' : ''}
+      title="${p.name}${equipped ? '（当前已装备）' : owned ? '（展厅预览，去车库专属涂装装车）' : `（未解锁 ⚡${p.cost} EP，展厅预览）`}">
+      <span class="s3d-swatch" style="background:${swatchStyle(p.color)}" aria-hidden="true"></span>${label}${equipped ? ' ●' : owned ? '' : ' 🔒'}
     </button>`;
   }).join('');
-  const skinBtns = (MODEL_SKINS[modelId] || []).map((sk) =>
-    `<button type="button" class="s3d-paint-btn" data-s3d-paint="${sk.id}" title="专属皮肤（展厅预览）"><span class="s3d-swatch" style="background:linear-gradient(135deg,#0ea5e9,#f59e0b,#dc2626)" aria-hidden="true"></span>${sk.name}</button>`).join('');
-  wrap.innerHTML = factoryBtn + skinBtns + paintBtns;
 }
 
 function syncShowroom3DUI(modelId, paintId) {
@@ -2625,9 +2625,15 @@ function bindShowroom3DControls() {
         if (!btn) return;
         const targetModel = btn.dataset.s3dModel;
         S.showroom3dModel = targetModel;
-        // 切车保留当前涂装预览（原厂则各车恢复各自出厂漆面）
-        const currentPaint = garage3dInstance?.state.paint || store.equipped.paint;
-        if (garage3dInstance) garage3dInstance.setModel(targetModel);
+        // 切车显示该车自己的已装备涂装/尾焰（每车独立）
+        const targetCar = CAR_BY_MODEL_ID[targetModel];
+        const custom = targetCar ? store.carCustomOf(targetCar.id) : null;
+        const currentPaint = custom ? custom.paint : 'factory';
+        if (garage3dInstance) {
+          garage3dInstance.setPaint(currentPaint);
+          garage3dInstance.setFlame(custom ? custom.flame : 'blue');
+          garage3dInstance.setModel(targetModel);
+        }
         syncShowroom3DUI(targetModel, currentPaint);
         if (window.innerWidth <= 680) {
           setListCollapsed(true);
@@ -2708,8 +2714,11 @@ async function enterShowroom3D() {
   const targetModel = S.showroom3dModel || 'nio-ep9';
   // 进展厅立即反映当前装备（从车库预览跳转时带上预览中的涂装/尾焰）
   const activeCfg = S.previewConfig || store.equipped;
-  const paint = activeCfg.paint || store.equipped.paint;
-  const flame = activeCfg.flame || store.equipped.flame;
+  const targetCar = CAR_BY_MODEL_ID[targetModel];
+  const custom = targetCar ? store.carCustomOf(targetCar.id) : null;
+  const previewingThis = activeCfg.car === targetCar?.id;
+  const paint = previewingThis ? (activeCfg.paint || custom?.paint || 'factory') : (custom?.paint || 'factory');
+  const flame = previewingThis ? (activeCfg.flame || custom?.flame || 'blue') : (custom?.flame || 'blue');
 
   if (garage3dInstance) {
     dom.garage3dLoading.classList.add('hidden');
@@ -2728,7 +2737,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=56')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=57')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);
@@ -2817,8 +2826,14 @@ for (const car of CARS) {
   if (modelId) CAR_BY_MODEL_ID[modelId] = car;
 }
 
-function getCategoryList(catId) {
-  return catId === 'car' ? CARS_BY_RARITY : (PARTS[catId] || []);
+function getCategoryList(catId, carId) {
+  if (catId === 'car') return CARS_BY_RARITY;
+  if (catId === 'paint') return getCarPaints(carId || store.equipped.car);
+  if (catId === 'flame') return getCarFlames(carId || store.equipped.car);
+  return PARTS[catId] || [];
+}
+function activeGarageCarId() {
+  return (S.previewConfig || store.equipped).car;
 }
 
 /* 狂野飙车式车卡快照：41 辆 3D 模型影棚快照（data URI，懒加载模块，
@@ -2860,7 +2875,7 @@ function openPurchaseModal(cat, id, meta) {
   const cost = meta.cost;
   const remain = store.energy - cost;
 
-  S.pendingPurchase = { cat, id };
+  S.pendingPurchase = { cat, id, carId: activeGarageCarId() };
   dom.purchaseModalTitle.textContent = `确认购买【${meta.name}】？`;
   dom.purchaseModalDesc.innerHTML = `${catMeta ? catMeta.name : '车库改装'} · <strong>${rarity.label}</strong>${meta.desc ? ` — ${meta.desc}` : ''}。确认后将永久解锁并立即装车。`;
   dom.purchaseModalSummary.textContent = `消耗 ⚡${cost.toLocaleString('en-US')} EP · 当前余额 ⚡${store.energy.toLocaleString('en-US')} EP · 购买后剩余 ⚡${remain.toLocaleString('en-US')} EP`;
@@ -2897,13 +2912,20 @@ function triggerGarageEquipFeedback(cat) {
 }
 
 function handleGarageItemAction(cat, id) {
-  const status = store.inspectItem(cat, id);
+  const carId = cat === 'car' ? id : activeGarageCarId();
+  const status = store.inspectItem(cat, id, carId);
   if (!status.meta) return;
 
   // 1. 已拥有：直接装车出战
   if (status.owned) {
-    store.equip(cat, id);
+    store.equip(cat, id, carId);
     S.previewConfig = { ...store.equipped };
+    if (cat === 'paint' || cat === 'flame') {
+      // 装到预览车（可能未出战）：预览配置同步该车新装备
+      S.previewConfig = { ...S.previewConfig, car: carId, [cat]: id,
+        paint: cat === 'paint' ? id : store.carCustomOf(carId).paint,
+        flame: cat === 'flame' ? id : store.carCustomOf(carId).flame };
+    }
     if (garage3dInstance && cat === 'paint') garage3dInstance.setPaint(id);
     if (garage3dInstance && cat === 'flame') garage3dInstance.setFlame(id);
     raceCar.setConfig(store.equipped);
@@ -2915,8 +2937,11 @@ function handleGarageItemAction(cat, id) {
     return;
   }
 
-  // 2. 未拥有：先装上展台实时预览
-  S.previewConfig = { ...(S.previewConfig || store.equipped), [cat]: id };
+  // 2. 未拥有：先装上展台实时预览（切车时带该车自己的涂装/尾焰）
+  S.previewConfig = cat === 'car'
+    ? { ...(S.previewConfig || store.equipped), car: id,
+        paint: store.carCustomOf(id).paint, flame: store.carCustomOf(id).flame }
+    : { ...(S.previewConfig || store.equipped), [cat]: id };
   syncCar3DDisplay({ burst: true });
   triggerGarageEquipFeedback(cat);
   audio.combo(3);
@@ -2933,7 +2958,7 @@ function handleGarageItemAction(cat, id) {
 }
 
 function handleGarageBuyAction(cat, id) {
-  const status = store.inspectItem(cat, id);
+  const status = store.inspectItem(cat, id, cat === 'car' ? id : activeGarageCarId());
   if (!status.meta || !status.canUnlock) return;
 
   S.previewConfig = { ...(S.previewConfig || store.equipped), [cat]: id };
@@ -2984,11 +3009,11 @@ function renderGarageHub() {
       </button>`;
     }
 
-    const list = getCategoryList(cat.id);
+    const list = getCategoryList(cat.id, store.equipped.car);
     let ownedCount = 0;
     let unlockableCount = 0;
     for (const item of list) {
-      const st = store.inspectItem(cat.id, item.id);
+      const st = store.inspectItem(cat.id, item.id, store.equipped.car);
       if (st.owned) ownedCount++;
       else if (st.canUnlock) unlockableCount++;
     }
@@ -3005,7 +3030,7 @@ function renderGarageHub() {
     const artMarkup = equippedSnap
       ? `<img class="hub-card-snap" src="${equippedSnap}" alt="" decoding="async">`
       : renderHubCategoryArt(cat.id, {
-        unlockedPaintIds: store.data.unlockedParts.paint || [],
+        unlockedPaintIds: store.carCustomOf(store.equipped.car).paints || [],
         equippedFlameId: store.equipped.flame || 'blue',
       });
 
@@ -3016,14 +3041,14 @@ function renderGarageHub() {
           <span class="hub-icon">${cat.icon}</span>
           <div class="hub-badges">
             ${unlockBadge}
-            <span class="hub-count">${ownedCount} / ${list.length}</span>
+            <span class="hub-count">${list.length ? `${ownedCount} / ${list.length}` : '纯电无尾焰'}</span>
           </div>
         </div>
         <div class="hub-title-en">${cat.en}</div>
         <div class="hub-title-cn">${cat.name}</div>
       </div>
       <div class="hub-card-foot">
-        <span class="hub-current">${swatch}${equippedMeta ? equippedMeta.name : ''}</span>
+        <span class="hub-current">${swatch}${equippedMeta ? equippedMeta.name : (cat.id === 'flame' && isElectricCar(store.equipped.car) ? '纯电车 · 无尾焰' : '')}</span>
         <span class="hub-enter">进入选择 →</span>
       </div>
     </button>`;
@@ -3045,14 +3070,16 @@ function renderGarageHub() {
 
 function renderGarageSub(catId) {
   const catMeta = GARAGE_CATEGORIES.find((c) => c.id === catId) || GARAGE_CATEGORIES[0];
-  const list = getCategoryList(catId);
-  const ownedCount = list.filter((it) => store.inspectItem(catId, it.id).owned).length;
   const activeCfg = S.previewConfig || store.equipped;
+  const list = getCategoryList(catId, activeCfg.car);
+  const ownedCount = list.filter((it) => store.inspectItem(catId, it.id, activeCfg.car).owned).length;
 
   dom.garageBack.textContent = '← 返回车库';
   dom.garageKicker.textContent = `GARAGE · ${catMeta.en}`;
   dom.garageTitle.textContent = catMeta.name;
-  dom.garageSubHint.textContent = catMeta.hint;
+  const activeCarMeta = CARS.find((c) => c.id === activeCfg.car);
+  dom.garageSubHint.textContent = (catId === 'paint' || catId === 'flame')
+    ? `${activeCarMeta ? activeCarMeta.name : ''} 专属 · ${catMeta.hint}` : catMeta.hint;
   dom.garageSubCount.textContent = `已解锁 ${ownedCount} / ${list.length}`;
   dom.garageHub.classList.add('hidden');
   dom.garageSub.classList.remove('hidden');
@@ -3092,10 +3119,16 @@ function renderGarageSub(catId) {
         </div>
       </div>`;
     }).join('');
+  } else if (catId === 'flame' && !list.length) {
+    dom.garageSubGrid.innerHTML = `<div class="garage-item-card locked"><div>
+      <div class="item-top"><span class="item-en">NITRO FLAME</span></div>
+      <div class="item-title-row"><span class="item-name">⚡ 纯电车无尾焰</span></div>
+      <div class="item-desc">${activeCarMeta ? activeCarMeta.name : ''} 是纯电驱动，没有排气尾焰；氮气加速时只有电光辉光。</div>
+    </div></div>`;
   } else {
     dom.garageSubGrid.innerHTML = list.map((p) => {
-      const status = store.inspectItem(catId, p.id);
-      const equipped = store.equipped[catId] === p.id;
+      const status = store.inspectItem(catId, p.id, activeCfg.car);
+      const equipped = store.carCustomOf(activeCfg.car)[catId] === p.id;
       const previewing = activeCfg[catId] === p.id && !equipped;
       const stateCls = equipped ? 'equipped' : status.owned ? '' : status.canUnlock ? 'unlockable' : 'locked';
       const miniIcon = renderPartMiniIcon(catId, p);
