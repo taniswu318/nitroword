@@ -1377,9 +1377,17 @@ function syncCar3DDisplay({ burst = false } = {}) {
       fallbackSrc: carCardSnaps?.[target.cfg.car] || null,
     });
   };
+  if (!carCardSnaps) {
+    // 快照模块未到货时先挂模型下载；到货后若仍在加载同一辆，补上占位图
+    ensureCarCardSnaps()?.then(() => {
+      if (car3dDisplayKey !== key || !carCardSnaps?.[target.cfg.car]) return;
+      document.querySelector('.car-3d-display.is-loading')
+        ?.style.setProperty('--car-3d-fallback', `url("${carCardSnaps[target.cfg.car]}")`);
+    });
+  }
   if (car3dDisplayModule) { mount(car3dDisplayModule); return; }
   if (!car3dDisplayPromise) {
-    car3dDisplayPromise = import('./car-3d-display.js?v=3')
+    car3dDisplayPromise = import('./car-3d-display.js?v=4')
       .then((mod) => { car3dDisplayModule = mod; return mod; })
       .catch((err) => {
         console.warn('3D 座驾展示模块加载失败:', err);
@@ -2841,13 +2849,15 @@ function activeGarageCarId() {
 let carCardSnaps = null;
 let carCardSnapsPromise = null;
 function ensureCarCardSnaps() {
-  if (carCardSnaps || carCardSnapsPromise) return;
+  if (carCardSnaps) return Promise.resolve(carCardSnaps);
+  if (carCardSnapsPromise) return carCardSnapsPromise;
   carCardSnapsPromise = import('./car-card-snaps.js?v=5')
     .then((m) => {
       carCardSnaps = m.CAR_CARD_SNAPS;
       if (S.screen === 'garage' && (S.garageView === 'hub' || S.garageView === 'car')) renderGarage();
     })
     .catch(() => { carCardSnapsPromise = null; });
+  return carCardSnapsPromise;
 }
 const CAR_CARD_STARS = { common: 2, rare: 3, epic: 4, legendary: 5 };
 function carCardStars(rarity) {

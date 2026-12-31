@@ -375,9 +375,16 @@ export async function mountCar3DDisplay(container, config) {
   if (state.renderer.domElement.parentElement !== state.wrap) {
     state.wrap.replaceChildren(state.renderer.domElement);
   }
-  state.wrap.classList.add('is-loading');
+  // 先快照后模型：未缓存的新车立刻摘 is-ready 让旧车 canvas 淡出，
+  // 同机位快照占位即时显形（CSS 中 is-loading 的 ::before 无过渡延迟）；
+  // 已缓存车型不走占位，避免回切闪烁。
+  const cached = state.models.has(config.modelId) && state.currentModelId === config.modelId;
   if (config.fallbackSrc) state.wrap.style.setProperty('--car-3d-fallback', `url("${config.fallbackSrc}")`);
   else state.wrap.style.removeProperty('--car-3d-fallback');
+  if (!cached) {
+    state.wrap.classList.remove('is-ready');
+    state.wrap.classList.add('is-loading');
+  }
 
   if (state.resizeObserver) state.resizeObserver.disconnect();
   if (typeof ResizeObserver !== 'undefined') {
@@ -393,9 +400,12 @@ export async function mountCar3DDisplay(container, config) {
     const entry = await loadModel(config.modelId);
     if (token !== state.token || state.disposed) return false;
     activate(config.modelId, entry);
+    resizeRenderer();
+    renderOnce(); // 先同步画好首帧，再淡入，避免淡入的是空白/旧帧
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (token !== state.token || state.disposed) return false;
     state.wrap.classList.remove('is-loading');
     state.wrap.classList.add('is-ready');
-    resizeRenderer();
     requestRender({ burst: true });
     return true;
   } catch (err) {
