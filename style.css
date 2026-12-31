@@ -2172,27 +2172,28 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   padding: 0;
   overflow: hidden;
   border-left-width: 1.5px;
-  background: linear-gradient(180deg, #0d2c56, #081a38);
+  background: linear-gradient(180deg, #0b1220, #070b14);
 }
 .car-card-art {
   position: relative;
   aspect-ratio: 8 / 5;
   overflow: hidden;
-  background: radial-gradient(ellipse 90% 90% at 50% 38%, #2f74bd, #0a2a52 78%);
+  /* 与顶部预览同款深色中性底：彩色卡背会压暗/串色车漆，稀有度只靠边框+徽章 */
+  background: radial-gradient(ellipse 90% 90% at 50% 42%, #1b2b42, #0a101d 72%, #060a12 100%);
 }
-/* 快照透明底，卡背按稀有度分级（可换图/换色，车图不用重渲） */
 .car-card-art::before {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse 70% 55% at 50% 30%, rgba(255,255,255,.13), transparent 70%),
-    repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 14px, transparent 14px 42px);
+  background: radial-gradient(ellipse 72% 52% at 50% 34%, rgba(160,200,255,.10), transparent 70%);
+  box-shadow: inset 0 0 0 2px var(--card-rarity, rgba(148,163,184,.55)), inset 0 -3px 0 var(--card-rarity, rgba(148,163,184,.55));
+  pointer-events: none;
+  z-index: 2;
 }
-.car-card-art.rarity-common { background: radial-gradient(ellipse 95% 95% at 50% 36%, #3d5a78, #12233a 80%); }
-.car-card-art.rarity-rare { background: radial-gradient(ellipse 95% 95% at 50% 36%, #1c6fb8, #06264e 80%); }
-.car-card-art.rarity-epic { background: radial-gradient(ellipse 95% 95% at 50% 36%, #6d3fc0, #220a48 80%); }
-.car-card-art.rarity-legendary { background: radial-gradient(ellipse 95% 95% at 50% 36%, #a86414, #3d1c02 82%); }
+.car-card-art.rarity-common { --card-rarity: rgba(148,163,184,.65); }
+.car-card-art.rarity-rare { --card-rarity: rgba(56,189,248,.85); }
+.car-card-art.rarity-epic { --card-rarity: rgba(192,132,252,.9); }
+.car-card-art.rarity-legendary { --card-rarity: rgba(255,212,59,.95); }
 .car-card-img { position: relative; }
 .car-card-img {
   display: block;
@@ -2208,6 +2209,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   filter: grayscale(0.3) brightness(0.9) saturate(1.05) contrast(1.04);
 }
 .car-card-stars {
+  z-index: 3;
   position: absolute;
   top: 8px;
   left: 10px;
@@ -2217,6 +2219,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
 }
 .car-card-class {
+  z-index: 3;
   position: absolute;
   top: 8px;
   right: 10px;
@@ -2233,6 +2236,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 .car-card-class.class-A { background: #c084fc; color: #fff; }
 .car-card-class.class-B { background: #38bdf8; }
 .car-card-rank {
+  z-index: 3;
   position: absolute;
   left: 10px;
   bottom: 8px;
@@ -2260,6 +2264,7 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   color: #b9d9f5;
 }
 .car-card-flag {
+  z-index: 3;
   position: absolute;
   right: 10px;
   bottom: 8px;
