@@ -654,14 +654,12 @@ function init() {
     requestStart('championship', S.selectedStage);
   });
   $('#btn-endless').addEventListener('click', () => requestStart('endless'));
-  const btnRace3d = $('#btn-race3d');
-  if (btnRace3d) btnRace3d.addEventListener('click', () => startRace3DEndless());
   // 主页座驾直接上实时 3D 模型（固定机位、按需渲染）；快照作加载占位/回退
   ensureCarCardSnaps();
   syncCar3DDisplay();
   // 主页空闲时后台预加载 3D 引擎 + 当前座驾模型（首次进 3D 不再等模型加载）
   scheduleRace3DPreload();
-  [btnRace3d, dom.btnChampionship, $('#btn-endless')].forEach((el) => {
+  [dom.btnChampionship, $('#btn-endless')].forEach((el) => {
     el?.addEventListener('pointerenter', preloadRace3D, { once: true });
     el?.addEventListener('touchstart', preloadRace3D, { once: true, passive: true });
   });
@@ -1654,10 +1652,6 @@ function renderRace3DPreload(session, car3d, firstItem, onCancel) {
   });
 }
 
-/**
- * @param {object} [opts] trialEndless: 主页「3D 无尽模式」卡入口——
- *   没解锁模型车也能玩（默认试驾 Zonda R），有模型车则用自己的座驾。
- */
 async function startRace3D(mode, stage, opts = {}) {
   const car3d = equippedCar3D() || {
     car: { name: '帕加尼 Zonda R（试驾）' },
@@ -1673,7 +1667,6 @@ async function startRace3D(mode, stage, opts = {}) {
   S.mode = mode;
   S.stage = stage || S.stage;
   const session = createRace3DSession(mode, stage);
-  if (opts.trialEndless) session.title = '🏎️ 3D 无尽模式';
   let loadCancelled = false;
   showScreen('race3d');
   // 加载门：资源（引擎/赛车/景物/词库）全部就绪前不显示题目、不发音、不答题。
@@ -1734,14 +1727,6 @@ async function startRace3D(mode, stage, opts = {}) {
 }
 
 
-/**
- * 主页「3D 无尽模式」卡：与无尽测速台选 3D 时完全同一套玩法
- * （CAT 自适应、🤷不认识、错题复现、每 10 题 LAP EP、进站结算），
- * 区别只是入口不提问、没解锁模型车也能开试驾 Zonda R 直接进 3D。
- */
-function startRace3DEndless() {
-  startRace3D('endless', null, { trialEndless: true });
-}
 
 function startChampionship(stage) {
   const words = getWordsByStage(stage);

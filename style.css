@@ -3524,20 +3524,6 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
 }
 
 /* ==================== 3D 极速模式 ==================== */
-.mode-card.race3d-entry {
-  justify-content: space-between;
-  border-top-color: #35d6ff;
-  background:
-    radial-gradient(120% 220% at 85% 0%, rgba(255, 122, 24, 0.28), transparent 55%),
-    radial-gradient(90% 200% at 8% 100%, rgba(53, 214, 255, 0.22), transparent 55%),
-    linear-gradient(155deg, rgba(24, 22, 52, 0.94), rgba(11, 10, 26, 0.96));
-}
-.race3d-entry .mode-sub { margin: 2px 0 14px; }
-.primary-btn.race3d-btn {
-  background: linear-gradient(100deg, #0e7fd8, #35d6ff 55%, #ff7a18);
-  box-shadow: 0 10px 28px rgba(53, 214, 255, 0.38);
-}
-
 #screen-race3d { padding: 0; }
 .r3d-wrap { position: fixed; inset: 0; overflow: hidden; background: #0a0818; }
 .r3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
