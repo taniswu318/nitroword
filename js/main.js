@@ -3096,12 +3096,13 @@ function renderGarageSub(catId) {
       const snap = carCardSnaps?.[c.id];
       const topSpeed = CAR_3D_MODELS[c.id]?.topSpeed;
       return `<div role="button" tabindex="0" class="garage-item-card car-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="car" data-id="${c.id}">
-        <div class="car-card-art rarity-${c.rarity}">
+        <div class="car-card-art rarity-${c.rarity} ${status.owned ? '' : 'has-blueprint'}">
           ${snap ? `<img class="car-card-img" src="${snap}" alt="${c.name}" loading="lazy" decoding="async">` : '<div class="car-card-img car-card-placeholder"></div>'}
           <span class="car-card-stars" title="${(RARITIES[c.rarity] || RARITIES.common).label}">${carCardStars(c.rarity)}</span>
           <span class="car-card-class class-${carCardClass(c)}">${carCardClass(c)}</span>
           ${topSpeed ? `<span class="car-card-rank"><em>RANK</em><strong>${topSpeed}</strong><small>km/h</small></span>` : ''}
-          ${equipped ? '<span class="car-card-flag is-equipped">出战中</span>' : previewing ? '<span class="car-card-flag">预览中</span>' : !status.owned ? '<span class="car-card-flag is-locked">🔒</span>' : ''}
+          ${equipped ? '<span class="car-card-flag is-equipped">出战中</span>' : previewing ? '<span class="car-card-flag">预览中</span>' : ''}
+          ${!status.owned ? `<span class="car-card-blueprint ${status.canUnlock ? 'is-ready' : ''}"><span class="bp-fill" style="width:${Math.min(100, Math.round(store.energy / Math.max(1, status.meta.cost) * 100))}%"></span><span class="bp-label">${status.canUnlock ? '🔓 蓝图集齐 · 可解锁' : `🔒 蓝图 ⚡${store.energy}/${status.meta.cost} EP`}</span></span>` : ''}
         </div>
         <div class="car-card-body">
           <div class="item-top">
