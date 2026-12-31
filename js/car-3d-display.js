@@ -125,7 +125,7 @@ function ensureEngine() {
   fill.position.set(2, 1.5, 6);
   scene.add(hemi, key, rim, fill);
 
-  // 地面：仅承接柔和阴影 + 霓虹圆环，背景透出页面自身氛围
+  // 无平台：仅柔和接触阴影，背景透出页面自身氛围
   const shadowCatcher = new THREE.Mesh(
     new THREE.CircleGeometry(4.6, 56),
     new THREE.ShadowMaterial({ opacity: 0.38 }),
@@ -133,13 +133,7 @@ function ensureEngine() {
   shadowCatcher.rotation.x = -Math.PI / 2;
   shadowCatcher.position.y = -0.001;
   shadowCatcher.receiveShadow = true;
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(3.28, 3.36, 72),
-    new THREE.MeshBasicMaterial({ color: 0x7fd0ff, transparent: true, opacity: 0.4, side: THREE.DoubleSide }),
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.002;
-  scene.add(shadowCatcher, ring);
+  scene.add(shadowCatcher);
 
   state.renderer = renderer;
   state.scene = scene;

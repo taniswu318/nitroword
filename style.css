@@ -2180,6 +2180,20 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   overflow: hidden;
   background: radial-gradient(ellipse 90% 90% at 50% 38%, #2f74bd, #0a2a52 78%);
 }
+/* 快照透明底，卡背按稀有度分级（可换图/换色，车图不用重渲） */
+.car-card-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 30%, rgba(255,255,255,.28), transparent 70%),
+    repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 14px, transparent 14px 42px);
+}
+.car-card-art.rarity-common { background: radial-gradient(ellipse 95% 95% at 50% 36%, #5b7a99, #1c2f47 80%); }
+.car-card-art.rarity-rare { background: radial-gradient(ellipse 95% 95% at 50% 36%, #2f9be8, #0a3568 80%); }
+.car-card-art.rarity-epic { background: radial-gradient(ellipse 95% 95% at 50% 36%, #9b5de5, #341060 80%); }
+.car-card-art.rarity-legendary { background: radial-gradient(ellipse 95% 95% at 50% 36%, #ffb340, #8a3b06 82%); }
+.car-card-img { position: relative; }
 .car-card-img {
   display: block;
   width: 100%;

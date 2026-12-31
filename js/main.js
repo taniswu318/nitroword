@@ -1379,7 +1379,7 @@ function syncCar3DDisplay({ burst = false } = {}) {
   };
   if (car3dDisplayModule) { mount(car3dDisplayModule); return; }
   if (!car3dDisplayPromise) {
-    car3dDisplayPromise = import('./car-3d-display.js?v=1')
+    car3dDisplayPromise = import('./car-3d-display.js?v=2')
       .then((mod) => { car3dDisplayModule = mod; return mod; })
       .catch((err) => {
         console.warn('3D 座驾展示模块加载失败:', err);
@@ -2842,7 +2842,7 @@ let carCardSnaps = null;
 let carCardSnapsPromise = null;
 function ensureCarCardSnaps() {
   if (carCardSnaps || carCardSnapsPromise) return;
-  carCardSnapsPromise = import('./car-card-snaps.js?v=1')
+  carCardSnapsPromise = import('./car-card-snaps.js?v=2')
     .then((m) => {
       carCardSnaps = m.CAR_CARD_SNAPS;
       if (S.screen === 'garage' && (S.garageView === 'hub' || S.garageView === 'car')) renderGarage();
@@ -3084,7 +3084,7 @@ function renderGarageSub(catId) {
       const snap = carCardSnaps?.[c.id];
       const topSpeed = CAR_3D_MODELS[c.id]?.topSpeed;
       return `<div role="button" tabindex="0" class="garage-item-card car-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="car" data-id="${c.id}">
-        <div class="car-card-art">
+        <div class="car-card-art rarity-${c.rarity}">
           ${snap ? `<img class="car-card-img" src="${snap}" alt="${c.name}" loading="lazy" decoding="async">` : '<div class="car-card-img car-card-placeholder"></div>'}
           <span class="car-card-stars" title="${(RARITIES[c.rarity] || RARITIES.common).label}">${carCardStars(c.rarity)}</span>
           <span class="car-card-class class-${carCardClass(c)}">${carCardClass(c)}</span>
