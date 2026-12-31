@@ -2842,7 +2842,7 @@ let carCardSnaps = null;
 let carCardSnapsPromise = null;
 function ensureCarCardSnaps() {
   if (carCardSnaps || carCardSnapsPromise) return;
-  carCardSnapsPromise = import('./car-card-snaps.js?v=4')
+  carCardSnapsPromise = import('./car-card-snaps.js?v=5')
     .then((m) => {
       carCardSnaps = m.CAR_CARD_SNAPS;
       if (S.screen === 'garage' && (S.garageView === 'hub' || S.garageView === 'car')) renderGarage();
