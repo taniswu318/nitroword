@@ -2186,25 +2186,26 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 70% 55% at 50% 30%, rgba(255,255,255,.28), transparent 70%),
+    radial-gradient(ellipse 70% 55% at 50% 30%, rgba(255,255,255,.13), transparent 70%),
     repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 14px, transparent 14px 42px);
 }
-.car-card-art.rarity-common { background: radial-gradient(ellipse 95% 95% at 50% 36%, #5b7a99, #1c2f47 80%); }
-.car-card-art.rarity-rare { background: radial-gradient(ellipse 95% 95% at 50% 36%, #2f9be8, #0a3568 80%); }
-.car-card-art.rarity-epic { background: radial-gradient(ellipse 95% 95% at 50% 36%, #9b5de5, #341060 80%); }
-.car-card-art.rarity-legendary { background: radial-gradient(ellipse 95% 95% at 50% 36%, #ffb340, #8a3b06 82%); }
+.car-card-art.rarity-common { background: radial-gradient(ellipse 95% 95% at 50% 36%, #3d5a78, #12233a 80%); }
+.car-card-art.rarity-rare { background: radial-gradient(ellipse 95% 95% at 50% 36%, #1c6fb8, #06264e 80%); }
+.car-card-art.rarity-epic { background: radial-gradient(ellipse 95% 95% at 50% 36%, #6d3fc0, #220a48 80%); }
+.car-card-art.rarity-legendary { background: radial-gradient(ellipse 95% 95% at 50% 36%, #a86414, #3d1c02 82%); }
 .car-card-img { position: relative; }
 .car-card-img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  filter: saturate(1.22) contrast(1.07);
 }
 .car-card-placeholder {
   background: radial-gradient(ellipse 70% 60% at 50% 55%, rgba(127, 208, 255, 0.35), transparent 70%);
 }
 .garage-item-card.car-card.locked .car-card-img {
-  filter: grayscale(0.35) brightness(0.88);
+  filter: grayscale(0.3) brightness(0.9) saturate(1.05) contrast(1.04);
 }
 .car-card-stars {
   position: absolute;
