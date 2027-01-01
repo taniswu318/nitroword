@@ -231,7 +231,7 @@ export const MODEL_PAINT_3D = {
   'lotus-evija': { materials: ['Material.001'], mode: 'tint-map' },
   'lotus-evija-x': { materials: ['material'], mode: 'replace' },
   'lotus-e-r9': { materials: ['primary'], mode: 'replace' },
-  'lamborghini-scv12': { materials: ['Material.001'], mode: 'tint-map' },
+  'lamborghini-scv12': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18, factoryHex: 0x22b04b }, // 原厂改绿色（专业人士指定）
   'tushek-aeon-e': { materials: ['carpaint_custom01', 'carpaint_roof'], mode: 'replace' },
   'tushek-aeon-r': { materials: ['paint_yellow_shader_opaque', 'paint_shader_opaque'], mode: 'replace' },
   'koenigsegg-jesko-absolut': { materials: ['Koenigsegg_JeskoAbsolut_2021Paint_Material'], mode: 'replace' },
@@ -247,7 +247,7 @@ export const MODEL_PAINT_3D = {
   'raesr-tartarus': { materials: ['car_RAESR_Tartarus_carpaint', 'car_RAESR_Tartarus_carpaint_02'], mode: 'replace' },
   'maserati-mc12': { materials: ['detach_door_R_60_carpaint__0', 'Material.001'], mode: 'replace', stripMap: true },
   'maserati-mc20': { materials: ['2022_Maserati_MC20_Bianco'], mode: 'replace' },
-  'mcmurtry-speirling': { materials: ['Material.001'], mode: 'tint-map' },
+  'mcmurtry-speirling': { materials: ['Material.001'], mode: 'tint-map', factoryHex: 0x646a70 }, // 本体原厂灰，其余部位 loader 压黑
   'mercedes-amg-one': { materials: ['AMGMAT_CarPaint_Metallic_White_074', 'AMGMAT_AMG_One_CarPaint2_014'], mode: 'replace' },
   'genty-akylone': { materials: ['Detachdoorr75carpaint1Mtl'], mode: 'replace' },
   'lamborghini-sesto-elemento': { materials: ['Main_Body'], mode: 'replace', stripMap: true, finish: { roughness: 0.34 } },
