@@ -992,6 +992,14 @@ export class Race3D {
     this.dom.loadingFill.style.width = '92%';
     await this.loadSceneryModels();
     if (this.disposed) return false;
+    // 预热：模型虽已全部载入并实例化，但着色器编译、纹理上 GPU、
+    // 阴影遍都发生在首次真正绘制时。开局后才首绘，卡顿就落在头几秒
+    // （Mac 上也能卡几秒，跑久了不卡正是这个特征）。揭晓前在加载
+    // 画面下把全部材质编译+预渲染几帧，卡顿挪进加载阶段。
+    this.dom.loadingFill.style.width = '96%';
+    this.dom.loadingSub.textContent = '正在预热引擎…';
+    await this.warmUpRenderer();
+    if (this.disposed) return false;
     this.dom.loading.classList.add('hidden');
     this.showBanner(`🏁 ${this.theme.name}`, 'ramp');
     this.lastTime = performance.now();
@@ -1009,6 +1017,54 @@ export class Race3D {
     }
     this.nextQuestion();
     return true;
+  }
+
+  /** 揭晓前预热：把池中路障/斜坡/烟尘摆到镜头前、点亮尾焰与速度线，
+   *  关掉视锥剔除强制全场景绘制几帧，着色器编译、纹理上传、阴影
+   *  深度遍全部在加载画面下完成；之后恢复原状再开局。 */
+  async warmUpRenderer() {
+    const warm = [];
+    const place = (g, x, z) => {
+      g.visible = true; g.position.set(x, 0, z); warm.push(g);
+    };
+    if (this.obstaclePool?.barrier[0]) place(this.obstaclePool.barrier[0], -3.6, -16);
+    if (this.obstaclePool?.cones[0]) place(this.obstaclePool.cones[0], 3.6, -20);
+    if (this.rampPool?.[-1]) place(this.rampPool[-1], 0, -26);
+    if (this.rampPool?.[1]) place(this.rampPool[1], 0, -40);
+    const smoke0 = this.smokePool?.[0];
+    if (smoke0) { smoke0.visible = true; smoke0.position.set(0, 1, -10); warm.push(smoke0); }
+    const flames = this.carModel?.flamesGroup;
+    if (flames) flames.visible = true;
+    for (const plume of this.carModel?.flamePlumes || []) plume.unit.visible = true;
+    const prevLineOpacity = this.speedLines?.material.opacity ?? 0;
+    if (this.speedLines) this.speedLines.material.opacity = 0.6;
+    // 对手/慢车/景物开局位置多在视锥/阴影相机外：关剔除 + 全部临时
+    // 投阴影，保证每份材质的主遍与阴影深度遍都真绘过。注意不能把
+    // 隐藏件全设可见——隐藏组里可能有灯（如 EP9 尾焰光在 flamesGroup
+    // 内），灯光数量一变，编译出的就是游戏中用不到的程序变体，
+    // 正常帧还要全部重编译（实测开局卡几秒正是这个）。
+    const culled = [];
+    const noCast = [];
+    this.scene.traverse((o) => {
+      if (o.isMesh && !o.castShadow) { o.castShadow = true; noCast.push(o); }
+      if ((o.isMesh || o.isSprite || o.isPoints || o.isLineSegments) && o.frustumCulled) {
+        o.frustumCulled = false; culled.push(o);
+      }
+    });
+    try {
+      this.renderer.compile(this.scene, this.camera);
+      // 预渲染几帧等异步编译/纹理上传落定（仍在加载画面下）
+      for (let i = 0; i < 3; i++) {
+        this.renderer.render(this.scene, this.camera);
+        await new Promise((r) => requestAnimationFrame(r));
+        if (this.disposed) return;
+      }
+    } catch { /* 预热失败不挡开局，退回旧行为 */ }
+    for (const o of culled) o.frustumCulled = true;
+    for (const o of noCast) o.castShadow = false;
+    for (const g of warm) g.visible = false;
+    for (const plume of this.carModel?.flamePlumes || []) plume.unit.visible = false;
+    if (this.speedLines) this.speedLines.material.opacity = prevLineOpacity;
   }
 
   /** 加载 CC0 路侧景物模型（assets/models/scenery/，Tanis 上传）。
@@ -1268,8 +1324,34 @@ export class Race3D {
     }));
     scene.add(this.speedLines);
 
-    // 障碍物池
+    // 障碍物池：路障/锥桶/斜坡/烟尘全部开局前实例化好常驻复用，
+    // 游戏中途不再新建网格/材质（中途实例化+首绘编译是卡顿来源）。
     this.obstacles = [];
+    this.obstaclePool = { barrier: [], cones: [] };
+    for (let i = 0; i < 8; i++) {
+      const b = buildBarrier(this.glowTex);
+      b.visible = false; this.scene.add(b); this.obstaclePool.barrier.push(b);
+      const cg = new THREE.Group();
+      for (let j = 0; j < 3; j++) {
+        const cone = buildCone();
+        cone.position.set((j - 1) * 0.85, 0, (j % 2) * 0.7);
+        cg.add(cone);
+      }
+      cg.visible = false; this.scene.add(cg); this.obstaclePool.cones.push(cg);
+    }
+    this.rampPool = {};
+    for (const side of [-1, 1]) {
+      const r = buildSlantRamp(side, this.glowTex);
+      r.visible = false; this.scene.add(r); this.rampPool[side] = r;
+    }
+    this.smokePool = [];
+    for (let i = 0; i < 32; i++) {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.glowTex, color: 0xcfd4e2, transparent: true,
+        opacity: 0.55, depthWrite: false,
+      }));
+      sprite.visible = false; this.scene.add(sprite); this.smokePool.push(sprite);
+    }
     this.rivals = []; // GLB 对手车（常驻竞速，回收循环）
     this.slowTraffic = []; // 程序化慢车（原版轮廓拉伸模型，常驻补密度）
     const slowColors = [1, 2].map((i) => TRAFFIC_COLORS[i]); // 原版交通车配色
@@ -1346,7 +1428,8 @@ export class Race3D {
     const tailGlow = new THREE.PointLight(0xff2438, 9, 7, 1.8);
     tailGlow.position.set(0, 0.72, 2.6);
     this.car.add(tailGlow);
-    model.flamesGroup.visible = false;
+    model.flamesGroup.visible = true; // 组常驻可见（内含尾焰光时显隐会改灯光数量重编译）
+    for (const plume of model.flamePlumes || []) plume.unit.visible = false;
 
     // 接触阴影blob（高速下补强贴地感）
     const blob = new THREE.Mesh(
@@ -1562,7 +1645,7 @@ export class Race3D {
     r.lane = spot.lane;
     r.x = LANES[r.lane];
     r.group.position.set(r.x, 0, spot.z);
-    r.group.visible = false; // 雾外/身后，下帧按 z 判定显隐
+    r.group.visible = true; // 不隐藏：组内有尾焰点光源，显隐会改灯光数量触发全材质重编译；雾外/身后靠视锥剔除省绘制
     r.passed = false;
     r.wasAhead = toAhead;
     r.laneTimer = 4 + Math.random() * 6;
@@ -1622,7 +1705,7 @@ export class Race3D {
     car.lane = free[Math.floor(Math.random() * free.length)];
     car.x = LANES[car.lane];
     car.group.position.set(car.x, 0, spot.z);
-    car.group.visible = false;
+    car.group.visible = true;
     car.baseSpeed = this.slowTrafficSpeed();
     car.ownSpeed = car.baseSpeed;
     car.passed = false;
@@ -1747,7 +1830,10 @@ export class Race3D {
     this.landBounce = 0;
     this.recovery = null;
     this.landShake = 0;
-    for (const p of this.smoke) this.scene.remove(p.sprite);
+    for (const p of this.smoke) {
+      p.sprite.visible = false;
+      this.smokePool.push(p.sprite);
+    }
     this.smoke = [];
     this.inputHeld = false;
     this.finished = false;
@@ -1756,11 +1842,20 @@ export class Race3D {
     this.waitingRescue = false;
     this.answeredCurrent = false;
     this.pendingDontKnow = false;
-    for (const ob of this.obstacles) if (!ob.persistent) this.scene.remove(ob.group);
+    for (const ob of this.obstacles) {
+      if (!ob.persistent) {
+        ob.group.visible = false;
+        this.obstaclePool[ob.kind]?.push(ob.group);
+      }
+    }
     this.obstacles = [...this.rivals, ...this.slowTraffic];
     this.rivals.forEach((r, i) => this.placeRival(r, i, true));
     this.slowTraffic.forEach((c, i) => this.placeSlowTraffic(c, i, true));
-    if (this.ramp) { this.scene.remove(this.ramp.group); this.ramp = null; }
+    if (this.ramp) {
+      this.ramp.group.visible = false;
+      this.rampPool[this.ramp.side] = this.ramp.group;
+      this.ramp = null;
+    }
     this.spawnTimer = 2.4;
     this.dom.result.classList.add('hidden');
     this.dom.quiz.classList.remove('hidden');
@@ -1999,19 +2094,17 @@ export class Race3D {
   /* ---------------- 障碍与斜坡 ---------------- */
 
   spawnObstacle() {
-    let group, kind;
-    if (Math.random() < 0.55) {
-      kind = 'barrier';
-      group = buildBarrier(this.glowTex);
-    } else {
-      kind = 'cones';
-      group = new THREE.Group();
-      for (let i = 0; i < 3; i++) {
-        const cone = buildCone();
-        cone.position.set((i - 1) * 0.85, 0, (i % 2) * 0.7);
-        group.add(cone);
-      }
-    }
+    const kind = Math.random() < 0.55 ? 'barrier' : 'cones';
+    const group = this.obstaclePool[kind].pop()
+      || (kind === 'barrier' ? buildBarrier(this.glowTex) : (() => {
+        const cg = new THREE.Group();
+        for (let i = 0; i < 3; i++) {
+          const cone = buildCone();
+          cone.position.set((i - 1) * 0.85, 0, (i % 2) * 0.7);
+          cg.add(cone);
+        }
+        return cg;
+      })());
     // 慢车不避让、定道行驶，所以路障生成时避开慢车道：
     // 路障刷在慢车前方同道，慢车迟早开进路障里穿过去（旧版就是生成时避开）。
     // 慢车已越过生成点足够远（z<=-254）时路障在其身后，永远追不上，可以同道。
@@ -2029,9 +2122,10 @@ export class Race3D {
       }
       if (gap > bestGap) { bestGap = gap; lane = l; }
     }
-    if (lane < 0) return;
+    if (lane < 0) { this.obstaclePool[kind].push(group); return; }
     group.position.set(LANES[lane], 0, -244); // 雾外生成，随接近自然浮现，不瞬现
-    this.scene.add(group);
+    group.visible = true;
+    if (!group.parent) this.scene.add(group);
     this.obstacles.push({ group, kind, lane, ownSpeed: 0, passed: false, nearMissed: false });
   }
 
@@ -2078,9 +2172,11 @@ export class Race3D {
         c.laneCooldown = Math.max(c.laneCooldown || 0, 4);
       }
     }
-    const group = buildSlantRamp(side, this.glowTex);
+    const group = this.rampPool[side] || buildSlantRamp(side, this.glowTex);
+    this.rampPool[side] = null;
     group.position.set(0, 0, -242); // 雾外生成，不瞬现
-    this.scene.add(group);
+    group.visible = true;
+    if (!group.parent) this.scene.add(group);
     this.ramp = { group, rolls: this.combo >= 6 ? 2 : 1, side, triggered: false, climbP: 0, jumper };
     if (jumper) {
       jumper.rampPlan = { side, rolls: this.ramp.rolls };
@@ -2109,16 +2205,17 @@ export class Race3D {
   spawnLandingSmoke(side) {
     if (!this.glowTex) return;
     for (let i = 0; i < 16; i++) {
-      const mat = new THREE.SpriteMaterial({
+      const sprite = this.smokePool.pop() || new THREE.Sprite(new THREE.SpriteMaterial({
         map: this.glowTex, color: 0xcfd4e2, transparent: true,
         opacity: 0.55, depthWrite: false,
-      });
-      const sprite = new THREE.Sprite(mat);
+      }));
+      sprite.material.opacity = 0.55;
+      sprite.visible = true;
+      if (!sprite.parent) this.scene.add(sprite);
       const wheelX = this.carX + (i % 2 === 0 ? -0.85 : 0.85);
       const wheelZ = (this.carZ || 0) + (i % 4 < 2 ? -1.55 : 1.55);
       sprite.position.set(wheelX + (Math.random() - 0.5) * 0.5, 0.28, wheelZ);
       sprite.scale.setScalar(1.0 + Math.random() * 0.9);
-      this.scene.add(sprite);
       this.smoke.push({
         sprite, life: 0, ttl: 0.55 + Math.random() * 0.45,
         vx: side * (0.6 + Math.random() * 1.6) + (Math.random() - 0.5),
@@ -2392,8 +2489,9 @@ export class Race3D {
         // 爬坡/飞行/落地中不回收（避免空中瞬移），远到离谱才强制回收。
         const airborne = ob.flight || ob.recovery || (ob.rampPlan && ob.climbP > 0);
         if ((!airborne && (zNow > 42 || zNow < -296)) || zNow > 110 || zNow < -340) this.respawnRival(ob);
-        // 远处/身后不可见时隐藏省绘制（雾到 240，重生点在雾外不跳变）
-        ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -238;
+        // 不按 z 隐藏对手车：组内尾焰点光源显隐会改灯光数量，
+        // 触发全部材质重编译卡顿；身后/雾外靠视锥剔除省绘制。
+        ob.group.visible = true;
       } else if (ob.procedural) {
         // 程序化慢车（旧版逻辑）：摆在路上定速定道，不躲避任何东西。
         // 不穿模靠生成端保证：路障/坡道生成时避开慢车道，
@@ -2406,7 +2504,7 @@ export class Race3D {
         ob.group.position.x = ob.x;
         ob.group.rotation.y = 0;
         if (ob.group.position.z > 42 || ob.group.position.z < -296) this.respawnSlowTraffic(ob);
-        ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -240;
+        ob.group.visible = true; // 同对手车，不显隐（保持灯光/程序状态稳定）
       } else {
         // 路障只沿赛道移动，绝不在屏幕内淡出/删除
         ob.group.position.z += world * dt;
@@ -2444,7 +2542,8 @@ export class Race3D {
     this.obstacles = this.obstacles.filter((ob) => {
       // 只在跑到玩家身后、完全出屏（相机 z≈6~7.4）之后才移除
       if (!ob.persistent && ob.group.position.z > 34) {
-        this.scene.remove(ob.group);
+        ob.group.visible = false;
+        this.obstaclePool[ob.kind]?.push(ob.group);
         return false;
       }
       return true;
@@ -2634,7 +2733,8 @@ export class Race3D {
       const jumperBusy = ramp.jumper && (ramp.jumper.rampPlan || ramp.jumper.flight);
       if (rz > 85 && (!jumperBusy || rz > 200)) {
         if (ramp.jumper && ramp.jumper.rampPlan) ramp.jumper.rampPlan = null;
-        this.scene.remove(ramp.group);
+        ramp.group.visible = false;
+        this.rampPool[ramp.side] = ramp.group;
         this.ramp = null;
         for (const seg of this.railSegments) {
           seg.userData.left.visible = true;
@@ -2744,8 +2844,8 @@ export class Race3D {
       this.smoke = this.smoke.filter((p) => {
         p.life += dt;
         if (p.life >= p.ttl) {
-          this.scene.remove(p.sprite);
-          p.sprite.material.dispose();
+          p.sprite.visible = false;
+          this.smokePool.push(p.sprite);
           return false;
         }
         const k = p.life / p.ttl;
@@ -2779,7 +2879,10 @@ export class Race3D {
       });
       const nitro = this.nitroTime > 0 || speedT > 0.55;
       if (this.nitroTime > 0) this.nitroTime -= dt;
-      this.carModel.flamesGroup.visible = nitro;
+      // 只显隐尾焰羽流、不显隐 flamesGroup：EP9 的尾焰光在组内，
+      // 整组显隐会改灯光数量，氮气一开全部材质重编译卡顿。
+      this.carModel.flamesGroup.visible = true;
+      for (const plume of this.carModel.flamePlumes || []) plume.unit.visible = nitro;
       if (nitro) {
         const flicker = 0.85 + Math.random() * 0.5 + speedT * 0.9;
         for (const plume of this.carModel.flamePlumes) {
