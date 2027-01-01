@@ -161,19 +161,22 @@ function worldSpeedFor(kmh, spec) {
 }
 
 /** 飞行参数：玩家与对手车共用同一套（时长/峰值/起飞拧倾/落点）。 */
-function makeFlight(rolls, side, world) {
+function makeFlight(rolls, side, world, startX = side * RAMP_CAR_X) {
   const duration = rolls >= 2 ? 2.05 : 1.55;
-  const bank = Math.atan(rampBankSlope(1, RAMP_CAR_U));
+  // 从车实际横向位置起飞：避让时玩家可能只压到外侧车道而非坡面中心线，
+  // 若飞行轨迹写死中心线，起飞首帧会横向瞬移（看起来闪一下）。
+  const u = clamp((Math.abs(startX) - RAMP_INNER_X) / RAMP_WIDTH, 0.05, 1);
+  const bank = Math.atan(rampBankSlope(1, u));
   const launchRollRate = clamp(1.24 * world / RAMP_LENGTH, 1.7, 3.2);
   const rollS0 = clamp(launchRollRate * duration / (Math.PI * 2 * rolls - bank), 0.3, 0.8);
   return {
     t: 0, duration, rolls, side,
     peak: rolls >= 2 ? 6.4 : 5.2,
-    startX: side * RAMP_CAR_X,
+    startX,
     endX: side * 2.6,
-    launchY: rampHeight(1, RAMP_CAR_U),
+    launchY: rampHeight(1, u),
     bank, rollS0,
-    launchPitch: -Math.atan(rampPitchSlope(1, RAMP_CAR_U)),
+    launchPitch: -Math.atan(rampPitchSlope(1, u)),
   };
 }
 /** 飞行姿态：玩家与对手车共用（高度样条/横滑/翻滚/俯仰/横摆）。 */
@@ -2093,7 +2096,7 @@ export class Race3D {
 
   startFlight(rolls, side) {
     const world = worldSpeedFor(this.speed, this.spec);
-    this.flight = makeFlight(rolls, side, world);
+    this.flight = makeFlight(rolls, side, world, this.carX);
     // 空中不锁答题：点击必须有反应。答对/答错的速度变化只影响世界滚动，
     // 飞行轨迹按时间推进，落地物理不受影响；新斜坡只记 pending 落地后生成。
     this.nitroTime = Math.max(this.nitroTime, 0.8);
@@ -2355,13 +2358,14 @@ export class Race3D {
           ob.x = lerp(ob.x, targetX, 1 - Math.exp(-dt * (distToEntrance < 125 ? 3.9 : 1.6)));
           ob.climbP = clamp((this.ramp.group.position.z - ob.group.position.z) / RAMP_LENGTH, 0, 1);
           if (ob.climbP > 0) {
-            ob.y = rampHeight(ob.climbP, RAMP_CAR_U);
-            poseRoll = side * Math.atan(rampBankSlope(ob.climbP, RAMP_CAR_U));
-            posePitch = -Math.atan(rampPitchSlope(ob.climbP, RAMP_CAR_U));
+            const u = clamp((Math.abs(ob.x) - RAMP_INNER_X) / RAMP_WIDTH, 0.05, 1);
+            ob.y = rampHeight(ob.climbP, u);
+            poseRoll = side * Math.atan(rampBankSlope(ob.climbP, u));
+            posePitch = -Math.atan(rampPitchSlope(ob.climbP, u));
             poseYaw = 0;
           } else ob.y = 0;
           if (ob.climbP >= 1) {
-            ob.flight = makeFlight(ob.rampPlan.rolls, side, rivalWorld);
+            ob.flight = makeFlight(ob.rampPlan.rolls, side, rivalWorld, ob.x);
             ob.rampPlan = null;
             ob.x = ob.flight.startX; ob.y = ob.flight.launchY;
             poseRoll = side * ob.flight.bank;
@@ -2612,8 +2616,11 @@ export class Race3D {
       }
       // 爬坡进度：入口到达车头 → 出口到达车头。
       // 车不在坡面上（躲障碍错过坡口）不许凭空起飞，坡道直接开过去。
-      ramp.onRamp = Math.abs(this.carX - ramp.side * RAMP_CAR_X) < 2.4;
+      // 已开始爬坡后锁定 onRamp：避让横移让 carX 短暂偏离中心线时，
+      // 不能一帧掉回地面高度再弹回坡面（起跳闪一下）。
+      ramp.onRamp = ramp.climbing || Math.abs(this.carX - ramp.side * RAMP_CAR_X) < 2.4;
       ramp.climbP = ramp.onRamp ? clamp((rz - carZ) / RAMP_LENGTH, 0, 1) : 0;
+      if (ramp.climbP > 0.08) ramp.climbing = true;
       if (!ramp.triggered && ramp.onRamp && ramp.climbP >= 1) {
         ramp.triggered = true;
         this.startFlight(ramp.rolls, ramp.side);
@@ -2722,9 +2729,10 @@ export class Race3D {
     } else if (this.ramp && !this.ramp.triggered && this.ramp.climbP > 0) {
       // 爬上倾斜坡面：车身高度、横倾、俯仰全部跟随坡面形状
       const p = this.ramp.climbP;
-      this.carY = rampHeight(p, RAMP_CAR_U);
-      rollZ += this.ramp.side * Math.atan(rampBankSlope(p, RAMP_CAR_U));
-      pitchX = -Math.atan(rampPitchSlope(p, RAMP_CAR_U));
+      const u = clamp((Math.abs(this.carX) - RAMP_INNER_X) / RAMP_WIDTH, 0.05, 1);
+      this.carY = rampHeight(p, u);
+      rollZ += this.ramp.side * Math.atan(rampBankSlope(p, u));
+      pitchX = -Math.atan(rampPitchSlope(p, u));
     } else {
       this.carY = Math.sin(tNow * 31) * 0.008 * (0.4 + speedT);
     }
