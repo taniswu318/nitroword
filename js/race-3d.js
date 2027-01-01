@@ -2168,14 +2168,8 @@ export class Race3D {
         ob.x = lerp(ob.x, LANES[ob.lane], 1 - Math.exp(-dt * (ob.avoidFor ? 3.3 : 1.6)));
         ob.group.position.x = ob.x;
         ob.group.rotation.y = clamp((LANES[ob.lane] - ob.x) * -0.06, -0.18, 0.18);
-        // 被对手超车提示（对手从前方落到玩家身后 = 玩家反超；反之被超）
         if (ob.wasAhead && zNow > 3) ob.wasAhead = false;
-        if (!ob.wasAhead && zNow < -3) {
-          ob.wasAhead = true;
-          if (!this.finished && !this.flight) {
-            this.showBanner('🏎️ 被超车了！答对追回去！', 'bad');
-          }
-        }
+        if (!ob.wasAhead && zNow < -3) ob.wasAhead = true;
         // 回收：被甩到身后视线外或跑进前方雾外 → 视线外重生，前后始终有车
         if (zNow > 42 || zNow < -296) this.respawnRival(ob);
         // 远处/身后不可见时隐藏省绘制（雾到 240，重生点在雾外不跳变）
