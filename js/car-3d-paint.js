@@ -229,7 +229,7 @@ export const MODEL_PAINT_3D = {
   'tushek-aeon-e': { materials: ['carpaint_custom01', 'carpaint_roof'], mode: 'replace' },
   'tushek-aeon-r': { materials: ['paint_yellow_shader_opaque', 'paint_shader_opaque'], mode: 'replace' },
   'koenigsegg-jesko-absolut': { materials: ['Koenigsegg_JeskoAbsolut_2021Paint_Material'], mode: 'replace' },
-  'mclaren-senna': { materials: ['2019_mclaren_senna_ext_black.etc.png'], mode: 'replace' },
+  'mclaren-senna': { materials: ['2019_mclaren_senna_ext_black.etc.png'], mode: 'replace', stripMap: true, finish: { roughness: 0.32 } }, // 原厂黑贴图乘色染不动，摘贴图纯色上漆，原厂恢复黑
   'mclaren-senna-gtr': { materials: ['2020_mclaren_senna_gtr_ext.etc.png'], mode: 'replace' },
   'porsche-mission-r': { materials: ['Vehicle_Exterior_mm_ext'], mode: 'hue-shift' },
   'toyota-gr-gt': { materials: ['Paintable', 'body2', 'DoorLeft', 'DoorRight'], mode: 'replace' },

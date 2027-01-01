@@ -21,7 +21,7 @@ const DEFAULT_TARGET_LENGTH = 4.72;
 export const MODEL_CACHE_VERSION = 'meshopt-hq1';
 // 单车模型覆盖更新时只递增该车缓存号，避免全车队重新下载。
 // RTR uvfix2：从 livery01 原几何重建，修复拉花 UV 拖影（旧版减面 weld 损坏 UV 接缝）。
-const MODEL_CACHE_OVERRIDES = { 'ford_mustang_rtr_spec_5-fd.glb': 'rtr-uvfix2' };
+const MODEL_CACHE_OVERRIDES = { 'ford_mustang_rtr_spec_5-fd.glb': 'rtr-uvfix2', 'koenigsegg_jesko_absolut.glb': 'jesko-absolut-wheel2' };
 export function modelUrlWithCacheVersion(url) {
   if (!url || !/\.glb($|\?)/i.test(url) || /[?&]v=/.test(url)) return url;
   const file = url.split('/').pop().split('?')[0];
@@ -2175,7 +2175,7 @@ export const GENERIC_GLB_CARS = {
   'rimac-nevera': { url: './assets/models/2021_rimac_nevera.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^wheel_'+id+'$')]})), staticWheelChildPatterns: [/BRAKE_CALIPER/], exhaust: [] },
   'bugatti-bolide': { url: './assets/models/2021_bugatti_bolide.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^wheel_'+id+'$')]})), staticWheelChildPatterns: [/BRAKE_CALIPER/], exhaust: [[-2.28,0.55,0]], flameRadius: 0.07 },
   'ssc-tuatara': { url: './assets/models/2019_ssc_tuatara.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { parentNames: ['Combined_Wheels_3D_','Combined_Wheels_3D_Carbon1'] }, exhaust: [[-2.28,0.55,-0.18],[-2.28,0.55,0.18]] },
-  'aspark-owl': { url: './assets/models/aspark_owl.glb', rotationY: Math.PI * 0.5, rimMaterialName: 'TREAD', pureWheelMaterials: ['TREAD','TWALL','DISC'], exhaust: [] },
+  'aspark-owl': { url: './assets/models/aspark_owl.glb', rotationY: Math.PI * 0.5, rimMaterialName: 'TREAD', pureWheelMaterials: ['TREAD','TWALL','DISC','material'], exhaust: [] },
   'ferrari-daytona-sp3': { url: './assets/models/ferrari_daytona_sp3.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['Ferrari_DaytonaSP3_2022_Wheel1A_3D_3DWheel1A_Material'] }, exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
   'minecraft-minecart': { url: './assets/models/minecraft_minecart.glb', rotationY: 0, targetLength: 2.6, wheelNodePatterns: [], exhaust: [] },
   'benz-patent-motorwagen': { url: './assets/models/erster_dreirad-motorwagen_von_carl_benz.glb', rotationY: Math.PI * 0.5, targetLength: 3.4, wheelNodePatterns: [{id:'FL',patterns:[/^Wheel_front/]},{id:'BL',patterns:[/^Wheel_left/]},{id:'BR',patterns:[/^Wheel_right/]}], exhaust: [] },
@@ -2183,11 +2183,11 @@ export const GENERIC_GLB_CARS = {
   'aston-valkyrie-amr-pro': { url: './assets/models/aston_martin_valkyrie_amr_pro.glb', rotationY: Math.PI * 0.5, preciseBounds: true, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation([._]?\\d+)?$')]})), exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
   'lotus-evija': { url: './assets/models/lotus_evija.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation([._]?\\d+)?$')]})), exhaust: [] },
   'lotus-evija-x': { url: './assets/models/lotus_evija_x.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['wheel','tire','rotor'] }, exhaust: [] },
-  'lotus-e-r9': { url: './assets/models/lotus_e-r9_concept.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['wheel_lb.0','wheel_lb.1','wheel_lb.2','hub_lb.0'] }, exhaust: [] },
+  'lotus-e-r9': { url: './assets/models/lotus_e-r9_concept.glb', rotationY: -Math.PI * 0.5, manualWheelSpecs: [{id:'FL',cx:1.108,cy:0.502,cz:-0.571,r:0.62,halfWidth:0.45},{id:'FR',cx:1.107,cy:0.502,cz:0.567,r:0.62,halfWidth:0.45},{id:'RL',cx:-1.119,cy:0.456,cz:-0.573,r:0.57,halfWidth:0.45},{id:'RR',cx:-1.119,cy:0.456,cz:0.569,r:0.57,halfWidth:0.45}], manualWheelExcludeMaterials: ['chassis.0','left_front_light','right_front_light','right_rear_light','misc.4','misc.5','misc.6','misc.7','primary','wheel_lb.1','windscreen_ok.0'], exhaust: [] }, // 车头反了翻180°；四轮合并在整车跨度节点里，象限归组会把整组车底挂单枢轴一起转，改三角拆分四轮
   'lamborghini-scv12': { url: './assets/models/lamborghini_essenza_scv12.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation([._]?\\d+)?$')]})), exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
   'tushek-aeon-e': { url: './assets/models/tushek_aeon_e.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [] },
   'tushek-aeon-r': { url: './assets/models/tushek_aeon_r_concept.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['wheel_tire_opaque','brake_rotor_opaque','wheel_rim_tint','wheel_carbon_opaque','wheel_rim_notint'] }, exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
-  'koenigsegg-jesko-absolut': { url: './assets/models/koenigsegg_jesko_absolut.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['Koenigsegg_JeskoAbsolut_2021_Wheel1A_3D_3DWheel3A_Material'] }, exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
+  'koenigsegg-jesko-absolut': { url: './assets/models/koenigsegg_jesko_absolut.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { parentNames: ['Combined_Wheels_3D_','Combined_Wheels_3D_Carbon1'] }, exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
   'mclaren-senna': { url: './assets/models/mclaren_senna.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['2019_mclaren_senna_wheel.etc.png','car_tyre_tread.etc.png','car_rotor_03.etc.png'] }, exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
   'mclaren-senna-gtr': { url: './assets/models/mclaren_senna_gtr.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['2020_mclaren_senna_gtr_wheel.etc.png','car_tyre_tread.etc.png','car_rotor_03.etc.png'] }, exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
   'porsche-mission-r': { url: './assets/models/mission_r_2023.glb', rotationY: -Math.PI * 0.5, wheelQuadrantNodes: { materials: ['Vehicle_Exterior_mm_wheel','Vehicle_Exterior_mm_tyre','Vehicle_Exterior_mm_rotor'] }, exhaust: [] },
@@ -2211,12 +2211,12 @@ export const GENERIC_GLB_CARS = {
     doubleSideMaterials: ['car_RAESR_Tartarus_details','car_RAESR_Tartarus_details_normal','car_RAESR_Tartarus_carpaint','car_RAESR_Tartarus_carpaint_02','shared_car_tire_racing','shared_underside_chassis_01','car_RAESR_Tartarus_glass','shared_licenseplate'], wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation([._]?\\d+)?$')]})), exhaust: [] },
   'maserati-mc12': { url: './assets/models/maserati_mc12.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation([._]?\\d+)?$')]})), exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
   'maserati-mc20': { url: './assets/models/maserati_mc20.glb', rotationY: Math.PI * 0.5, rimMaterialName: '2022_Maserati_MC20_Tires', pureWheelMaterials: ['2022_Maserati_MC20_Tires','2022_Maserati_MC20_BrakeRotors','2022_Maserati_MC20_BrakeRotors2'], exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
-  'mcmurtry-speirling': { url: './assets/models/mcmurtry_speirling.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation([._]?\\d+)?$')]})), exhaust: [] },
+  'mcmurtry-speirling': { url: './assets/models/mcmurtry_speirling.glb', rotationY: Math.PI * 0.5, targetLength: 4.1, colorScaleRules: Object.fromEntries(['Material.001','Material.002','Material.003','Material.004','Material.005','Material.006','Material.008','Material.010','Material.012','detail_black','occblack'].map(n=>[n,0.55])), envMapRules: Object.fromEntries(['Material.001','Material.002','Material.003','Material.004','Material.005','Material.006','Material.008','Material.010','Material.012','detail_black','occblack'].map(n=>[n,0.45])), wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation([._]?\\d+)?$')]})), exhaust: [] }, // 实车仅3.45m长，默认4.72偏大缩到4.1；全车近白贴图在影棚光下过曝，压色+降环境反射
   'mercedes-amg-one': { url: './assets/models/mercedes-benz_amg_one.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['AMGMAT_Tire_Hub1','AMGMAT_Tire_Disk_012','amgprojone_tire'] }, exhaust: [[-2.28,0.55,0]] },
   'genty-akylone': { url: './assets/models/genty_akylone.glb', rotationY: -Math.PI * 0.5, rimMaterialName: 'Wheelfrtyres1Mtl', pureWheelMaterials: ['Wheelfrtyres1Mtl'], exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
   'lamborghini-sesto-elemento': { url: './assets/models/lamborghini_sesto_elemento.glb', rotationY: Math.PI, rimMaterialName: 'rims', pureWheelMaterials: ['TIres','rims','rims_red_thing','Rims_logo_black','Disk'], exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
   'bentley-continental-gt3': { url: './assets/models/bentley_continental_gt3.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['2020_bentley_gt3_wheel.etc.png','car_tyre_tread.etc.png','car_rotor_03.etc.png'] }, exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
-  'toyota-gr-super-sport': { url: './assets/models/toyota_gr_super_sport_concept.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
+  'toyota-gr-super-sport': { url: './assets/models/toyota_gr_super_sport_concept.glb', rotationY: -Math.PI * 0.5, wheelNodePatterns: STD_WHEELS, exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] }, // 车头反了翻180°
   'koenigsegg-cc850': { url: './assets/models/koenigsegg_cc850.glb', rotationY: 0, rimMaterialName: 'RUBBER_TIRE_STYLE01', pureWheelMaterials: ['RUBBER_TIRE_STYLE01','MAGSILVER_0x1b0c0615','BRAKEDISC_ROTOR3'], exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
 };
 
@@ -2249,6 +2249,9 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     doubleSideMaterials: cfg.doubleSideMaterials,
     wheelSideTune: cfg.wheelSideTune,
     preciseBounds: cfg.preciseBounds,
+    tireMarginOuter: cfg.tireMarginOuter,
+    tireMarginInner: cfg.tireMarginInner,
+    tireOuterExtra: cfg.tireOuterExtra,
     nodeMaterialColorScaleRules: cfg.nodeMaterialColorScaleRules,
     envMapRules: cfg.envMapRules,
     noCastShadowMaterials: cfg.noCastShadowMaterials
