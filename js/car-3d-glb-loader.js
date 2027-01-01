@@ -560,6 +560,9 @@ function tuneMaterialForStudio(material, envMapRules, defaultIntensity, colorSca
       // 狂野飙车系模型 metallicRoughness 贴图通道打包与 glTF 不兼容
       // （B≈255/G≈80 → 全车镜面铬），需摘除贴图改用标量金属度/粗糙度
       if (rule.stripPbrMaps) { mat.metalnessMap = null; mat.roughnessMap = null; }
+      // 狂野飙车系 carpaint_02 的 baseColor 贴图实为仅蓝通道的云斑遮罩，
+      // 原厂靠近黑 baseColorFactor 压住；一旦上漆乘色就满身斑点，须摘除
+      if (rule.stripBaseMap) mat.map = null;
       if (rule.metalness !== undefined && 'metalness' in mat) mat.metalness = rule.metalness;
       if (rule.roughness !== undefined && 'roughness' in mat) mat.roughness = rule.roughness;
       if (rule.specularIntensity !== undefined && 'specularIntensity' in mat) mat.specularIntensity = rule.specularIntensity;
@@ -2202,7 +2205,7 @@ export const GENERIC_GLB_CARS = {
       ['car_RAESR_Tartarus_details', { metalness: 0.35, roughness: 0.36, color: 0x959595, neutralTone: 0.42 }],
       ['car_RAESR_Tartarus_details_normal', { metalness: 0.35, roughness: 0.36, color: 0x959595, neutralTone: 0.42 }],
       ['car_RAESR_Tartarus_carpaint', { metalness: 0.15, roughness: 0.35 }],
-      ['car_RAESR_Tartarus_carpaint_02', { metalness: 0.1, roughness: 0.5 }],
+      ['car_RAESR_Tartarus_carpaint_02', { metalness: 0.1, roughness: 0.5, stripBaseMap: true }], // 蓝通道云斑遮罩图非车漆贴图，摘除防上漆斑点
       ['shared_car_tire_racing', { metalness: 0.0, roughness: 0.9 }],
       ['shared_underside_chassis_01', { metalness: 0.1, roughness: 0.85 }],
       ['car_RAESR_Tartarus_glass', { metalness: 0.0, roughness: 0.15 }],
