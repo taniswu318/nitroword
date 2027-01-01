@@ -22,7 +22,7 @@ import {
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
   attachMeshoptDecoder, modelUrlWithCacheVersion,
-} from './car-3d-glb-loader.js?v=52';
+} from './car-3d-glb-loader.js?v=53';
 import { Car3DCustomizer } from './car-3d-paint.js?v=26';
 
 const GLB_LOADERS = {
@@ -145,7 +145,7 @@ const CAR_SPECS_3D = {
   'vanda-dendrobium': { topSpeed: 320, engine: 'electric', gears: 1 },
   'koenigsegg-chimera': { topSpeed: 447, engine: 'v8', gears: 7 },
   'arash-imperium': { topSpeed: 520, engine: 'electric', gears: 1 },
-  'raesr-tartarus': { topSpeed: 600, engine: 'electric', gears: 1 },
+  'raesr-tartarus': { topSpeed: 530, engine: 'electric', gears: 1 },
   'maserati-mc12': { topSpeed: 330, engine: 'v12', gears: 6 },
   'maserati-mc20': { topSpeed: 325, engine: 'v6tt', gears: 8 },
   'mcmurtry-speirling': { topSpeed: 306, engine: 'electric', gears: 1 },
@@ -1899,6 +1899,9 @@ export class Race3D {
     const item = this.ctx.session.takeItem ? this.ctx.session.takeItem() : this.ctx.session.nextItem();
     if (!item) { this.finishRun(); return; }
     this.currentItem = item;
+    this.questionShownAt = performance.now();
+    this.pendingReactionMs = null;
+    this.ctx.session.noteQuestionShown?.();
     this.waitingRescue = false;
     this.answeredCurrent = false;
     this.question = item._question || this.ctx.makeQuestion(item.word, {
@@ -1947,6 +1950,9 @@ export class Race3D {
     }
     if (this.answeredCurrent) return;
     this.answeredCurrent = true;
+    if (this.pendingReactionMs == null && this.questionShownAt) {
+      this.pendingReactionMs = Math.max(0, performance.now() - this.questionShownAt);
+    }
     this.dom.dontKnow.classList.add('is-spent');
     this.dom.dontKnow.disabled = true;
 
@@ -1979,6 +1985,9 @@ export class Race3D {
       || this.answeredCurrent || this.waitingRescue
       || this.ctx.session.mode !== 'endless') return;
     this.answeredCurrent = true;
+    if (this.pendingReactionMs == null && this.questionShownAt) {
+      this.pendingReactionMs = Math.max(0, performance.now() - this.questionShownAt);
+    }
     this.dom.dontKnow.classList.add('is-spent');
     this.dom.dontKnow.disabled = true;
     this.enterRescue(Array.from(this.dom.options.children), -1, true);
@@ -2028,6 +2037,7 @@ export class Race3D {
       senseIndex: this.question.senseIndex,
       targetZh: this.question.targetSense.zh,
       combo: this.combo,
+      reactionMs: this.pendingReactionMs,
     });
     for (const msg of messages) this.showBanner(msg, 'good');
     this.updateHud();
@@ -2045,6 +2055,7 @@ export class Race3D {
   finishRun() {
     if (this.finished) return;
     this.finished = true;
+    this.finishedAt = performance.now();
     this.inputHeld = true;
     // 终点冲刺：结算卡出现前氮气全开冲线 1.6 秒（尾焰/速度线/FOV 拉伸）
     this.finishSprint = 1.6;
@@ -2060,6 +2071,7 @@ export class Race3D {
   showFinishResult() {
     if (typeof this.ctx.audio.stopRaceEngine === 'function') this.ctx.audio.stopRaceEngine();
     const res = this.ctx.session.finish({
+      finishedAt: this.finishedAt || performance.now(),
       score: this.score,
       answered: this.answered,
       correctCount: this.correctCount,
@@ -2080,6 +2092,8 @@ export class Race3D {
           <div><span>首答正确率</span><strong>${acc}%</strong></div>
           <div><span>最高连对</span><strong>×${this.maxCombo}</strong></div>
           <div><span>最高时速</span><strong>${Math.round(this.topSpeed)} km/h</strong></div>
+          ${res.avgReactionMs != null ? `<div><span>平均反应</span><strong>${(res.avgReactionMs / 1000).toFixed(1)}s</strong></div>` : ''}
+          ${res.elapsedMs != null ? `<div><span>完成用时</span><strong>${Math.floor(res.elapsedMs / 60000)}:${String(Math.floor(res.elapsedMs / 1000) % 60).padStart(2, '0')}</strong></div>` : ''}
           ${res.hp ? `<div><span>多巴胺马力</span><strong>${res.hp}</strong></div>` : ''}
           ${res.vocab ? `<div><span>预估词汇量</span><strong>${res.vocab.toLocaleString('en-US')} 词</strong></div>` : ''}
         </div>

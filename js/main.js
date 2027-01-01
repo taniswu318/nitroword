@@ -15,7 +15,7 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar, customPaintHex, makeCustomPaintId } from './store.js?v=35';
+import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar, customPaintHex, makeCustomPaintId } from './store.js?v=36';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=5';
 import { audio } from './audio.js?v=12';
 import { FX } from './fx.js?v=17';
@@ -212,6 +212,12 @@ const S = {
   extraScore: 0,
   startTime: 0,
   elapsed: 0,
+  runStartedAt: 0,      // 首题显示时刻（完成用时从此算，不含加载）
+  runFinishedAt: 0,     // 最后一题完成时刻（不含终点冲刺/结算动画）
+  questionShownAt: 0,
+  pendingReactionMs: null,
+  reactionMsTotal: 0,   // 首答答对题反应时间合计
+  reactionCount: 0,
   overdriveLeft: 0,
   odK: 0,
   lastCountdown: -1,
@@ -1201,6 +1207,13 @@ function prepareRun({ resetScore = true } = {}) {
   S.maxCombo = 0;
   S.elapsed = 0;
   S.startTime = performance.now();
+  S.runStartedAt = 0;
+  S.runFinishedAt = 0;
+  S.questionShownAt = 0;
+  S.pendingReactionMs = null;
+  S.reactionMsTotal = 0;
+  S.reactionCount = 0;
+  S.lastStageRes = null;
   S.odK = 0;
   S.overdriveLeft = 0;
   S.lastCountdown = -1;
@@ -1226,6 +1239,41 @@ function prepareRun({ resetScore = true } = {}) {
   raceCar.resetTrackMotion();
   audio.setReach(false);
   audio.setGear(1);
+}
+
+/** 题目显示打点：首题同时作为完成用时起点（加载时间不算）。 */
+function noteQuestionShown() {
+  const now = performance.now();
+  S.questionShownAt = now;
+  S.pendingReactionMs = null;
+  if (!S.runStartedAt) S.runStartedAt = now;
+}
+
+/** 首次作答打点（答对/答错/不认识都算反应，结算只取首答答对的平均）。 */
+function captureReaction() {
+  if (S.pendingReactionMs == null && S.questionShownAt) {
+    S.pendingReactionMs = Math.max(0, performance.now() - S.questionShownAt);
+  }
+  return S.pendingReactionMs;
+}
+
+/** 关卡 EP 公式入参：正确率 + 首答答对平均反应 + 完成用时（首题→末题）。 */
+function stageEpInputs() {
+  const finishedAt = S.runFinishedAt || performance.now();
+  return {
+    accuracy: S.firstCorrect / Math.max(1, S.N),
+    avgReactionMs: S.reactionCount ? S.reactionMsTotal / S.reactionCount : null,
+    elapsedMs: S.runStartedAt ? Math.max(0, finishedAt - S.runStartedAt) : null,
+    questionCount: S.N,
+  };
+}
+
+function epBreakdownText(stageRes) {
+  const b = stageRes?.epBreakdown;
+  if (!b) return '';
+  const react = stageRes.avgReactionMs == null ? '—' : `${(stageRes.avgReactionMs / 1000).toFixed(1)}s`;
+  const used = stageRes.elapsedMs == null ? '—' : timeString(stageRes.elapsedMs);
+  return `正确率 +${b.accuracyEP} · 反应 ${react} +${b.reactionEP} · 用时 ${used} +${b.completionEP} EP`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1307,7 +1355,7 @@ const CAR_3D_MODELS = {
   'vanda-dendrobium': { topSpeed: 320, modelId: 'vanda-dendrobium', credit: 'Vanda Electrics Dendrobium 模型（Sketchfab）' },
   'koenigsegg-chimera': { topSpeed: 447, modelId: 'koenigsegg-chimera', credit: '科尼塞格 Chimera 模型（Sketchfab）' },
   'arash-imperium': { topSpeed: 520, modelId: 'arash-imperium', credit: 'Arash Imperium 模型（Sketchfab）' },
-  'raesr-tartarus': { topSpeed: 600, modelId: 'raesr-tartarus', credit: 'Raesr Tartarus 模型（Sketchfab）' },
+  'raesr-tartarus': { topSpeed: 530, modelId: 'raesr-tartarus', credit: 'Raesr Tartarus 模型（Sketchfab）' },
   'maserati-mc12': { topSpeed: 330, modelId: 'maserati-mc12', credit: '玛莎拉蒂 MC12 模型（Sketchfab）' },
   'maserati-mc20': { topSpeed: 325, modelId: 'maserati-mc20', credit: '玛莎拉蒂 MC20 模型（Sketchfab）' },
   'mcmurtry-speirling': { topSpeed: 306, modelId: 'mcmurtry-speirling', credit: 'McMurtry Spéirling 模型（Sketchfab）' },
@@ -1418,7 +1466,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=71'),
+    import('./race-3d.js?v=72'),
     // 与加载器同一缓存版本 URL；no-cache 校验，避免预加载把覆盖前的旧模型钉进缓存
     file ? fetch(`${file}?v=${file.includes('ford_mustang_rtr_spec_5-fd') ? 'rtr-uvfix2' : file.includes('koenigsegg_jesko_absolut') ? 'jesko-absolut-wheel2' : 'meshopt-hq1'}`, { cache: 'no-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
@@ -1483,7 +1531,7 @@ function syncCar3DDisplay({ burst = false } = {}) {
   }
   if (car3dDisplayModule) { mount(car3dDisplayModule); return; }
   if (!car3dDisplayPromise) {
-    car3dDisplayPromise = import('./car-3d-display.js?v=11')
+    car3dDisplayPromise = import('./car-3d-display.js?v=12')
       .then((mod) => { car3dDisplayModule = mod; return mod; })
       .catch((err) => {
         console.warn('3D 座驾展示模块加载失败:', err);
@@ -1548,6 +1596,9 @@ function createRace3DSession(mode, stage) {
       return isChamp ? '' : `${cat.estimate().toLocaleString('en-US')} 词`;
     },
 
+    /** race-3d 每题显示时打点（反应时间/完成用时计时）。 */
+    noteQuestionShown() { noteQuestionShown(); },
+
     progressText() {
       return isChamp
         ? `${Math.min(S.primaryDone + 1, S.N)}/${S.N}`
@@ -1598,12 +1649,15 @@ function createRace3DSession(mode, stage) {
      * 记录一题结果（答对或救车后调用，与 2D advance 同口径）。
      * @returns {{messages: string[], energy: number}}
      */
-    record(item, { firstTryCorrect, dontKnow = false, senseIndex, targetZh, combo = 0 }) {
+    record(item, { firstTryCorrect, dontKnow = false, senseIndex, targetZh, combo = 0, reactionMs = null }) {
       S.question = { word: item.word }; // collectDueReviews 据此避免错题立刻复现
       const messages = [];
       let energy = 0;
       if (firstTryCorrect) {
-        if (item.primary) S.firstCorrect++;
+        if (item.primary) {
+          S.firstCorrect++;
+          if (reactionMs != null) { S.reactionMsTotal += reactionMs; S.reactionCount++; }
+        }
         store.markKnownWord(item.word.en);
         hp.onCorrect(combo);
         if (item.review) {
@@ -1649,15 +1703,18 @@ function createRace3DSession(mode, stage) {
     },
 
     /** 结算（与 2D finishChampionship/finishEndless 同口径，只执行一次）。 */
-    finish() {
+    finish({ finishedAt = null } = {}) {
       if (finished) return null;
       finished = true;
-      S.elapsed = performance.now() - S.startTime;
+      if (finishedAt && !S.runFinishedAt) S.runFinishedAt = finishedAt;
+      S.elapsed = S.runStartedAt
+        ? Math.max(0, (S.runFinishedAt || performance.now()) - S.runStartedAt)
+        : performance.now() - S.startTime;
       if (isChamp) {
         S.score = BASE_SCORE + S.extraScore;
         S.resultFrom = 'championship';
         const accRatio = S.firstCorrect / Math.max(1, S.N);
-        const stageRes = store.completeStage(stage, { accuracy: accRatio });
+        const stageRes = store.completeStage(stage, stageEpInputs());
         S.energyEarnedRun += stageRes.earned;
         S.milestoneTipsRun = stageRes.newlyAvailable;
         S.vocabEstimate = Math.max(
@@ -1670,9 +1727,12 @@ function createRace3DSession(mode, stage) {
         return {
           trophy: fullHouse ? '🏆' : '🏁',
           title: fullHouse ? '大满贯冲线！' : '赛段通关',
-          sub: `第 ${stage} 关 · ${meta.title}（${stageRes.firstClear ? '首次通关奖励' : '复刷充能奖励'}已发放）`,
+          sub: `第 ${stage} 关 · ${meta.title}（${epBreakdownText(stageRes)}）`,
           accuracy: Math.round(accRatio * 100),
           ep: S.energyEarnedRun,
+          epBreakdown: stageRes.epBreakdown,
+          avgReactionMs: stageRes.avgReactionMs,
+          elapsedMs: stageRes.elapsedMs,
           hp: hp.display(),
           vocab: S.vocabEstimate,
           canNext: isStageReady(stage + 1),
@@ -1786,7 +1846,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=71');
+    const { Race3D } = await import('./race-3d.js?v=72');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -1999,6 +2059,7 @@ function nextQuestion() {
     targetZh: item.targetZh,
   });
   S.question.item = item;
+  noteQuestionShown();
   S.answered = false;
   S.waitingRescue = false;
   S.question.firstTryCorrect = false;
@@ -2113,6 +2174,7 @@ function onOptionClick(index) {
   }
   if (S.answered) return;
 
+  captureReaction();
   S.answered = true;
   dom.btnDontKnow.classList.add('is-spent');
   dom.btnDontKnow.disabled = true;
@@ -2126,6 +2188,7 @@ function onOptionClick(index) {
 
 function onDontKnowClick() {
   if (S.mode !== 'endless' || !S.question || S.transitioning || S.answered || S.waitingRescue) return;
+  captureReaction();
   S.answered = true;
   S.combo = 0;
   S.question.firstTryCorrect = false;
@@ -2288,6 +2351,10 @@ function advance() {
   const item = S.question.item;
   const firstTry = S.question.firstTryCorrect;
 
+  if (item.primary && firstTry && S.pendingReactionMs != null) {
+    S.reactionMsTotal += S.pendingReactionMs;
+    S.reactionCount++;
+  }
   if (item.primary) {
     S.primaryDone++;
     S.primaryAnswered++;
@@ -2310,6 +2377,7 @@ function advance() {
 
   if (S.mode === 'championship' && S.primaryDone >= S.N && !S.queue.length) {
     if (S.finishing) return;
+    S.runFinishedAt = performance.now();
     S.finishing = true;
     S.transitioning = true;
     S.answered = true;
@@ -2473,8 +2541,8 @@ function finishChampionship() {
   if (S.screen === 'result') return;
   S.score = BASE_SCORE + S.extraScore;
   S.resultFrom = 'championship';
-  const accRatio = S.firstCorrect / Math.max(1, S.N);
-  const stageRes = store.completeStage(S.stage, { accuracy: accRatio });
+  const stageRes = store.completeStage(S.stage, stageEpInputs());
+  S.lastStageRes = stageRes;
   S.energyEarnedRun += stageRes.earned;
   S.milestoneTipsRun = stageRes.newlyAvailable;
 
@@ -2484,7 +2552,7 @@ function finishChampionship() {
     trophy: fullHouse ? '🏆' : '🏁',
     kicker: `STAGE ${S.stage} / ${TOTAL_STAGES} COMPLETE`,
     title: fullHouse ? '大满贯冲线！' : '赛段通关',
-    sub: `第 ${S.stage} 关 · ${meta.title}（${stageRes.firstClear ? '首次通关奖励' : '复刷充能奖励'}已发放）`,
+    sub: `第 ${S.stage} 关 · ${meta.title}（${epBreakdownText(stageRes)}）`,
     accuracyBase: S.N,
   });
 }
@@ -2562,7 +2630,9 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
   dom.countdown.classList.remove('is-urgent');
   dom.airdrop.classList.add('hidden');
 
-  S.elapsed = performance.now() - S.startTime;
+  S.elapsed = S.runStartedAt
+    ? Math.max(0, (S.runFinishedAt || performance.now()) - S.runStartedAt)
+    : performance.now() - S.startTime;
   const answered = Math.max(1, accuracyBase || S.totalAnswered || 1);
   const accuracy = Math.round((S.firstCorrect / answered) * 100);
   S.vocabEstimate = S.mode === 'endless'
@@ -2581,6 +2651,9 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
   dom.resTime.textContent = timeString(S.elapsed);
 
   const chips = [`<span class="unlock-chip">⚡ 本局获得 +${S.energyEarnedRun} EP（车库余额 ${store.energy} EP）</span>`];
+  if (S.resultFrom === 'championship' && S.lastStageRes) {
+    chips.push(`<span class="unlock-chip">🧮 结算 EP：${epBreakdownText(S.lastStageRes)}</span>`);
+  }
   for (const item of S.milestoneTipsRun) {
     chips.push(`<span class="unlock-chip gold">🔓 已达第 ${item.unlockStage} 关门槛：${item.name}（车库可耗能解锁）</span>`);
   }
@@ -2857,7 +2930,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=67')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=68')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);

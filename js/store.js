@@ -539,7 +539,7 @@ export const CARS = [
   { id: 'vanda-dendrobium', name: 'Vanda Electrics Dendrobium', en: 'Vanda Electrics Dendrobium', rarity: 'epic', unlockStage: 34, cost: 920, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电 · 目标极速 320+ km/h' },
   { id: 'koenigsegg-chimera', name: '科尼塞格 Chimera', en: '科尼塞格 Chimera', rarity: 'legendary', unlockStage: 48, cost: 1750, palette: ['#38bdf8', '#111827'], has3D: true, desc: 'Jesko+CC850 合体 · 估计极速约 447 km/h' },
   { id: 'arash-imperium', name: 'Arash Imperium', en: 'Arash Imperium', rarity: 'legendary', unlockStage: 50, cost: 1980, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电概念 · 狂野飙车内极速 520 km/h' },
-  { id: 'raesr-tartarus', name: 'Raesr Tartarus', en: 'Raesr Tartarus', rarity: 'legendary', unlockStage: 50, cost: 1980, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电概念 · 目标宣称极速约 600 km/h' },
+  { id: 'raesr-tartarus', name: 'Raesr Tartarus', en: 'Raesr Tartarus', rarity: 'legendary', unlockStage: 50, cost: 1980, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电概念 · 极速 530 km/h' },
   { id: 'maserati-mc12', name: '玛莎拉蒂 MC12', en: '玛莎拉蒂 MC12', rarity: 'legendary', unlockStage: 42, cost: 1380, palette: ['#38bdf8', '#111827'], has3D: true, desc: '6.0L 自吸 V12 · 极速 330 km/h' },
   { id: 'maserati-mc20', name: '玛莎拉蒂 MC20', en: '玛莎拉蒂 MC20', rarity: 'epic', unlockStage: 32, cost: 860, palette: ['#38bdf8', '#111827'], has3D: true, desc: '3.0L 双涡轮 V6 · 极速 325+ km/h' },
   { id: 'mcmurtry-speirling', name: 'McMurtry Spéirling', en: 'McMurtry Spéirling', rarity: 'epic', unlockStage: 30, cost: 780, palette: ['#38bdf8', '#111827'], has3D: true, desc: '风扇纯电赛车 · 极速 306 km/h' },
@@ -738,11 +738,15 @@ export const ECONOMY = {
   nodeEnergy: 10,          // 锦标赛 Reach 节点充能 (+10 ⚡ × 3 = +30 ⚡/局)
   lapEnergy: 25,           // 无尽测速台每 10 题赛段空投 (+25 ⚡)
   overdrivePerHit: 3,      // 加时赛每答对 1 题 (+3 ⚡)
-  firstClearBase: 60,      // 关卡首通基础奖励 (+80 ~ +160 ⚡，随赛区递增)
-  firstClearPerZone: 20,
-  repeatClearEnergy: 20,   // 已通关关卡复刷奖励 (+20 ⚡)
-  highAccBonus: 20,        // 首答率 ≥ 80% 奖励 (+20 ⚡)
-  baseAccBonus: 10,        // 完赛基础奖励 (+10 ⚡)
+  // 关卡结算 EP 只看本局表现，首通与复刷同一公式（2027-01-01 Tanis 定）：
+  // 正确率（首答）满分 80 + 答题反应时间满分 40 + 完成用时满分 40。
+  accuracyEnergyMax: 80,
+  reactionEnergyMax: 40,
+  reactionFullMs: 1500,    // 首答答对平均反应 ≤1.5s 拿满反应分
+  reactionZeroMs: 7000,    // ≥7s 反应分为 0，中间线性
+  completionEnergyMax: 40,
+  completionFullSecPerQ: 3.5, // 平均每题完成 ≤3.5s 拿满用时分
+  completionZeroSecPerQ: 9,   // ≥9s/题用时分为 0，中间线性
 };
 
 const LEGACY_PAINT_MAP = {};
@@ -1087,15 +1091,28 @@ export class Store {
   /**
    * 结算通关：更新通关列表、星级并发放能量点，同时返回本关刚达成里程碑门槛的新车/改装件提示
    */
-  completeStage(stage, { accuracy = 1 } = {}) {
+  completeStage(stage, { accuracy = 1, avgReactionMs = null, elapsedMs = null, questionCount = 0 } = {}) {
     const st = Number(stage);
     const firstClear = !this.hasClearedStage(st);
-    const zone = Math.ceil(st / 10);
-    const clearBonus = firstClear
-      ? ECONOMY.firstClearBase + zone * ECONOMY.firstClearPerZone
-      : ECONOMY.repeatClearEnergy;
-    const accBonus = accuracy >= 0.8 ? ECONOMY.highAccBonus : ECONOMY.baseAccBonus;
-    const earned = clearBonus + accBonus;
+    // EP 公式（首通/复刷相同）：正确率 + 反应时间 + 完成用时。
+    // 反应只统计首答答对题的平均反应，乱点抢答（答错）不计，防刷。
+    const clamp01 = (v) => Math.min(1, Math.max(0, v));
+    const accuracyEP = Math.round(ECONOMY.accuracyEnergyMax * clamp01(accuracy));
+    const reactionEP = avgReactionMs == null ? 0 : Math.round(
+      ECONOMY.reactionEnergyMax * clamp01(
+        (ECONOMY.reactionZeroMs - avgReactionMs)
+        / (ECONOMY.reactionZeroMs - ECONOMY.reactionFullMs),
+      ),
+    );
+    const secPerQ = elapsedMs != null && questionCount > 0
+      ? elapsedMs / 1000 / questionCount : null;
+    const completionEP = secPerQ == null ? 0 : Math.round(
+      ECONOMY.completionEnergyMax * clamp01(
+        (ECONOMY.completionZeroSecPerQ - secPerQ)
+        / (ECONOMY.completionZeroSecPerQ - ECONOMY.completionFullSecPerQ),
+      ),
+    );
+    const earned = accuracyEP + reactionEP + completionEP;
 
     if (firstClear && st >= 1 && st <= TOTAL_STAGES) {
       this.data.clearedStages.push(st);
@@ -1108,7 +1125,11 @@ export class Store {
 
     // 车库物品已取消关卡门槛限制，仅凭 EP 解锁
     const newlyAvailable = [];
-    return { firstClear, earned, stars, newlyAvailable };
+    return {
+      firstClear, earned, stars, newlyAvailable,
+      epBreakdown: { accuracyEP, reactionEP, completionEP },
+      avgReactionMs, elapsedMs,
+    };
   }
 
   markKnownWord(wordEn) {

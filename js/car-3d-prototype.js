@@ -29,7 +29,7 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=52';
+} from './car-3d-glb-loader.js?v=53';
 import { Car3DCustomizer, PAINT_3D, createPlasmaGradientTexture } from './car-3d-paint.js?v=26';
 
 const BASE_STUDIO_LIGHTING = {
@@ -691,7 +691,7 @@ export const SHOWROOM_MODELS = {
     atmosphere: { neonColor: 0x38bdf8, sideFillColor: 0xe2e8f0, flameOuter: [30, 58, 95], flameMid: [56, 189, 248], flameCore: [248, 250, 252] },
   },
   'raesr-tartarus': {
-    id: 'raesr-tartarus', code: 'RAESR TARTARUS // 3D', rarityLabel: '传奇 · 极速 600 km/h',
+    id: 'raesr-tartarus', code: 'RAESR TARTARUS // 3D', rarityLabel: '传奇 · 极速 530 km/h',
     name: 'Raesr Tartarus', accentHex: '#38bdf8', hint: '拖拽 360° 环视Raesr Tartarus · 滚轮缩放检视细节',
     defaultLighting: 0.95, isGlb: true, supportsPaint: true, supportsSpoilerToggle: false,
     spoilerLockReason: '原厂尾翼一体成型',
