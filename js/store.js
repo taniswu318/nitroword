@@ -634,6 +634,19 @@ export const CAR_SPECIAL_SKINS = {
 };
 
 const RARITY_COST_MULT = { common: 0.7, rare: 1, epic: 1.3, legendary: 1.7 };
+
+/* 调色板自选色（2027-01-01 狂野飙车式：改颜色免费任意选，只有涂装/皮肤解锁）。
+   paint id 编码为 custom:#rrggbb，随每车 carCustom.paint 存档/云同步。 */
+export const CUSTOM_PAINT_PREFIX = 'custom:';
+export function customPaintHex(id) {
+  const m = /^custom:(#[0-9a-f]{6})$/i.exec(id || '');
+  return m ? m[1].toLowerCase() : null;
+}
+export const isCustomPaint = (id) => customPaintHex(id) !== null;
+export function makeCustomPaintId(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  return m ? `${CUSTOM_PAINT_PREFIX}#${m[1].toLowerCase()}` : null;
+}
 const round10 = (n) => Math.max(10, Math.round(n / 10) * 10);
 
 function hexHue(hex) {
@@ -649,8 +662,8 @@ function hexHue(hex) {
 }
 const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
 
-/** 每车涂装目录：原厂(免费) + 5 色精选 + 专属皮肤 */
-export function getCarPaints(carId) {
+/** 旧版每车涂装目录（原厂 + 5 色精选 + 流光 + 皮肤）：仅供调色板迁移退 EP 用 */
+function getLegacyCarPaints(carId) {
   const car = CARS.find((c) => c.id === carId) || CARS[0];
   const pool = PARTS.paint.filter((p) => p.id !== 'factory');
   const idx = Math.max(0, CARS.indexOf(car));
@@ -678,6 +691,17 @@ export function getCarPaints(carId) {
   return [
     { id: 'factory', name: '原厂涂装', color: 'linear-gradient(135deg,#e2e8f0,#64748b,#1e293b)', rarity: 'common', cost: 0, desc: `${car.name} 出厂漆面` },
     ...picked.map((p, i) => ({ ...p, cost: round10(baseCosts[i] * mult), desc: `${car.name} 专属配色` })),
+    { id: 'flow-light', name: '流光涂装', color: 'linear-gradient(120deg,#22d3ee,#818cf8,#e879f9,#fbbf24,#22d3ee)', rarity: 'legendary', cost: round10(900 * mult), desc: `${car.name} 高级涂装 · 渐变流光在车身上流动` },
+    ...(CAR_SPECIAL_SKINS[car.id] || []),
+  ];
+}
+
+/** 每车涂装目录：原厂(免费) + 调色板自选色(免费，UI 单独渲染) + 流光/专属皮肤(EP 解锁) */
+export function getCarPaints(carId) {
+  const car = CARS.find((c) => c.id === carId) || CARS[0];
+  const mult = RARITY_COST_MULT[car.rarity] || 1;
+  return [
+    { id: 'factory', name: '原厂涂装', color: 'linear-gradient(135deg,#e2e8f0,#64748b,#1e293b)', rarity: 'common', cost: 0, desc: `${car.name} 出厂漆面` },
     { id: 'flow-light', name: '流光涂装', color: 'linear-gradient(120deg,#22d3ee,#818cf8,#e879f9,#fbbf24,#22d3ee)', rarity: 'legendary', cost: round10(900 * mult), desc: `${car.name} 高级涂装 · 渐变流光在车身上流动` },
     ...(CAR_SPECIAL_SKINS[car.id] || []),
   ];
@@ -766,6 +790,7 @@ export const DEFAULT_PROFILE = () => ({
     flame: 'blue',
   },
   carCustom: {},           // { [carId]: { paint, flame, paints:[], flames:[] } } 每车独立涂装/尾焰
+  paintPaletteV1: true,    // 调色板迁移完成标记（旧固定色退 EP 只退一次）
   wrongPool: [],           // { id, dueAt, misses }
   settings: { sound: true, voice: true, motion: true, renderScale: 'balanced' },
 });
@@ -856,15 +881,36 @@ export function migrateProfile(raw) {
   const carCustom = {};
   const rawCustom = raw.carCustom && typeof raw.carCustom === 'object' ? raw.carCustom : null;
   if (rawCustom) {
+    // 调色板迁移（只跑一次）：旧固定色购买全额退 EP，当前固定色转成
+    // 同色自选色不丢外观；旧动态漆（幻彩/星云）转为流光涂装免费授予。
+    const paletteMigrated = raw.paintPaletteV1 === true;
     for (const car of CARS) {
       const c = rawCustom[car.id];
       if (!c || typeof c !== 'object') continue;
       const paintIds = new Set(getCarPaints(car.id).map((p) => p.id));
       const flameIds = new Set(getCarFlames(car.id).map((f) => f.id));
-      const paints = Array.from(new Set(['factory', ...(Array.isArray(c.paints) ? c.paints.filter((id) => paintIds.has(id)) : [])]));
+      const owned = Array.isArray(c.paints) ? c.paints : [];
+      const paints = Array.from(new Set(['factory', ...owned.filter((id) => paintIds.has(id))]));
+      let paint = c.paint;
+      if (!paletteMigrated) {
+        for (const legacy of getLegacyCarPaints(car.id)) {
+          if (legacy.cost > 0 && legacy.id !== 'flow-light' && !legacy.id.startsWith('skin:')
+              && owned.includes(legacy.id)) energy += legacy.cost;
+        }
+        if (owned.includes('rainbow') || owned.includes('galaxy-holo')) {
+          if (!paints.includes('flow-light')) paints.push('flow-light');
+        }
+      }
+      if (isCustomPaint(paint)) { /* 自选色原样保留 */ }
+      else if (paints.includes(paint)) { /* 原厂/流光/皮肤 */ }
+      else if (paint === 'rainbow' || paint === 'galaxy-holo') paint = 'flow-light';
+      else {
+        const legacyMeta = PARTS.paint.find((p) => p.id === paint);
+        paint = (legacyMeta && makeCustomPaintId(legacyMeta.color)) || 'factory';
+      }
       const flames = Array.from(new Set(['blue', ...(Array.isArray(c.flames) ? c.flames.filter((id) => flameIds.has(id)) : [])]));
       carCustom[car.id] = {
-        paint: paints.includes(c.paint) ? c.paint : 'factory',
+        paint,
         flame: flames.includes(c.flame) ? c.flame : 'blue',
         paints, flames,
       };
@@ -885,6 +931,9 @@ export function migrateProfile(raw) {
     if (getCarPaints(equipped.car).some((p) => p.id === equipped.paint)) {
       cur.paint = equipped.paint;
       if (!cur.paints.includes(equipped.paint)) cur.paints.push(equipped.paint);
+    } else {
+      const legacyMeta = PARTS.paint.find((p) => p.id === equipped.paint);
+      cur.paint = (legacyMeta && makeCustomPaintId(legacyMeta.color)) || 'factory';
     }
     if (!isElectricCar(equipped.car) && getCarFlames(equipped.car).some((f) => f.id === equipped.flame)) {
       cur.flame = equipped.flame;
@@ -921,6 +970,7 @@ export function migrateProfile(raw) {
     unlockedCars: Array.from(new Set(unlockedCars)),
     unlockedParts,
     carCustom,
+    paintPaletteV1: true,
     equipped,
     wrongPool,
     settings: { ...def.settings, ...(raw.settings || {}) },
@@ -933,6 +983,9 @@ export function migrateProfile(raw) {
 
 export function getItemMeta(cat, id, carId) {
   if (cat === 'car') return CARS.find((c) => c.id === id) || null;
+  if (cat === 'paint' && isCustomPaint(id)) {
+    return { id, name: `自选颜色 ${customPaintHex(id).toUpperCase()}`, color: customPaintHex(id), rarity: 'common', cost: 0, desc: '调色板自选色 · 免费' };
+  }
   if (cat === 'paint' && carId) return getCarPaints(carId).find((p) => p.id === id) || null;
   if (cat === 'flame' && carId) return getCarFlames(carId).find((f) => f.id === id) || null;
   return (PARTS[cat] || []).find((p) => p.id === id) || null;
@@ -1088,7 +1141,7 @@ export class Store {
     return this.data.carCustom[carId];
   }
   hasPart(cat, id, carId) {
-    if (cat === 'paint') return this.carCustomOf(carId || this.data.equipped.car).paints.includes(id);
+    if (cat === 'paint') return isCustomPaint(id) || this.carCustomOf(carId || this.data.equipped.car).paints.includes(id);
     if (cat === 'flame') return this.carCustomOf(carId || this.data.equipped.car).flames.includes(id);
     return (this.data.unlockedParts[cat] || []).includes(id);
   }

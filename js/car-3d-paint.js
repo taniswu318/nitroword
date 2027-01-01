@@ -24,6 +24,12 @@ import * as THREE from 'three';
 import { MODEL_SKINS } from './car-3d-skins.js?v=4';
 
 export { MODEL_SKINS };
+
+/** 调色板自选色 paint id：custom:#rrggbb → hex 数值，否则 null */
+export function customPaintHexValue(paintId) {
+  const m = /^custom:#([0-9a-f]{6})$/i.exec(paintId || '');
+  return m ? parseInt(m[1], 16) : null;
+}
 const skinTextureCache = new Map();
 function loadSkinTexture(skin, materialName) {
   const src = (materialName && skin.textures?.[materialName]) || skin.texture;
@@ -546,7 +552,8 @@ export class Car3DCustomizer {
   /** paintId 为 PARTS.paint 的 id，或 'factory' 恢复原厂 */
   setPaint(paintId) {
     const isSkin = (MODEL_SKINS[this.modelId] || []).some((s) => s.id === paintId);
-    this.paintId = paintId === 'factory' || PAINT_3D[paintId] || isSkin ? paintId : 'factory';
+    this.paintId = paintId === 'factory' || PAINT_3D[paintId] || isSkin
+      || customPaintHexValue(paintId) !== null ? paintId : 'factory';
     this._applyPaint();
   }
 
@@ -557,6 +564,8 @@ export class Car3DCustomizer {
 
   /** 目标涂装的原始色（未做防洗白加深），色相偏移以此算 delta */
   _rawPaintColorAt(t, target) {
+    const customHex = customPaintHexValue(this.paintId);
+    if (customHex !== null) return target.setHex(customHex);
     const def = PAINT_3D[this.paintId];
     if (!def) return null;
     if (def.animated && def.animated !== 'flow') animatedPaintColor(def.animated, t, target);
@@ -575,7 +584,11 @@ export class Car3DCustomizer {
     shift -= Math.round(shift); // 取最短弧，避免绕远路
     let satScale;
     let lightScale;
-    if (this.paintId === 'pearl-white') { satScale = 0.10; lightScale = 1.9; }
+    if (hsl.s < 0.08) { // 自选黑/白/灰：强降饱和，明度按目标缩放
+      satScale = 0.10;
+      lightScale = Math.min(2.2, Math.max(0.05, hsl.l / 0.5));
+    }
+    else if (this.paintId === 'pearl-white') { satScale = 0.10; lightScale = 1.9; }
     else if (this.paintId === 'black-gold') { satScale = 0.22; lightScale = 0.07; }
     else if (this.paintId === 'stealth-carbon') { satScale = 0.18; lightScale = 0.5; }
     else {
@@ -589,16 +602,21 @@ export class Car3DCustomizer {
   }
 
   _paintColorAt(t, target) {
+    const customHex = customPaintHexValue(this.paintId);
     const def = PAINT_3D[this.paintId];
-    if (!def) return null;
-    if (def.animated && def.animated !== 'flow') animatedPaintColor(def.animated, t, target);
+    if (customHex === null && !def) return null;
+    if (customHex !== null) target.setHex(customHex);
+    else if (def.animated && def.animated !== 'flow') animatedPaintColor(def.animated, t, target);
     else target.setHex(def.hex);
     // 影棚/赛道强光 + ACES 会把漆面洗向白：上色前加深并提饱和，
     // 让渲染结果接近 2D 色卡（珍珠白只轻压，避免变灰）
     const hsl = {};
     target.getHSL(hsl);
-    const lScale = this.paintId === 'pearl-white' ? 0.9 : 0.78;
-    target.setHSL(hsl.h, Math.min(1, hsl.s * 1.2 + 0.05), hsl.l * lScale);
+    // 自选色轻压即可（选什么尽量是什么，黑白不压灰）；固定漆按旧标定
+    const isCustom = customPaintHexValue(this.paintId) !== null;
+    const lScale = isCustom ? (hsl.l > 0.85 ? 0.95 : hsl.l < 0.08 ? 1 : 0.88)
+      : this.paintId === 'pearl-white' ? 0.9 : 0.78;
+    target.setHSL(hsl.h, Math.min(1, hsl.s * (isCustom ? 1.08 : 1.2) + (isCustom ? 0 : 0.05)), hsl.l * lScale);
     const scale = MODEL_PAINT_3D[this.modelId]?.colorScale ?? 1;
     if (scale !== 1) target.multiplyScalar(scale);
     return target;
@@ -807,7 +825,7 @@ export class Car3DCustomizer {
       }
       if (mat.sheenColor && snap.sheenColor) {
         // 仅黑金漆保留金色 sheen，其余关掉绒光避免泛白
-        if (def.sheenHex) mat.sheenColor.setHex(def.sheenHex);
+        if (def?.sheenHex) mat.sheenColor.setHex(def.sheenHex);
         else mat.sheenColor.setHex(0x000000);
       }
     }

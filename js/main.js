@@ -15,7 +15,7 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar } from './store.js?v=34';
+import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar, customPaintHex, makeCustomPaintId } from './store.js?v=35';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=5';
 import { audio } from './audio.js?v=12';
 import { FX } from './fx.js?v=17';
@@ -2609,7 +2609,7 @@ function showResult({ trophy, kicker, title, sub, accuracyBase }) {
 
 const GARAGE_CATEGORIES = [
   { id: 'car',        en: 'CARS',        name: '传奇座驾',    icon: '🏎️', hint: '点击已拥有座驾立即出战；点击未解锁座驾仅展台预览，点「购买」按钮消耗 EP 解锁' },
-  { id: 'paint',      en: 'PAINT',       name: '专属涂装',    icon: '🎨', hint: '每辆车有自己的涂装目录（含专属皮肤），只对当前预览座驾生效；点击预览，EP 足够时点「购买」解锁装车' },
+  { id: 'paint',      en: 'PAINT',       name: '专属涂装',    icon: '🎨', hint: '改颜色免费：调色板任意选色立即装车；只有流光涂装与专属皮肤需要 EP 解锁' },
   { id: 'flame',      en: 'NITRO FLAME', name: '专属尾焰',    icon: '🔥', hint: '尾焰按车独立解锁，仅燃油/混动车有尾焰，纯电车无尾焰；点击预览，EP 足够时点「购买」解锁装车' },
   { id: 'showroom3d', en: '3D SHOWROOM', name: '3D 殿堂展厅', icon: '💎', isShowroom3D: true, hint: '360° 自由拖拽检视合金车模清漆光影、双层鹅颈尾翼与动态氮气尾焰' },
 ];
@@ -2655,7 +2655,11 @@ function renderShowroomPaintDock(modelId) {
   const car = CAR_BY_MODEL_ID[modelId];
   const paints = car ? getCarPaints(car.id) : PARTS.paint;
   const custom = car ? store.carCustomOf(car.id) : null;
-  wrap.innerHTML = paints.map((p) => {
+  const customHex = custom ? customPaintHex(custom.paint) : null;
+  wrap.innerHTML = `<label class="s3d-paint-btn s3d-palette-btn" title="调色板自选色 · 免费（展厅预览，去车库专属涂装装车）">
+      <span class="s3d-swatch" style="background:${customHex || 'conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)'}" aria-hidden="true"></span>调色板${customHex ? ' ●' : ''}
+      <input type="color" class="s3d-palette-input" value="${customHex || '#ff7a18'}" aria-label="调色板选色">
+    </label>` + paints.map((p) => {
     const equipped = custom && custom.paint === p.id;
     const owned = !custom || custom.paints.includes(p.id);
     const label = p.id === 'factory' ? '原厂' : p.name;
@@ -2664,6 +2668,18 @@ function renderShowroomPaintDock(modelId) {
       <span class="s3d-swatch" style="background:${swatchStyle(p.color)}" aria-hidden="true"></span>${label}${equipped ? ' ●' : owned ? '' : ' 🔒'}
     </button>`;
   }).join('');
+  const paletteInput = wrap.querySelector('.s3d-palette-input');
+  if (paletteInput) {
+    paletteInput.addEventListener('input', () => {
+      const id = makeCustomPaintId(paletteInput.value);
+      if (!id) return;
+      wrap.querySelectorAll('[data-s3d-paint]').forEach((b) => b.classList.remove('active'));
+      paletteInput.closest('.s3d-palette-btn')?.classList.add('active');
+      const sw = paletteInput.closest('.s3d-palette-btn')?.querySelector('.s3d-swatch');
+      if (sw) sw.style.background = paletteInput.value;
+      if (garage3dInstance) garage3dInstance.setPaint(id);
+    });
+  }
 }
 
 function syncShowroom3DUI(modelId, paintId) {
@@ -2694,6 +2710,8 @@ function syncShowroom3DUI(modelId, paintId) {
   const paintGroup = dom.garageShowroom3d.querySelector('[data-s3d-paint-group]');
   if (paintGroup) paintGroup.classList.toggle('is-locked-group', !supportsPaint);
 
+  const paletteBtn = dom.garageShowroom3d.querySelector('.s3d-palette-btn');
+  if (paletteBtn) paletteBtn.classList.toggle('active', Boolean(customPaintHex(paintId)));
   dom.garageShowroom3d.querySelectorAll('[data-s3d-paint]').forEach((b) => {
     const isFactory = b.dataset.s3dPaint === 'factory';
     b.disabled = !supportsPaint && !isFactory;
@@ -3092,7 +3110,10 @@ function renderGarageHub() {
       else if (st.canUnlock) unlockableCount++;
     }
     const equippedId = store.equipped[cat.id];
-    const equippedMeta = list.find((it) => it.id === equippedId) || list[0];
+    const equippedMeta = list.find((it) => it.id === equippedId)
+      || (cat.id === 'paint' && customPaintHex(equippedId)
+        ? { name: `自选颜色 ${customPaintHex(equippedId).toUpperCase()}`, color: customPaintHex(equippedId) }
+        : list[0]);
     const swatch = equippedMeta && equippedMeta.color
       ? `<span class="swatch-sm" style="background:${swatchStyle(equippedMeta.color)}"></span>`
       : '';
@@ -3115,7 +3136,7 @@ function renderGarageHub() {
           <span class="hub-icon">${cat.icon}</span>
           <div class="hub-badges">
             ${unlockBadge}
-            <span class="hub-count">${list.length ? `${ownedCount} / ${list.length}` : '纯电无尾焰'}</span>
+            <span class="hub-count">${cat.id === 'paint' ? '调色板免费' : list.length ? `${ownedCount} / ${list.length}` : '纯电无尾焰'}</span>
           </div>
         </div>
         <div class="hub-title-en">${cat.en}</div>
@@ -3142,6 +3163,97 @@ function renderGarageHub() {
   });
 }
 
+
+/* 调色板（免费任意选色）：HSL 滑杆 + 系统取色器，拖动实时预览、松手装车存档 */
+function hexToHsl(hex) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l: Math.round(l * 100) };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return { h: Math.round(((h * 60) + 360) % 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+function hslToHex(h, s, l) {
+  s /= 100; l /= 100;
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return '#' + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+}
+function renderPaletteCard(carId) {
+  const equippedPaint = store.carCustomOf(carId).paint;
+  const hex = customPaintHex(equippedPaint) || '#ff7a18';
+  const { h, s, l } = hexToHsl(hex);
+  const isEquipped = Boolean(customPaintHex(equippedPaint));
+  return `<div class="garage-item-card palette-card ${isEquipped ? 'equipped' : ''}" data-palette-card>
+    <div>
+      <div class="item-top"><span class="item-en">COLOR PALETTE</span><span class="rarity-pill rarity-common">免费</span></div>
+      <div class="item-title-row"><span class="palette-swatch" data-palette-swatch style="background:${hex}"></span><span class="item-name">调色板 · 任意颜色</span></div>
+      <div class="palette-controls">
+        <label class="palette-row"><span>色相</span><input type="range" min="0" max="360" value="${h}" data-palette-h class="palette-hue" aria-label="色相"></label>
+        <label class="palette-row"><span>饱和</span><input type="range" min="0" max="100" value="${s}" data-palette-s aria-label="饱和度"></label>
+        <label class="palette-row"><span>明度</span><input type="range" min="0" max="100" value="${l}" data-palette-l aria-label="明度"></label>
+        <div class="palette-foot">
+          <label class="palette-picker">🎨 取色器<input type="color" value="${hex}" data-palette-color aria-label="系统取色器"></label>
+          <span class="palette-hex" data-palette-hex>${hex.toUpperCase()}</span>
+          <span class="item-state" data-palette-state>${isEquipped ? '● 当前已装备' : '拖动选色 · 免费装车'}</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+function bindPaletteControls(carId) {
+  const card = dom.garageSubGrid.querySelector('[data-palette-card]');
+  if (!card) return;
+  const hEl = card.querySelector('[data-palette-h]');
+  const sEl = card.querySelector('[data-palette-s]');
+  const lEl = card.querySelector('[data-palette-l]');
+  const colorEl = card.querySelector('[data-palette-color]');
+  const swatch = card.querySelector('[data-palette-swatch]');
+  const hexEl = card.querySelector('[data-palette-hex]');
+  const stateEl = card.querySelector('[data-palette-state]');
+  const paintTracks = () => {
+    const h = Number(hEl.value);
+    sEl.style.background = `linear-gradient(90deg, ${hslToHex(h, 0, 50)}, ${hslToHex(h, 100, 50)})`;
+    lEl.style.background = `linear-gradient(90deg, #000, ${hslToHex(h, Number(sEl.value), 50)}, #fff)`;
+  };
+  const preview = (hex) => {
+    const id = makeCustomPaintId(hex);
+    if (!id) return;
+    swatch.style.background = hex;
+    hexEl.textContent = hex.toUpperCase();
+    S.previewConfig = { ...(S.previewConfig || store.equipped), car: carId, paint: id,
+      flame: store.carCustomOf(carId).flame };
+    syncCar3DDisplay();
+    if (garage3dInstance) garage3dInstance.setPaint(id);
+  };
+  const commit = (hex) => {
+    const id = makeCustomPaintId(hex);
+    if (!id) return;
+    store.equip('paint', id, carId); // 自选色免费，equip 直接生效并存档
+    S.previewConfig = { ...store.equipped, car: carId, paint: id, flame: store.carCustomOf(carId).flame };
+    raceCar.setConfig(store.equipped);
+    card.classList.add('equipped');
+    stateEl.textContent = '● 当前已装备';
+    dom.garageSubGrid.querySelectorAll('[data-cat="paint"]').forEach((el) => el.classList.remove('equipped'));
+  };
+  const fromSliders = () => hslToHex(Number(hEl.value), Number(sEl.value), Number(lEl.value));
+  for (const el of [hEl, sEl, lEl]) {
+    el.addEventListener('input', () => { paintTracks(); const hex = fromSliders(); colorEl.value = hex; preview(hex); });
+    el.addEventListener('change', () => commit(fromSliders()));
+  }
+  colorEl.addEventListener('input', () => {
+    const { h, s, l } = hexToHsl(colorEl.value);
+    hEl.value = h; sEl.value = s; lEl.value = l; paintTracks(); preview(colorEl.value);
+  });
+  colorEl.addEventListener('change', () => commit(colorEl.value));
+  paintTracks();
+}
+
 function renderGarageSub(catId) {
   const catMeta = GARAGE_CATEGORIES.find((c) => c.id === catId) || GARAGE_CATEGORIES[0];
   const activeCfg = S.previewConfig || store.equipped;
@@ -3154,7 +3266,9 @@ function renderGarageSub(catId) {
   const activeCarMeta = CARS.find((c) => c.id === activeCfg.car);
   dom.garageSubHint.textContent = (catId === 'paint' || catId === 'flame')
     ? `${activeCarMeta ? activeCarMeta.name : ''} 专属 · ${catMeta.hint}` : catMeta.hint;
-  dom.garageSubCount.textContent = `已解锁 ${ownedCount} / ${list.length}`;
+  dom.garageSubCount.textContent = catId === 'paint'
+    ? `颜色免费 · 涂装已解锁 ${ownedCount} / ${list.length}`
+    : `已解锁 ${ownedCount} / ${list.length}`;
   dom.garageHub.classList.add('hidden');
   dom.garageSub.classList.remove('hidden');
 
@@ -3201,7 +3315,7 @@ function renderGarageSub(catId) {
       <div class="item-desc">${activeCarMeta ? activeCarMeta.name : ''} 是纯电驱动，没有排气尾焰；氮气加速时只有电光辉光。</div>
     </div></div>`;
   } else {
-    dom.garageSubGrid.innerHTML = list.map((p) => {
+    dom.garageSubGrid.innerHTML = (catId === 'paint' ? renderPaletteCard(activeCfg.car) : '') + list.map((p) => {
       const status = store.inspectItem(catId, p.id, activeCfg.car);
       const equipped = store.carCustomOf(activeCfg.car)[catId] === p.id;
       const previewing = activeCfg[catId] === p.id && !equipped;
@@ -3243,6 +3357,7 @@ function renderGarageSub(catId) {
     });
   });
 
+  if (catId === 'paint') bindPaletteControls(activeCfg.car);
   dom.garageSubGrid.querySelectorAll('[data-buy-cat]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
