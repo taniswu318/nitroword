@@ -160,6 +160,46 @@ function worldSpeedFor(kmh, spec) {
   return base * (1 + t);
 }
 
+/** 飞行参数：玩家与对手车共用同一套（时长/峰值/起飞拧倾/落点）。 */
+function makeFlight(rolls, side, world) {
+  const duration = rolls >= 2 ? 2.05 : 1.55;
+  const bank = Math.atan(rampBankSlope(1, RAMP_CAR_U));
+  const launchRollRate = clamp(1.24 * world / RAMP_LENGTH, 1.7, 3.2);
+  const rollS0 = clamp(launchRollRate * duration / (Math.PI * 2 * rolls - bank), 0.3, 0.8);
+  return {
+    t: 0, duration, rolls, side,
+    peak: rolls >= 2 ? 6.4 : 5.2,
+    startX: side * RAMP_CAR_X,
+    endX: side * 2.6,
+    launchY: rampHeight(1, RAMP_CAR_U),
+    bank, rollS0,
+    launchPitch: -Math.atan(rampPitchSlope(1, RAMP_CAR_U)),
+  };
+}
+/** 飞行姿态：玩家与对手车共用（高度样条/横滑/翻滚/俯仰/横摆）。 */
+function flightPoseAt(f, t) {
+  const peakT = 0.45;
+  let y;
+  if (t < peakT) y = hermite(t / peakT, f.launchY, 5.6 * peakT, f.peak, 0);
+  else {
+    const u = (t - peakT) / (1 - peakT);
+    y = hermite(u, f.peak, 0, 0, -4.2 * f.duration * (1 - peakT));
+  }
+  const slide = smootherstep((t - 0.05) / 0.95);
+  return {
+    x: lerp(f.startX, f.endX, slide), y,
+    rollZ: f.side * (f.bank + (Math.PI * 2 * f.rolls - f.bank) * rollEase(t, f.rollS0)),
+    pitchX: f.launchPitch * (1 - rollEase(t / 0.4, 0.7))
+      + 0.17 * smootherstep((t - 0.5) / 0.42)
+      - 0.12 * smootherstep((t - 0.88) / 0.12),
+    yawY: -f.side * 0.11 * Math.sin(Math.PI * clamp(slide, 0, 1)),
+  };
+}
+/** 落地悬挂回弹：玩家与对手车共用。 */
+function landingBounce(t) {
+  return -0.23 * Math.exp(-3.1 * t) * Math.sin(Math.PI * 2 * 1.85 * t);
+}
+
 function gearFor(kmh, spec) {
   if (spec.gears <= 1) return 1; // 电车单速变速箱
   const frac = kmh / spec.topSpeed;
@@ -1347,8 +1387,10 @@ export class Race3D {
       const yaw = new THREE.Group();
       yaw.rotation.y = Math.PI / 2; // 车头 +X → -Z，与玩家同向
       yaw.add(model.carRoot);
+      const rollGroup = new THREE.Group(); // 与玩家 carRoll 同构：爬坡/飞行翻滚
+      rollGroup.add(yaw);
       const group = new THREE.Group();
-      group.add(yaw);
+      group.add(rollGroup);
       const blob = new THREE.Mesh(
         new THREE.PlaneGeometry(3.4, 5.6),
         new THREE.MeshBasicMaterial({
@@ -1362,7 +1404,8 @@ export class Race3D {
       this.scene.add(group);
       const rivalTop = (CAR_SPECS_3D[id] || {}).topSpeed || 320;
       return {
-        group, kind: 'traffic', persistent: true, modelId: id, model,
+        group, rollGroup, blob, kind: 'traffic', persistent: true, modelId: id, model,
+        flight: null, recovery: null, rampPlan: null, climbP: 0, y: 0,
         lane: 0, x: 0, ownSpeed: this.cruiseSpeed * fracs[i],
         baseFrac: fracs[i], phase: Math.random() * Math.PI * 2,
         laneTimer: 4 + Math.random() * 6, passed: false, wasAhead: true,
@@ -1445,6 +1488,9 @@ export class Race3D {
     }
     r.x = LANES[r.lane];
     r.passed = false;
+    r.flight = null; r.recovery = null; r.rampPlan = null; r.climbP = 0; r.y = 0;
+    r.group.position.y = 0;
+    if (r.rollGroup) r.rollGroup.rotation.set(0, 0, 0);
   }
 
   /** 视线外重生选点：确定性扫描候选 z，选与其它车辆纵向间距最大者。
@@ -1492,6 +1538,8 @@ export class Race3D {
     r.laneTimer = 4 + Math.random() * 6;
     r.laneCooldown = 2.5;
     r.yielded = false; r.avoidFor = null; r.avoidLane = null;
+    r.flight = null; r.recovery = null; r.rampPlan = null; r.climbP = 0; r.y = 0;
+    if (r.rollGroup) r.rollGroup.rotation.set(0, 0, 0);
     const cap = r.topSpeed * r.skill;
     r.ownSpeed = toAhead
       ? clamp(this.speed + (Math.random() * 45 - 8), this.cruiseSpeed * 0.98, cap)
@@ -1576,7 +1624,7 @@ export class Race3D {
     for (const o of this.obstacles) {
       if (o === ob) continue;
       const dz = z - o.group.position.z; // >0 = 对方在前方
-      if (dz <= 2 || dz > 95 || o.fading) continue;
+      if (dz <= 2 || dz > 95) continue;
       if (Math.abs(o.group.position.x - x) > 2.3) continue;
       const closing = worldSpeedFor(ob.ownSpeed, this.spec)
         - (o.persistent ? worldSpeedFor(o.ownSpeed || 0, this.spec) : 0);
@@ -1586,7 +1634,7 @@ export class Race3D {
       }
     }
     // 坡道结构：本车在坡侧车道且坡体正在接近/覆盖本车 z
-    if (this.ramp && ob.lane === (this.ramp.side < 0 ? 0 : 2)) {
+    if (this.ramp && !ob.rampPlan && ob.lane === (this.ramp.side < 0 ? 0 : 2)) {
       const rz = this.ramp.group.position.z;
       if (z < rz + 14 && z > rz - RAMP_LENGTH - 85) {
         const dist = Math.max(4, rz - z);
@@ -1898,33 +1946,26 @@ export class Race3D {
     }
     group.position.set(LANES[lane], 0, -244); // 雾外生成，随接近自然浮现，不瞬现
     this.scene.add(group);
-    this.obstacles.push({ group, kind, lane, ownSpeed: 0, passed: false, nearMissed: false, fade: 1 });
-  }
-
-  /** 路障渐隐：材质转透明，fade 1→0 后在 update 中移除。 */
-  fadeOutObstacle(ob) {
-    if (ob.fading) return;
-    ob.fading = true;
-    ob.group.traverse((o) => {
-      const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
-      for (const m of mats) {
-        if (m.userData.baseOpacity === undefined) m.userData.baseOpacity = m.opacity;
-        m.transparent = true;
-      }
-    });
+    this.obstacles.push({ group, kind, lane, ownSpeed: 0, passed: false, nearMissed: false });
   }
 
   spawnRamp() {
-    // 淡出场上路障，保证变道上坡路线干净。旧版瞬间全删，
-    // 玩家眼看着前方路障突然消失；现在 0.7 秒渐隐后才移除，
-    // 且淡出中的路障不再触发避让。
-    for (const ob of this.obstacles) if (!ob.persistent) this.fadeOutObstacle(ob);
+    // 场上路障一律不删不淡出：它们在坡道前方，会先于坡道被玩家越过，
+    // 自然跑到身后出屏才移除。旧版生成坡道时删/淡出路障，
+    // 玩家眼看着屏幕内的障碍物消失，就是这么来的。
     const side = this.rampSideNext;
     this.rampSideNext *= -1;
     // 所有交通车让开坡侧车道（平滑变道到较空的一道），不瞬移、不推 z：
     // 旧版把近处慢车推到前方仍留在坡道车道，坡体相对速度更快会追上穿过它。
     const rampLane = side < 0 ? 0 : 2;
+    // 指定一辆前方对手车上坡飞跃（与玩家同一套爬坡/飞行/落地代码）：
+    // 选玩家前方、离坡道入口还有足够距离变道上坡、且离玩家有间隔的那辆。
+    const jumper = this.rivals
+      .filter((r) => !r.flight && !r.recovery
+        && r.group.position.z < -25 && r.group.position.z > -135)
+      .sort((a, b) => b.group.position.z - a.group.position.z)[0] || null;
     for (const c of [...this.rivals, ...this.slowTraffic]) {
+      if (c === jumper) continue; // 跳坡车不清道，它要压向坡侧
       // 只清玩家近身的（玩家马上要压向坡侧）；远处车等坡体接近时再逐辆清，
       // 避免全车队同时挤进中道互相穿模
       if (c.lane === rampLane && Math.abs(c.group.position.z) < 52) {
@@ -1937,36 +1978,21 @@ export class Race3D {
     const group = buildSlantRamp(side, this.glowTex);
     group.position.set(0, 0, -242); // 雾外生成，不瞬现
     this.scene.add(group);
-    this.ramp = { group, rolls: this.combo >= 6 ? 2 : 1, side, triggered: false, climbP: 0 };
+    this.ramp = { group, rolls: this.combo >= 6 ? 2 : 1, side, triggered: false, climbP: 0, jumper };
+    if (jumper) {
+      jumper.rampPlan = { side, rolls: this.ramp.rolls };
+      jumper.avoidFor = null; jumper.avoidLane = null;
+      jumper.lane = rampLane;
+      jumper.laneCooldown = Math.max(jumper.laneCooldown || 0, 4);
+    }
     this.nextRampAt = this.distance
       + RAMP_INTERVAL[0] + Math.random() * (RAMP_INTERVAL[1] - RAMP_INTERVAL[0]);
     this.showBanner(`🛫 前方${side < 0 ? '左侧' : '右侧'}斜坡！变道上坡翻滚！`, 'ramp');
   }
 
   startFlight(rolls, side) {
-    const duration = rolls >= 2 ? 2.05 : 1.55;
-    const bank = Math.atan(rampBankSlope(1, RAMP_CAR_U));
-    // 起飞瞬间角速度承接爬坡末端坡面拧倾速率：bank 对爬坡进度 p 的导数
-    // ≈1.24 rad，p 的推进速率 = 世界速度/坡长。换算为缓动起点导数 s0，
-    // 使 rollEase'(0) 恰好给出该角速度，角度从离地第一帧就连续变化。
     const world = worldSpeedFor(this.speed, this.spec);
-    const launchRollRate = clamp(1.24 * world / RAMP_LENGTH, 1.7, 3.2); // rad/s
-    const rollS0 = clamp(
-      launchRollRate * duration / (Math.PI * 2 * rolls - bank), 0.3, 0.8,
-    );
-    this.flight = {
-      t: 0,
-      duration,
-      rolls,
-      side,
-      peak: rolls >= 2 ? 6.4 : 5.2,
-      startX: side * RAMP_CAR_X,
-      endX: side * 2.6, // 落在外侧车道内缘，落地后再渐进回正中道（不瞬移）
-      launchY: rampHeight(1, RAMP_CAR_U),
-      bank, // 起飞时已被坡面拧倾的角度
-      rollS0,
-      launchPitch: -Math.atan(rampPitchSlope(1, RAMP_CAR_U)), // 起飞俯仰与坡面出口一致
-    };
+    this.flight = makeFlight(rolls, side, world);
     // 空中不锁答题：点击必须有反应。答对/答错的速度变化只影响世界滚动，
     // 飞行轨迹按时间推进，落地物理不受影响；新斜坡只记 pending 落地后生成。
     this.nitroTime = Math.max(this.nitroTime, 0.8);
@@ -2130,7 +2156,7 @@ export class Race3D {
           || !this.obstacles.includes(ob.avoidFor))) {
           ob.avoidFor = null; ob.avoidLane = null;
         }
-        if (!threat && !ob.yielded && zNow > 5 && zNow < 42 && ob.lane === this.lane) {
+        if (!threat && !ob.rampPlan && !ob.flight && !ob.recovery && !ob.yielded && zNow > 5 && zNow < 42 && ob.lane === this.lane) {
           // 从后方同车道逼近玩家：让开一次。玩家在中道时左右都可选——
           // 优先顺着当前横移方向（不逆转），其次选间隙更大的那侧，
           // 再其次固定偏好（按车型 id 哈希），全程不掷随机数。
@@ -2152,7 +2178,7 @@ export class Race3D {
           }
           ob.yielded = true; // 无论让没让成，本次逼近不再反复改主意
           ob.laneTimer = Math.max(ob.laneTimer, 4);
-        } else if (ob.laneTimer <= 0 && ob.laneCooldown <= 0 && settled && !this.ramp) {
+        } else if (!ob.rampPlan && !ob.flight && !ob.recovery && ob.laneTimer <= 0 && ob.laneCooldown <= 0 && settled && !this.ramp) {
           // 偶尔变道：只在完全稳住且冷却结束时决策一次
           const dir = ob.lane === 0 ? 1 : ob.lane === 2 ? -1
             : (Math.random() < 0.5 ? -1 : 1);
@@ -2165,13 +2191,76 @@ export class Race3D {
             ob.laneTimer = 1.2; // 目标道有车：稍后再看，不换方向硬挤
           }
         }
-        ob.x = lerp(ob.x, LANES[ob.lane], 1 - Math.exp(-dt * (ob.avoidFor ? 3.3 : 1.6)));
+        // 爬坡/飞行/落地：与玩家车同一套代码（makeFlight/flightPoseAt/landingBounce）
+        let poseRoll = 0; let posePitch = 0;
+        let poseYaw = clamp((LANES[ob.lane] - ob.x) * -0.06, -0.18, 0.18);
+        if (ob.flight) {
+          const f = ob.flight;
+          f.t += dt / f.duration;
+          if (f.t >= 1) {
+            ob.flight = null;
+            ob.x = f.endX; ob.y = 0;
+            ob.lane = f.side < 0 ? 0 : 2;
+            ob.recovery = { t: 0, duration: 1.45, side: f.side, startX: f.endX, targetX: LANES[ob.lane] };
+            ob.ownSpeed *= 0.985;
+          } else {
+            const pose = flightPoseAt(f, f.t);
+            ob.x = pose.x; ob.y = pose.y;
+            poseRoll = pose.rollZ; posePitch = pose.pitchX; poseYaw = pose.yawY;
+          }
+        } else if (ob.recovery) {
+          const r = ob.recovery;
+          r.t += dt;
+          const k = smootherstep((r.t - 0.18) / (r.duration - 0.18));
+          ob.x = lerp(r.startX, r.targetX, k);
+          const bounce = landingBounce(r.t);
+          ob.y = bounce;
+          poseRoll = r.side * 0.05 * Math.exp(-3.1 * r.t) * Math.sin(Math.PI * 2 * 1.55 * r.t);
+          posePitch = 0.05 * Math.exp(-3.0 * r.t) * Math.cos(Math.PI * 2 * 1.35 * r.t) - bounce * 0.42;
+          if (r.t >= r.duration) { ob.recovery = null; ob.y = 0; }
+        } else if (ob.rampPlan && this.ramp) {
+          // 压向坡面中心线（与玩家 approach 同款缓动），入口到达车身开始爬坡
+          const side = ob.rampPlan.side;
+          const distToEntrance = ob.group.position.z - this.ramp.group.position.z;
+          const approach = clamp((110 - distToEntrance) / 110, 0, 1);
+          const eased = approach * approach * (3 - 2 * approach);
+          const targetX = lerp(LANES[side < 0 ? 0 : 2], side * RAMP_CAR_X, eased);
+          ob.x = lerp(ob.x, targetX, 1 - Math.exp(-dt * 3.9));
+          ob.climbP = clamp((this.ramp.group.position.z - ob.group.position.z) / RAMP_LENGTH, 0, 1);
+          if (ob.climbP > 0) {
+            ob.y = rampHeight(ob.climbP, RAMP_CAR_U);
+            poseRoll = side * Math.atan(rampBankSlope(ob.climbP, RAMP_CAR_U));
+            posePitch = -Math.atan(rampPitchSlope(ob.climbP, RAMP_CAR_U));
+            poseYaw = 0;
+          } else ob.y = 0;
+          if (ob.climbP >= 1) {
+            ob.flight = makeFlight(ob.rampPlan.rolls, side, rivalWorld);
+            ob.rampPlan = null;
+            ob.x = ob.flight.startX; ob.y = ob.flight.launchY;
+            poseRoll = side * ob.flight.bank;
+            posePitch = ob.flight.launchPitch; poseYaw = 0;
+          }
+        } else {
+          if (ob.rampPlan && !this.ramp) ob.rampPlan = null; // 坡道已移除，取消计划
+          ob.y = 0;
+          ob.x = lerp(ob.x, LANES[ob.lane], 1 - Math.exp(-dt * (ob.avoidFor ? 3.3 : 1.6)));
+          poseYaw = clamp((LANES[ob.lane] - ob.x) * -0.06, -0.18, 0.18);
+        }
         ob.group.position.x = ob.x;
-        ob.group.rotation.y = clamp((LANES[ob.lane] - ob.x) * -0.06, -0.18, 0.18);
+        ob.group.position.y = ob.y;
+        if (ob.rollGroup) ob.rollGroup.rotation.set(posePitch, poseYaw, poseRoll);
+        if (ob.blob) {
+          const bs = 1 - clamp(ob.y / 6, 0, 0.55);
+          ob.blob.scale.setScalar(bs);
+          ob.blob.material.opacity = 0.4 * bs;
+          ob.blob.position.y = 0.02 - ob.y; // blob 留在地面（group 已抬高）
+        }
         if (ob.wasAhead && zNow > 3) ob.wasAhead = false;
         if (!ob.wasAhead && zNow < -3) ob.wasAhead = true;
-        // 回收：被甩到身后视线外或跑进前方雾外 → 视线外重生，前后始终有车
-        if (zNow > 42 || zNow < -296) this.respawnRival(ob);
+        // 回收：被甩到身后视线外或跑进前方雾外 → 视线外重生，前后始终有车。
+        // 爬坡/飞行/落地中不回收（避免空中瞬移），远到离谱才强制回收。
+        const airborne = ob.flight || ob.recovery || (ob.rampPlan && ob.climbP > 0);
+        if ((!airborne && (zNow > 42 || zNow < -296)) || zNow > 110 || zNow < -340) this.respawnRival(ob);
         // 远处/身后不可见时隐藏省绘制（雾到 240，重生点在雾外不跳变）
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -238;
       } else if (ob.procedural) {
@@ -2209,14 +2298,8 @@ export class Race3D {
         if (ob.group.position.z > 42 || ob.group.position.z < -296) this.respawnSlowTraffic(ob);
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -240;
       } else {
+        // 路障只沿赛道移动，绝不在屏幕内淡出/删除
         ob.group.position.z += world * dt;
-        if (ob.fading) {
-          ob.fade = Math.max(0, (ob.fade ?? 1) - dt / 0.7);
-          ob.group.traverse((o) => {
-            const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
-            for (const m of mats) m.opacity = (m.userData.baseOpacity ?? 1) * ob.fade;
-          });
-        }
       }
       if (ob.kind === 'barrier' && ob.group.userData.lamps) {
         const on = Math.sin(tNow * 9) > 0;
@@ -2230,7 +2313,7 @@ export class Race3D {
       // 只记录威胁，不在这里选道：逐障碍/逐帧重选会在左右等距时反复横跳
       const closing = world - (ob.persistent ? worldSpeedFor(ob.ownSpeed || 0, this.spec) : 0);
       const triggerDist = clamp(32 + Math.max(0, closing) * 1.7, 42, 105);
-      if (!this.flight && !ob.fading && Math.abs(ob.group.position.x - this.carX) < 2.3
+      if (!this.flight && !ob.flight && Math.abs(ob.group.position.x - this.carX) < 2.3
         && z > -triggerDist && z < -4
         && (!nearestThreat || z > nearestThreat.group.position.z)) {
         nearestThreat = ob;
@@ -2249,7 +2332,8 @@ export class Race3D {
       }
     }
     this.obstacles = this.obstacles.filter((ob) => {
-      if (!ob.persistent && (ob.group.position.z > 26 || (ob.fading && ob.fade <= 0))) {
+      // 只在跑到玩家身后、完全出屏（相机 z≈6~7.4）之后才移除
+      if (!ob.persistent && ob.group.position.z > 34) {
         this.scene.remove(ob.group);
         return false;
       }
@@ -2272,7 +2356,6 @@ export class Race3D {
       const laneGap = (l) => { // 该车道前方最近障碍的距离（无障碍=Infinity）
         let gap = Infinity;
         for (const o of this.obstacles) {
-          if (o.fading) continue;
           const oz = o.group.position.z;
           if (Math.abs(o.group.position.x - LANES[l]) < 2.3 && oz < 14) gap = Math.min(gap, oz < -2 ? -oz : Math.max(3, 16 - oz));
         }
@@ -2328,6 +2411,7 @@ export class Race3D {
       // 否则坡体/玩家会与它穿模（重生与随机变道都可能把车带进来）。
       const rl = this.ramp.side < 0 ? 0 : 2;
       for (const c of [...this.rivals, ...this.slowTraffic]) {
+        if (c === this.ramp.jumper || c.rampPlan || c.flight) continue; // 跳坡对手不清道
         if (c.lane === rl && ((this.flight && Math.abs(c.group.position.z) < 65)
           || (c.group.position.z > this.ramp.group.position.z - RAMP_LENGTH - 58
           && c.group.position.z < this.ramp.group.position.z + 16)
@@ -2367,7 +2451,9 @@ export class Race3D {
         const inSpan = seg.position.z > rz - RAMP_LENGTH - 8 && seg.position.z < rz + 10;
         seg.userData[gapKey].visible = !inSpan;
       }
-      if (rz > 85) {
+      const jumperBusy = ramp.jumper && (ramp.jumper.rampPlan || ramp.jumper.flight);
+      if (rz > 85 && (!jumperBusy || rz > 200)) {
+        if (ramp.jumper && ramp.jumper.rampPlan) ramp.jumper.rampPlan = null;
         this.scene.remove(ramp.group);
         this.ramp = null;
         for (const seg of this.railSegments) {
@@ -2413,29 +2499,10 @@ export class Race3D {
         this.showBanner(`🎯 完美落地 +${bonus}！`, 'ramp');
         this.updateHud();
       } else {
-        const t = f.t;
-        // 高度：Hermite 样条（起飞上扬 → 峰值 → 下降 → 以约 -4.2m/s 触地，悬挂吸收）
-        const peakT = 0.45;
-        if (t < peakT) {
-          this.carY = hermite(t / peakT, f.launchY, 5.6 * peakT, f.peak, 0);
-        } else {
-          const u = (t - peakT) / (1 - peakT);
-          this.carY = hermite(u, f.peak, 0, 0, -4.2 * f.duration * (1 - peakT));
-        }
-        // 横向：短暂延迟后平滑滑向落点，两端横移速度为 0
-        const slide = smootherstep((t - 0.05) / 0.95);
-        this.carX = lerp(f.startX, f.endX, slide);
-        // 翻滚：rollEase 起点导数 >0，离地即转（无角度冻结死区）；
-        // 终点导数 0，角速度在触地时衰减到 0，不硬停
-        const rollZ = f.side * (f.bank
-          + (Math.PI * 2 * f.rolls - f.bank) * rollEase(t, f.rollS0));
-        // 俯仰：起飞上扬 → 下降低头 → 触地前拉平（flare），触地保留小角度交给悬挂振荡
-        const pitchX = f.launchPitch * (1 - rollEase(t / 0.4, 0.7))
-          + 0.17 * smootherstep((t - 0.5) / 0.42)
-          - 0.12 * smootherstep((t - 0.88) / 0.12);
-        // 横摆：朝落点方向轻微指向，触地时回正
-        const yawY = -f.side * 0.11 * Math.sin(Math.PI * clamp(slide, 0, 1));
-        flightPose = { rollZ, pitchX, yawY };
+        const pose = flightPoseAt(f, f.t); // 与对手车共用同一套飞行代码
+        this.carY = pose.y;
+        this.carX = pose.x;
+        flightPose = { rollZ: pose.rollZ, pitchX: pose.pitchX, yawY: pose.yawY };
       }
     } else if (this.recovery) {
       const r = this.recovery;
@@ -2466,7 +2533,7 @@ export class Race3D {
       const r = this.recovery;
       const t = r.t;
       // 真车悬挂：触地压缩下沉 → 回弹过冲 → 2~3 次衰减振荡（阻尼弹簧，约 1.1s）
-      const bounce = -0.23 * Math.exp(-3.1 * t) * Math.sin(Math.PI * 2 * 1.85 * t);
+      const bounce = landingBounce(t);
       this.carY = bounce;
       rollZ += r.side * 0.05 * Math.exp(-3.1 * t) * Math.sin(Math.PI * 2 * 1.55 * t);
       // 俯仰与悬挂联动：压缩时低头、回弹时抬头；另加飞行末端角度的衰减衔接
