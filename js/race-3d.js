@@ -22,8 +22,8 @@ import {
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
   attachMeshoptDecoder, modelUrlWithCacheVersion,
-} from './car-3d-glb-loader.js?v=47';
-import { Car3DCustomizer } from './car-3d-paint.js?v=22';
+} from './car-3d-glb-loader.js?v=48';
+import { Car3DCustomizer } from './car-3d-paint.js?v=23';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -123,6 +123,38 @@ const CAR_SPECS_3D = {
   'rimac-nevera': { topSpeed: 412, engine: 'electric', gears: 1 },
   'bugatti-bolide': { topSpeed: 400, engine: 'v16', gears: 7 },
   'ssc-tuatara': { topSpeed: 474, engine: 'v8', gears: 7 },
+  'aspark-owl': { topSpeed: 413, engine: 'electric', gears: 1 },
+  'ferrari-daytona-sp3': { topSpeed: 340, engine: 'v12', gears: 7 },
+  'minecraft-minecart': { topSpeed: 29, engine: 'electric', gears: 1 },
+  'benz-patent-motorwagen': { topSpeed: 16, engine: 'v8na', gears: 1 },
+  'hongqi-s9': { topSpeed: 400, engine: 'v8', gears: 7 },
+  'aston-valkyrie-amr-pro': { topSpeed: 362, engine: 'v12', gears: 7 },
+  'lotus-evija': { topSpeed: 350, engine: 'electric', gears: 1 },
+  'lotus-evija-x': { topSpeed: 350, engine: 'electric', gears: 1 },
+  'lotus-e-r9': { topSpeed: 360, engine: 'electric', gears: 1 },
+  'lamborghini-scv12': { topSpeed: 330, engine: 'v12', gears: 6 },
+  'tushek-aeon-e': { topSpeed: 450, engine: 'electric', gears: 1 },
+  'tushek-aeon-r': { topSpeed: 450, engine: 'v8', gears: 7 },
+  'koenigsegg-jesko-absolut': { topSpeed: 531, engine: 'v8', gears: 9 },
+  'mclaren-senna': { topSpeed: 340, engine: 'v8', gears: 7 },
+  'mclaren-senna-gtr': { topSpeed: 313, engine: 'v8', gears: 7 },
+  'porsche-mission-r': { topSpeed: 300, engine: 'electric', gears: 1 },
+  'toyota-gr-gt': { topSpeed: 320, engine: 'v8', gears: 8 },
+  'hennessey-venom-f5': { topSpeed: 500, engine: 'v8', gears: 7 },
+  'hennessey-venom-f5-revolution': { topSpeed: 402, engine: 'v8', gears: 7 },
+  'vanda-dendrobium': { topSpeed: 320, engine: 'electric', gears: 1 },
+  'koenigsegg-chimera': { topSpeed: 447, engine: 'v8', gears: 7 },
+  'arash-imperium': { topSpeed: 520, engine: 'electric', gears: 1 },
+  'raesr-tartarus': { topSpeed: 600, engine: 'electric', gears: 1 },
+  'maserati-mc12': { topSpeed: 330, engine: 'v12', gears: 6 },
+  'maserati-mc20': { topSpeed: 325, engine: 'v6tt', gears: 8 },
+  'mcmurtry-speirling': { topSpeed: 306, engine: 'electric', gears: 1 },
+  'mercedes-amg-one': { topSpeed: 352, engine: 'v6tt', gears: 7 },
+  'genty-akylone': { topSpeed: 354, engine: 'v8', gears: 7 },
+  'lamborghini-sesto-elemento': { topSpeed: 350, engine: 'v10', gears: 6 },
+  'bentley-continental-gt3': { topSpeed: 295, engine: 'v8', gears: 6 },
+  'toyota-gr-super-sport': { topSpeed: 330, engine: 'v6tt', gears: 6 },
+  'koenigsegg-cc850': { topSpeed: 450, engine: 'v8', gears: 9 },
 };
 for (const id of Object.keys(GENERIC_GLB_CARS)) GLB_LOADERS[id] = (m) => loadGenericGlbModel(m, id);
 /** 连对阶梯占极速的比例（巡航约 47% → 连对 7 触顶真实极速） */

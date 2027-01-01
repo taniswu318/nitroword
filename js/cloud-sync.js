@@ -8,7 +8,7 @@
  *   4. 支持配对链接 `#nw-sync=<base64url>` 一键在 iPad / 安卓平板绑定或恢复
  */
 
-import { migrateProfile } from './store.js?v=33';
+import { migrateProfile } from './store.js?v=34';
 
 const CONFIG_KEY = 'nitroword.v1.cloudConfig';
 const FILE_PREFIX = 'nitroword-dev-';

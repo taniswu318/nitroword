@@ -15,12 +15,12 @@ import {
   HPState, ComboWindow, CAT,
   BASE_SCORE, OVERDRIVE_MS, overdriveScore, canUnlockOverdrive,
 } from './scoring.js?v=13';
-import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar } from './store.js?v=33';
+import { Store, CARS, PARTS, RARITIES, ECONOMY, getCarPaints, getCarFlames, isElectricCar } from './store.js?v=34';
 import { CloudSyncManager, buildDeviceFilename } from './cloud-sync.js?v=5';
 import { audio } from './audio.js?v=12';
 import { FX } from './fx.js?v=17';
 import { Background } from './bg.js?v=21';
-import { Car } from './car.js?v=29';
+import { Car } from './car.js?v=30';
 import { renderHubCategoryArt, renderPartMiniIcon } from './garage-icons.js?v=21';
 
 
@@ -1285,6 +1285,38 @@ const CAR_3D_MODELS = {
   'rimac-nevera': { topSpeed: 412, modelId: 'rimac-nevera', credit: 'Rimac Nevera 模型（Sketchfab）· CC-BY 4.0' },
   'bugatti-bolide': { topSpeed: 400, modelId: 'bugatti-bolide', credit: 'Bugatti Bolide 模型（Sketchfab）· CC-BY 4.0' },
   'ssc-tuatara': { topSpeed: 474, modelId: 'ssc-tuatara', credit: 'SSC Tuatara 模型：Man City Fan（Sketchfab）· CC-BY 4.0' },
+  'aspark-owl': { topSpeed: 413, modelId: 'aspark-owl', credit: 'Aspark Owl 模型（Sketchfab）' },
+  'ferrari-daytona-sp3': { topSpeed: 340, modelId: 'ferrari-daytona-sp3', credit: '法拉利 Daytona SP3 模型（Sketchfab）' },
+  'minecraft-minecart': { topSpeed: 29, modelId: 'minecraft-minecart', credit: '我的世界矿车 模型（Sketchfab）' },
+  'benz-patent-motorwagen': { topSpeed: 16, modelId: 'benz-patent-motorwagen', credit: '奔驰1号 模型（Sketchfab）' },
+  'hongqi-s9': { topSpeed: 400, modelId: 'hongqi-s9', credit: '红旗 S9 模型（Sketchfab）' },
+  'aston-valkyrie-amr-pro': { topSpeed: 362, modelId: 'aston-valkyrie-amr-pro', credit: '阿斯顿马丁 Valkyrie AMR Pro 模型（Sketchfab）' },
+  'lotus-evija': { topSpeed: 350, modelId: 'lotus-evija', credit: '路特斯 Evija 模型（Sketchfab）' },
+  'lotus-evija-x': { topSpeed: 350, modelId: 'lotus-evija-x', credit: '路特斯 Evija X 模型（Sketchfab）' },
+  'lotus-e-r9': { topSpeed: 360, modelId: 'lotus-e-r9', credit: '路特斯 E-R9 模型（Sketchfab）' },
+  'lamborghini-scv12': { topSpeed: 330, modelId: 'lamborghini-scv12', credit: '兰博基尼 Essenza SCV12 模型（Sketchfab）' },
+  'tushek-aeon-e': { topSpeed: 450, modelId: 'tushek-aeon-e', credit: 'Tushek Aeon E 模型（Sketchfab）' },
+  'tushek-aeon-r': { topSpeed: 450, modelId: 'tushek-aeon-r', credit: 'Tushek Aeon R 模型（Sketchfab）' },
+  'koenigsegg-jesko-absolut': { topSpeed: 531, modelId: 'koenigsegg-jesko-absolut', credit: '科尼塞格 Jesko Absolut 模型（Sketchfab）' },
+  'mclaren-senna': { topSpeed: 340, modelId: 'mclaren-senna', credit: '迈凯伦 Senna 模型（Sketchfab）' },
+  'mclaren-senna-gtr': { topSpeed: 313, modelId: 'mclaren-senna-gtr', credit: '迈凯伦 Senna GTR 模型（Sketchfab）' },
+  'porsche-mission-r': { topSpeed: 300, modelId: 'porsche-mission-r', credit: '保时捷 Mission R 模型（Sketchfab）' },
+  'toyota-gr-gt': { topSpeed: 320, modelId: 'toyota-gr-gt', credit: '丰田 GR GT 模型（Sketchfab）' },
+  'hennessey-venom-f5': { topSpeed: 500, modelId: 'hennessey-venom-f5', credit: 'Hennessey Venom F5 模型（Sketchfab）' },
+  'hennessey-venom-f5-revolution': { topSpeed: 402, modelId: 'hennessey-venom-f5-revolution', credit: 'Hennessey Venom F5 Revolution 模型（Sketchfab）' },
+  'vanda-dendrobium': { topSpeed: 320, modelId: 'vanda-dendrobium', credit: 'Vanda Electrics Dendrobium 模型（Sketchfab）' },
+  'koenigsegg-chimera': { topSpeed: 447, modelId: 'koenigsegg-chimera', credit: '科尼塞格 Chimera 模型（Sketchfab）' },
+  'arash-imperium': { topSpeed: 520, modelId: 'arash-imperium', credit: 'Arash Imperium 模型（Sketchfab）' },
+  'raesr-tartarus': { topSpeed: 600, modelId: 'raesr-tartarus', credit: 'Raesr Tartarus 模型（Sketchfab）' },
+  'maserati-mc12': { topSpeed: 330, modelId: 'maserati-mc12', credit: '玛莎拉蒂 MC12 模型（Sketchfab）' },
+  'maserati-mc20': { topSpeed: 325, modelId: 'maserati-mc20', credit: '玛莎拉蒂 MC20 模型（Sketchfab）' },
+  'mcmurtry-speirling': { topSpeed: 306, modelId: 'mcmurtry-speirling', credit: 'McMurtry Spéirling 模型（Sketchfab）' },
+  'mercedes-amg-one': { topSpeed: 352, modelId: 'mercedes-amg-one', credit: '奔驰 AMG One 模型（Sketchfab）' },
+  'genty-akylone': { topSpeed: 354, modelId: 'genty-akylone', credit: 'Genty Akylone 模型（Sketchfab）' },
+  'lamborghini-sesto-elemento': { topSpeed: 350, modelId: 'lamborghini-sesto-elemento', credit: '兰博基尼 Sesto Elemento 模型（Sketchfab）' },
+  'bentley-continental-gt3': { topSpeed: 295, modelId: 'bentley-continental-gt3', credit: '宾利 Continental GT3 模型（Sketchfab）' },
+  'toyota-gr-super-sport': { topSpeed: 330, modelId: 'toyota-gr-super-sport', credit: '丰田 GR Super Sport Concept 模型（Sketchfab）' },
+  'koenigsegg-cc850': { topSpeed: 450, modelId: 'koenigsegg-cc850', credit: '科尼塞格 CC850 模型（Sketchfab）' },
 };
 
 let race3dInstance = null;
@@ -1341,6 +1373,38 @@ const CAR_3D_MODEL_FILES = {
   'rimac-nevera': './assets/models/2021_rimac_nevera.glb',
   'bugatti-bolide': './assets/models/2021_bugatti_bolide.glb',
   'ssc-tuatara': './assets/models/2019_ssc_tuatara.glb',
+  'aspark-owl': './assets/models/aspark_owl.glb',
+  'ferrari-daytona-sp3': './assets/models/ferrari_daytona_sp3.glb',
+  'minecraft-minecart': './assets/models/minecraft_minecart.glb',
+  'benz-patent-motorwagen': './assets/models/erster_dreirad-motorwagen_von_carl_benz.glb',
+  'hongqi-s9': './assets/models/hongqi_s9.glb',
+  'aston-valkyrie-amr-pro': './assets/models/aston_martin_valkyrie_amr_pro.glb',
+  'lotus-evija': './assets/models/lotus_evija.glb',
+  'lotus-evija-x': './assets/models/lotus_evija_x.glb',
+  'lotus-e-r9': './assets/models/lotus_e-r9_concept.glb',
+  'lamborghini-scv12': './assets/models/lamborghini_essenza_scv12.glb',
+  'tushek-aeon-e': './assets/models/tushek_aeon_e.glb',
+  'tushek-aeon-r': './assets/models/tushek_aeon_r_concept.glb',
+  'koenigsegg-jesko-absolut': './assets/models/koenigsegg_jesko_absolut.glb',
+  'mclaren-senna': './assets/models/mclaren_senna.glb',
+  'mclaren-senna-gtr': './assets/models/mclaren_senna_gtr.glb',
+  'porsche-mission-r': './assets/models/mission_r_2023.glb',
+  'toyota-gr-gt': './assets/models/toyota_gr_gt_prototype.glb',
+  'hennessey-venom-f5': './assets/models/hennessey_venom_f5.glb',
+  'hennessey-venom-f5-revolution': './assets/models/hennessey_venom_f5_revolution_coupe.glb',
+  'vanda-dendrobium': './assets/models/vanda_electrics_dendrobium.glb',
+  'koenigsegg-chimera': './assets/models/koenigsegg_chimera.glb',
+  'arash-imperium': './assets/models/arash_imperium.glb',
+  'raesr-tartarus': './assets/models/raesr_tartarus.glb',
+  'maserati-mc12': './assets/models/maserati_mc12.glb',
+  'maserati-mc20': './assets/models/maserati_mc20.glb',
+  'mcmurtry-speirling': './assets/models/mcmurtry_speirling.glb',
+  'mercedes-amg-one': './assets/models/mercedes-benz_amg_one.glb',
+  'genty-akylone': './assets/models/genty_akylone.glb',
+  'lamborghini-sesto-elemento': './assets/models/lamborghini_sesto_elemento.glb',
+  'bentley-continental-gt3': './assets/models/bentley_continental_gt3.glb',
+  'toyota-gr-super-sport': './assets/models/toyota_gr_super_sport_concept.glb',
+  'koenigsegg-cc850': './assets/models/koenigsegg_cc850.glb',
 };
 let race3dPreloadStarted = false;
 /** 后台预加载 race-3d 模块（含 Three.js）与当前座驾 GLB 进 HTTP 缓存。
@@ -1354,7 +1418,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=68'),
+    import('./race-3d.js?v=69'),
     // 与加载器同一缓存版本 URL；no-cache 校验，避免预加载把覆盖前的旧模型钉进缓存
     file ? fetch(`${file}?v=${file.includes('ford_mustang_rtr_spec_5-fd') ? 'rtr-uvfix2' : 'meshopt-hq1'}`, { cache: 'no-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
@@ -1722,7 +1786,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=68');
+    const { Race3D } = await import('./race-3d.js?v=69');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2775,7 +2839,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=64')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=65')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);
@@ -2881,7 +2945,7 @@ let carCardSnapsPromise = null;
 function ensureCarCardSnaps() {
   if (carCardSnaps) return Promise.resolve(carCardSnaps);
   if (carCardSnapsPromise) return carCardSnapsPromise;
-  carCardSnapsPromise = import('./car-card-snaps.js?v=6')
+  carCardSnapsPromise = import('./car-card-snaps.js?v=7')
     .then((m) => {
       carCardSnaps = m.CAR_CARD_SNAPS;
       if (S.screen === 'garage' && (S.garageView === 'hub' || S.garageView === 'car')) renderGarage();

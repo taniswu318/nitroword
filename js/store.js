@@ -517,6 +517,38 @@ export const CARS = [
     id: 'ssc-tuatara', name: 'SSC Tuatara', en: 'SSC Tuatara', rarity: 'legendary', unlockStage: 50, cost: 1950,
     palette: ['#f8fafc', '#dc2626'], has3D: true, desc: '5.9L 双涡轮 V8 · 宣称极速 474 km/h',
   },
+  { id: 'aspark-owl', name: 'Aspark Owl', en: 'Aspark Owl', rarity: 'legendary', unlockStage: 46, cost: 1650, palette: ['#38bdf8', '#111827'], has3D: true, desc: '四电机纯电 · 宣称极速 413 km/h' },
+  { id: 'ferrari-daytona-sp3', name: '法拉利 Daytona SP3', en: '法拉利 Daytona SP3', rarity: 'legendary', unlockStage: 45, cost: 1580, palette: ['#38bdf8', '#111827'], has3D: true, desc: '6.5L 自吸 V12 · 极速 340+ km/h' },
+  { id: 'minecraft-minecart', name: '我的世界矿车', en: '我的世界矿车', rarity: 'common', unlockStage: 1, cost: 60, palette: ['#38bdf8', '#111827'], has3D: true, desc: '方块世界矿车 · 游戏内极速 28.8 km/h' },
+  { id: 'benz-patent-motorwagen', name: '奔驰1号', en: '奔驰1号', rarity: 'common', unlockStage: 2, cost: 80, palette: ['#38bdf8', '#111827'], has3D: true, desc: '1886 世界第一辆汽车 · 极速约 16 km/h' },
+  { id: 'hongqi-s9', name: '红旗 S9', en: '红旗 S9', rarity: 'legendary', unlockStage: 44, cost: 1520, palette: ['#38bdf8', '#111827'], has3D: true, desc: 'V8 混动 · 宣称极速 400 km/h' },
+  { id: 'aston-valkyrie-amr-pro', name: '阿斯顿马丁 Valkyrie AMR Pro', en: '阿斯顿马丁 Valkyrie AMR Pro', rarity: 'legendary', unlockStage: 47, cost: 1680, palette: ['#38bdf8', '#111827'], has3D: true, desc: '6.5L 自吸 V12 赛道版 · 宣称极速约 362 km/h' },
+  { id: 'lotus-evija', name: '路特斯 Evija', en: '路特斯 Evija', rarity: 'legendary', unlockStage: 46, cost: 1650, palette: ['#38bdf8', '#111827'], has3D: true, desc: '四电机纯电 · 限速 350 km/h' },
+  { id: 'lotus-evija-x', name: '路特斯 Evija X', en: '路特斯 Evija X', rarity: 'legendary', unlockStage: 47, cost: 1680, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电赛道版 · 估计极速约 350 km/h' },
+  { id: 'lotus-e-r9', name: '路特斯 E-R9', en: '路特斯 E-R9', rarity: 'epic', unlockStage: 38, cost: 1100, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电勒芒概念车 · 估计极速约 360 km/h' },
+  { id: 'lamborghini-scv12', name: '兰博基尼 Essenza SCV12', en: '兰博基尼 Essenza SCV12', rarity: 'legendary', unlockStage: 44, cost: 1520, palette: ['#38bdf8', '#111827'], has3D: true, desc: '6.5L 自吸 V12 赛道版 · 估计极速约 330 km/h' },
+  { id: 'tushek-aeon-e', name: 'Tushek Aeon E', en: 'Tushek Aeon E', rarity: 'legendary', unlockStage: 49, cost: 1850, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电 · 宣称极速 450 km/h' },
+  { id: 'tushek-aeon-r', name: 'Tushek Aeon R', en: 'Tushek Aeon R', rarity: 'legendary', unlockStage: 49, cost: 1850, palette: ['#38bdf8', '#111827'], has3D: true, desc: '燃油版 · 狂野飙车内极速 450 km/h' },
+  { id: 'koenigsegg-jesko-absolut', name: '科尼塞格 Jesko Absolut', en: '科尼塞格 Jesko Absolut', rarity: 'legendary', unlockStage: 50, cost: 1980, palette: ['#38bdf8', '#111827'], has3D: true, desc: '5.0L 双涡轮 V8 · 模拟宣称极速约 531 km/h' },
+  { id: 'mclaren-senna', name: '迈凯伦 Senna', en: '迈凯伦 Senna', rarity: 'legendary', unlockStage: 43, cost: 1450, palette: ['#38bdf8', '#111827'], has3D: true, desc: '4.0L 双涡轮 V8 · 极速 340 km/h' },
+  { id: 'mclaren-senna-gtr', name: '迈凯伦 Senna GTR', en: '迈凯伦 Senna GTR', rarity: 'legendary', unlockStage: 43, cost: 1450, palette: ['#38bdf8', '#111827'], has3D: true, desc: '赛道版 · 估计极速约 313 km/h' },
+  { id: 'porsche-mission-r', name: '保时捷 Mission R', en: '保时捷 Mission R', rarity: 'epic', unlockStage: 36, cost: 1000, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电赛车概念 · 极速 300+ km/h' },
+  { id: 'toyota-gr-gt', name: '丰田 GR GT', en: '丰田 GR GT', rarity: 'epic', unlockStage: 40, cost: 1200, palette: ['#38bdf8', '#111827'], has3D: true, desc: 'GR GT 原型 · 目标极速 320+ km/h' },
+  { id: 'hennessey-venom-f5', name: 'Hennessey Venom F5', en: 'Hennessey Venom F5', rarity: 'legendary', unlockStage: 50, cost: 1950, palette: ['#38bdf8', '#111827'], has3D: true, desc: '6.6L 双涡轮 V8 · 目标宣称极速 500 km/h' },
+  { id: 'hennessey-venom-f5-revolution', name: 'Hennessey Venom F5 Revolution', en: 'Hennessey Venom F5 Revolution', rarity: 'legendary', unlockStage: 48, cost: 1750, palette: ['#38bdf8', '#111827'], has3D: true, desc: '赛道版 · 极速约 402 km/h' },
+  { id: 'vanda-dendrobium', name: 'Vanda Electrics Dendrobium', en: 'Vanda Electrics Dendrobium', rarity: 'epic', unlockStage: 34, cost: 920, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电 · 目标极速 320+ km/h' },
+  { id: 'koenigsegg-chimera', name: '科尼塞格 Chimera', en: '科尼塞格 Chimera', rarity: 'legendary', unlockStage: 48, cost: 1750, palette: ['#38bdf8', '#111827'], has3D: true, desc: 'Jesko+CC850 合体 · 估计极速约 447 km/h' },
+  { id: 'arash-imperium', name: 'Arash Imperium', en: 'Arash Imperium', rarity: 'legendary', unlockStage: 50, cost: 1980, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电概念 · 狂野飙车内极速 520 km/h' },
+  { id: 'raesr-tartarus', name: 'Raesr Tartarus', en: 'Raesr Tartarus', rarity: 'legendary', unlockStage: 50, cost: 1980, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电概念 · 目标宣称极速约 600 km/h' },
+  { id: 'maserati-mc12', name: '玛莎拉蒂 MC12', en: '玛莎拉蒂 MC12', rarity: 'legendary', unlockStage: 42, cost: 1380, palette: ['#38bdf8', '#111827'], has3D: true, desc: '6.0L 自吸 V12 · 极速 330 km/h' },
+  { id: 'maserati-mc20', name: '玛莎拉蒂 MC20', en: '玛莎拉蒂 MC20', rarity: 'epic', unlockStage: 32, cost: 860, palette: ['#38bdf8', '#111827'], has3D: true, desc: '3.0L 双涡轮 V6 · 极速 325+ km/h' },
+  { id: 'mcmurtry-speirling', name: 'McMurtry Spéirling', en: 'McMurtry Spéirling', rarity: 'epic', unlockStage: 30, cost: 780, palette: ['#38bdf8', '#111827'], has3D: true, desc: '风扇纯电赛车 · 极速 306 km/h' },
+  { id: 'mercedes-amg-one', name: '奔驰 AMG One', en: '奔驰 AMG One', rarity: 'legendary', unlockStage: 45, cost: 1580, palette: ['#38bdf8', '#111827'], has3D: true, desc: 'F1 混动系统 · 极速 352 km/h' },
+  { id: 'genty-akylone', name: 'Genty Akylone', en: 'Genty Akylone', rarity: 'legendary', unlockStage: 42, cost: 1380, palette: ['#38bdf8', '#111827'], has3D: true, desc: '4.8L 双涡轮 V8 · 宣称极速 354 km/h' },
+  { id: 'lamborghini-sesto-elemento', name: '兰博基尼 Sesto Elemento', en: '兰博基尼 Sesto Elemento', rarity: 'legendary', unlockStage: 42, cost: 1380, palette: ['#38bdf8', '#111827'], has3D: true, desc: '5.2L 自吸 V10 碳纤 · 估计极速约 350 km/h' },
+  { id: 'bentley-continental-gt3', name: '宾利 Continental GT3', en: '宾利 Continental GT3', rarity: 'epic', unlockStage: 28, cost: 700, palette: ['#38bdf8', '#111827'], has3D: true, desc: '4.0L 双涡轮 V8 GT3 · 估计极速约 295 km/h' },
+  { id: 'toyota-gr-super-sport', name: '丰田 GR Super Sport Concept', en: '丰田 GR Super Sport Concept', rarity: 'legendary', unlockStage: 43, cost: 1450, palette: ['#38bdf8', '#111827'], has3D: true, desc: '勒芒混动概念 · 估计极速 330+ km/h' },
+  { id: 'koenigsegg-cc850', name: '科尼塞格 CC850', en: '科尼塞格 CC850', rarity: 'legendary', unlockStage: 49, cost: 1850, palette: ['#38bdf8', '#111827'], has3D: true, desc: '5.0L 双涡轮 V8 · 估计极速约 450 km/h' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -590,7 +622,8 @@ export const PARTS = {
 export const EV_CAR_IDS = new Set([
   'tesla-cybertruck', 'future-maglev', 'nio-ep9', 'vw-idr',
   'mercedes-silver-lightning', 'byd-yangwang-u9',
-  'pininfarina-battista', 'rimac-nevera-r', 'rimac-nevera',
+    'aspark-owl', 'minecraft-minecart', 'lotus-evija', 'lotus-evija-x', 'lotus-e-r9', 'tushek-aeon-e', 'porsche-mission-r', 'vanda-dendrobium', 'arash-imperium', 'raesr-tartarus', 'mcmurtry-speirling',
+'pininfarina-battista', 'rimac-nevera-r', 'rimac-nevera',
 ]);
 export const isElectricCar = (carId) => EV_CAR_IDS.has(carId);
 
