@@ -31,9 +31,9 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=51';
+} from './car-3d-glb-loader.js?v=52';
 import { Car3DCustomizer, PAINT_3D, FLAME_3D } from './car-3d-paint.js?v=25';
-import { SHOWROOM_MODELS } from './car-3d-prototype.js?v=65';
+import { SHOWROOM_MODELS } from './car-3d-prototype.js?v=67';
 
 const SPECIAL_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,

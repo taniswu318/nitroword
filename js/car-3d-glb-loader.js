@@ -558,8 +558,14 @@ function tuneMaterialForStudio(material, envMapRules, defaultIntensity, colorSca
       const rule = materialTintRules[name];
       if (rule.color !== undefined) mat.color.set(rule.color);
       // 狂野飙车系模型 metallicRoughness 贴图通道打包与 glTF 不兼容
-      // （B≈255/G≈80 → 全车镜面铬），需摘除贴图改用标量金属度/粗糙度
-      if (rule.stripPbrMaps) { mat.metalnessMap = null; mat.roughnessMap = null; }
+      // （B≈255/G≈80 → 全车镜面铬），需摘除贴图改用标量金属度/粗糙度；
+      // specularIntensityMap 同为云斑遮罩（Raesr 主车漆原厂白看不出，
+      // 换色后环境反射斑斑点点），一并摘除，details/carpaint 全覆盖
+      if (rule.stripPbrMaps) {
+        mat.metalnessMap = null; mat.roughnessMap = null;
+        if ('specularIntensityMap' in mat) mat.specularIntensityMap = null;
+        if ('specularColorMap' in mat) mat.specularColorMap = null;
+      }
       // 狂野飙车系 carpaint_02 的 baseColor 贴图实为仅蓝通道的云斑遮罩，
       // 原厂靠近黑 baseColorFactor 压住；一旦上漆乘色就满身斑点，须摘除
       if (rule.stripBaseMap) mat.map = null;
