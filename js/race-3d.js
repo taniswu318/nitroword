@@ -2,7 +2,7 @@
  * race-3d.js — NitroWord 3D 极速模式
  *
  * 第三人称追车视角 · 霓虹夜赛道 · 答对加速 / 答错减半
- * GLB 对手车竞速（答题不佳会被超车）· 路障避让漂移 · 按距离出现的侧边斜坡飞跃
+ * GLB 对手车竞速（答题不佳会被超车）· 程序化慢车补车流密度 · 路障避让漂移 · 按距离出现的侧边斜坡飞跃
  *
  * 座驾：当前装备的带 3D 模型座驾（27 台真实车型 GLB），
  * 或主页试玩入口的默认 Pagani Zonda R。各模型作者/许可见页面左下角署名。
@@ -472,6 +472,80 @@ function buildBarrier(glowTex) {
   }
   group.userData.lamps = lamps;
   return group;
+}
+
+
+/* ------------------------------------------------------------------ */
+/* 程序化慢车（补车流密度）                                            */
+/* 5 辆常驻回收：共享几何/材质、不投阴影，每辆仅 7 个网格，            */
+/* 与 2~3 辆 GLB 对手车并存也不明显增加绘制负担。                      */
+/* ------------------------------------------------------------------ */
+
+const SLOW_TRAFFIC_COUNT = 5;
+const slowTrafficCache = { geo: new Map(), paint: new Map(), mats: null };
+function slowTrafficMaterials() {
+  if (!slowTrafficCache.mats) {
+    slowTrafficCache.mats = {
+      glass: new THREE.MeshStandardMaterial({ color: 0x101722, metalness: 0.65, roughness: 0.22 }),
+      tire: new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.92 }),
+      hub: new THREE.MeshStandardMaterial({ color: 0x9aa3b2, metalness: 0.75, roughness: 0.35 }),
+      tail: new THREE.MeshStandardMaterial({ color: 0x330008, emissive: 0xff1e3c, emissiveIntensity: 2.6 }),
+      head: new THREE.MeshStandardMaterial({ color: 0x44402c, emissive: 0xffe9a8, emissiveIntensity: 1.8 }),
+      blob: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false }),
+    };
+  }
+  return slowTrafficCache.mats;
+}
+function slowBoxGeo(key, w, h, d) {
+  if (!slowTrafficCache.geo.has(key)) slowTrafficCache.geo.set(key, new THREE.BoxGeometry(w, h, d));
+  return slowTrafficCache.geo.get(key);
+}
+function buildSlowTrafficCar(glowTex, variant, color) {
+  const mats = slowTrafficMaterials();
+  if (!slowTrafficCache.paint.has(color)) {
+    slowTrafficCache.paint.set(color, new THREE.MeshStandardMaterial({
+      color, metalness: 0.55, roughness: 0.38,
+    }));
+  }
+  const paint = slowTrafficCache.paint.get(color);
+  const specs = [
+    { w: 1.86, len: 4.45, bodyH: 0.58, bodyY: 0.58, cabW: 1.62, cabLen: 2.05, cabH: 0.52, cabY: 1.08, cabZ: 0.18 },
+    { w: 1.82, len: 4.15, bodyH: 0.62, bodyY: 0.6, cabW: 1.6, cabLen: 2.35, cabH: 0.58, cabY: 1.14, cabZ: 0.42 },
+    { w: 1.96, len: 4.65, bodyH: 0.78, bodyY: 0.7, cabW: 1.76, cabLen: 2.7, cabH: 0.66, cabY: 1.38, cabZ: 0.3 },
+  ];
+  const v = specs[variant % specs.length];
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(slowBoxGeo(`body${variant}`, v.w, v.bodyH, v.len), paint);
+  body.position.y = v.bodyY;
+  const cabin = new THREE.Mesh(slowBoxGeo(`cab${variant}`, v.cabW, v.cabH, v.cabLen), mats.glass);
+  cabin.position.set(0, v.cabY, v.cabZ);
+  const tail = new THREE.Mesh(slowBoxGeo('tail', v.w * 0.82, 0.13, 0.06), mats.tail);
+  tail.position.set(0, v.bodyY + 0.12, v.len / 2 + 0.02);
+  const head = new THREE.Mesh(slowBoxGeo('head', v.w * 0.8, 0.11, 0.06), mats.head);
+  head.position.set(0, v.bodyY + 0.08, -v.len / 2 - 0.02);
+  group.add(body, cabin, tail, head);
+  if (!slowTrafficCache.geo.has('wheel')) {
+    const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 18);
+    wheelGeo.rotateZ(Math.PI / 2); // 轴向转到 x，mesh.rotation.x 即滚动
+    slowTrafficCache.geo.set('wheel', wheelGeo);
+    const blobGeo = new THREE.PlaneGeometry(2.5, 5.2);
+    blobGeo.rotateX(-Math.PI / 2);
+    slowTrafficCache.geo.set('blob', blobGeo);
+  }
+  const wheels = [];
+  for (const [wx, wz] of [[-0.86, -1.45], [0.86, -1.45], [-0.86, 1.45], [0.86, 1.45]]) {
+    const wheel = new THREE.Mesh(slowTrafficCache.geo.get('wheel'), mats.tire);
+    wheel.position.set(wx, 0.34, wz);
+    group.add(wheel);
+    wheels.push(wheel);
+  }
+  const blobMat = mats.blob.clone();
+  blobMat.map = glowTex;
+  const blob = new THREE.Mesh(slowTrafficCache.geo.get('blob'), blobMat);
+  blob.position.y = 0.02;
+  group.add(blob);
+  group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  return { group, wheels };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1083,6 +1157,16 @@ export class Race3D {
     // 障碍物池
     this.obstacles = [];
     this.rivals = []; // GLB 对手车（常驻竞速，回收循环）
+    this.slowTraffic = []; // 程序化慢车（常驻补密度，共享几何/材质）
+    const slowColors = [0x3f6fb5, 0xb5453f, 0xc7cbd4, 0x3f9e7a, 0xe0a83c, 0x6a5acd];
+    for (let i = 0; i < SLOW_TRAFFIC_COUNT; i++) {
+      const { group, wheels } = buildSlowTrafficCar(this.glowTex, i, slowColors[i % slowColors.length]);
+      this.scene.add(group);
+      this.slowTraffic.push({
+        group, wheels, kind: 'traffic', persistent: true, procedural: true,
+        lane: 0, x: 0, ownSpeed: 80, baseSpeed: 80, passed: false,
+      });
+    }
     this.spawnTimer = 2.2;
     this.distance = 0; // 本局已行驶世界单位（坡道按距离出现）
     this.nextRampAt = RAMP_FIRST_AT;
@@ -1336,6 +1420,50 @@ export class Race3D {
 
   /* ---------------- 对局状态 ---------------- */
 
+  /** 程序化慢车速度：明显慢于玩家巡航，但不至于像静止路障。 */
+  slowTrafficSpeed() {
+    return clamp(this.cruiseSpeed * (0.58 + Math.random() * 0.18), 52, 135);
+  }
+
+  placeSlowTraffic(car, i, initial = false) {
+    if (initial) {
+      const spots = [
+        { lane: 0, z: -58 }, { lane: 2, z: -94 }, { lane: 1, z: -130 },
+        { lane: 0, z: -168 }, { lane: 2, z: -206 },
+      ];
+      const s = spots[i % spots.length];
+      car.lane = s.lane;
+      car.group.position.set(LANES[car.lane], 0, s.z);
+    }
+    car.x = LANES[car.lane];
+    car.baseSpeed = this.slowTrafficSpeed();
+    car.ownSpeed = car.baseSpeed;
+    car.passed = false;
+    car.group.visible = true;
+  }
+
+  /** 慢车视线外回收到前方雾外，避开已有车辆且不三车并排堵死。 */
+  respawnSlowTraffic(car) {
+    const others = this.obstacles.filter((o) => o !== car);
+    for (let tries = 0; tries < 14; tries++) {
+      let lane = Math.floor(Math.random() * 3);
+      if (this.ramp && lane === (this.ramp.side < 0 ? 0 : 2)) lane = 1;
+      const z = -(208 + Math.random() * 34);
+      const near = others.filter((o) => Math.abs(o.group.position.z - z) < 22);
+      const clash = near.some((o) => o.lane === lane)
+        || new Set(near.map((o) => o.lane)).size >= 2;
+      if (!clash || tries === 13) {
+        car.lane = lane;
+        car.x = LANES[lane];
+        car.group.position.set(car.x, 0, z);
+        break;
+      }
+    }
+    car.baseSpeed = this.slowTrafficSpeed();
+    car.ownSpeed = car.baseSpeed;
+    car.passed = false;
+  }
+
   resetRun() {
     this.score = 0;
     this.combo = 0;
@@ -1370,8 +1498,9 @@ export class Race3D {
     this.answeredCurrent = false;
     this.pendingDontKnow = false;
     for (const ob of this.obstacles) if (!ob.persistent) this.scene.remove(ob.group);
-    this.obstacles = this.rivals.slice();
+    this.obstacles = [...this.rivals, ...this.slowTraffic];
     this.rivals.forEach((r, i) => this.placeRival(r, i, true));
+    this.slowTraffic.forEach((c, i) => this.placeSlowTraffic(c, i, true));
     if (this.ramp) { this.scene.remove(this.ramp.group); this.ramp = null; }
     this.spawnTimer = 2.4;
     this.dom.result.classList.add('hidden');
@@ -1624,7 +1753,16 @@ export class Race3D {
         group.add(cone);
       }
     }
-    const lane = Math.floor(Math.random() * 3);
+    // 选道避开生成点附近的对手/慢车，避免路障与车辆重叠堵死
+    let lane = Math.floor(Math.random() * 3);
+    let bestGap = -1;
+    for (const l of [0, 1, 2]) {
+      let gap = Infinity;
+      for (const o of this.obstacles) {
+        if (o.lane === l) gap = Math.min(gap, Math.abs(o.group.position.z + 195));
+      }
+      if (gap > bestGap) { bestGap = gap; lane = l; }
+    }
     group.position.set(LANES[lane], 0, -195);
     this.scene.add(group);
     this.obstacles.push({ group, kind, lane, ownSpeed: 0, passed: false, nearMissed: false });
@@ -1633,13 +1771,23 @@ export class Race3D {
   spawnRamp() {
     // 清掉场上路障，保证变道上坡的路线干净（对手车常驻，只让开坡侧车道）
     for (const ob of this.obstacles) if (!ob.persistent) this.scene.remove(ob.group);
-    this.obstacles = this.rivals.slice();
+    this.obstacles = [...this.rivals, ...this.slowTraffic];
     const side = this.rampSideNext;
     this.rampSideNext *= -1;
     for (const r of this.rivals) {
       if (r.lane === (side < 0 ? 0 : 2)) {
         r.lane = 1;
         r.laneCooldown = Math.max(r.laneCooldown || 0, 3); // 让开坡道后承诺住，不马上变回去
+      }
+    }
+    // 慢车也让开坡侧车道：远的直接换中道，近的推到前方雾里，不挡上坡路线
+    for (const c of this.slowTraffic) {
+      if (c.lane === (side < 0 ? 0 : 2)) {
+        if (c.group.position.z < -95) {
+          c.lane = 1; c.x = LANES[1]; c.group.position.x = c.x;
+        } else {
+          c.group.position.z -= 70;
+        }
       }
     }
     const group = buildSlantRamp(side, this.glowTex);
@@ -1756,7 +1904,7 @@ export class Race3D {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && !this.ramp && !this.flight && !this.finished) {
       this.spawnObstacle();
-      const gap = lerp(3.4, 2.2, speedT) * (0.8 + Math.random() * 0.55);
+      const gap = lerp(4.3, 2.9, speedT) * (0.8 + Math.random() * 0.55); // 慢车补密度后路障略疏
       this.spawnTimer = gap;
     }
     // 斜坡按距离出现，不看连对：到点且不在坡/空中就生成下一座
@@ -1768,7 +1916,7 @@ export class Race3D {
     let desiredLane = this.lane;
     let nearestThreat = null; // 本车道前方最近的障碍（避让决策在循环后统一做一次）
     for (const ob of this.obstacles) {
-      if (ob.persistent) {
+      if (ob.persistent && !ob.procedural) {
         // 对手车 AI：油门状态机决定目标速度，加减速按真实车辆感积分——
         // 低速加速猛、逼近自身极速时加速度被风阻吃掉逐渐衰减；
         // 收油滑行减速缓，目标远低于当前速度时才重刹。
@@ -1812,7 +1960,7 @@ export class Race3D {
         const zNow = ob.group.position.z;
         const settled = Math.abs(ob.x - LANES[ob.lane]) < 0.35;
         if (zNow < 0 || zNow > 48) ob.yielded = false; // 离开逼近区，下次才可再让
-        const laneClear = (l, span) => !this.rivals.some((o) => o !== ob && o.lane === l
+        const laneClear = (l, span) => !this.obstacles.some((o) => o !== ob && o.persistent && o.lane === l
           && Math.abs(o.group.position.z - zNow) < span);
         if (!ob.yielded && zNow > 5 && zNow < 42 && ob.lane === this.lane) {
           // 从后方同车道逼近玩家：让开一次。玩家在中道时左右都可选——
@@ -1864,6 +2012,20 @@ export class Race3D {
         if (zNow > 32 || zNow < -252) this.respawnRival(ob);
         // 远处/身后不可见时隐藏省绘制（雾到 240，重生点在雾外不跳变）
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -238;
+      } else if (ob.procedural) {
+        // 程序化慢车：定速巡航，同车道前方有车时跟车压速不重叠
+        let desired = ob.baseSpeed;
+        const ahead = this.obstacles.find((o) => o !== ob && o.persistent && o.lane === ob.lane
+          && o.group.position.z < ob.group.position.z
+          && ob.group.position.z - o.group.position.z < 13);
+        if (ahead) desired = Math.min(desired, ahead.ownSpeed || desired);
+        ob.ownSpeed += clamp(desired - ob.ownSpeed, -55 * dt, 22 * dt);
+        const ownWorld = worldSpeedFor(ob.ownSpeed, this.spec);
+        ob.group.position.z += (world - ownWorld) * dt;
+        for (const w of ob.wheels) w.rotation.x -= ownWorld * dt / 0.34;
+        ob.group.position.x = ob.x;
+        if (ob.group.position.z > 26 || ob.group.position.z < -254) this.respawnSlowTraffic(ob);
+        ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -240;
       } else {
         ob.group.position.z += world * dt;
       }
