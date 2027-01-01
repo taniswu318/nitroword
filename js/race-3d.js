@@ -54,7 +54,9 @@ const RAMP_INTERVAL = [420, 600];
 // 落太远时深踩追回，避免对手消失或永远追不上。
 // 实例在视线外回收重生（前方雾外 / 身后），让玩家觉得一直有其他车在开。
 function renderScaleCap(){try{const v=JSON.parse(localStorage.getItem('nitroword.v1.profile')||'{}')?.settings?.renderScale;return v==='smooth'?1:v==='high'?2:1.5;}catch{return 1.5;}}
-const RIVAL_SPEED_FRACS = [0.98, 1.03, 1.08];
+const RIVAL_COUNT = 2; // GLB 对手车最多 2 辆
+const RIVAL_SPEED_FRACS = [0.98, 1.08];
+const TRAFFIC_MIN_GAP = 58; // 重生时与其它车辆的最小纵向间距，拉开车距避免扎堆
 
 /**
  * 各座驾真实极速（km/h）与动力形式——连对速度阶梯按极速比例缩放。
@@ -479,10 +481,11 @@ function buildBarrier(glowTex) {
 /* 程序化慢车（补车流密度）                                            */
 /* 模型为昨天之前的原版交通车：侧面轮廓拉伸 + 倒角（轿车/掀背/SUV），  */
 /* 清漆车漆、玻璃座舱、轮毂、贯穿尾灯、车牌/双排气/扩散器，           */
-/* 非方块拼凑。5 辆常驻回收，与 2~3 辆 GLB 对手车并存。               */
+/* 非方块拼凑。2 辆常驻回收，与最多 2 辆 GLB 对手车并存；          */
+/* 加玩家车同屏最多 5 辆。                                            */
 /* ------------------------------------------------------------------ */
 
-const SLOW_TRAFFIC_COUNT = 5;
+const SLOW_TRAFFIC_COUNT = 2;
 
 const TRAFFIC_COLORS = [0xb8bcc6, 0x3a6fd8, 0xc23b2e, 0x2e8f86, 0xe8e4da, 0x54586a, 0xd98a2b, 0x6a4fd8];
 
@@ -1226,7 +1229,7 @@ export class Race3D {
     this.obstacles = [];
     this.rivals = []; // GLB 对手车（常驻竞速，回收循环）
     this.slowTraffic = []; // 程序化慢车（原版轮廓拉伸模型，常驻补密度）
-    const slowColors = [1, 2, 0, 3, 6].map((i) => TRAFFIC_COLORS[i]); // 原版交通车配色
+    const slowColors = [1, 2].map((i) => TRAFFIC_COLORS[i]); // 原版交通车配色
     for (let i = 0; i < SLOW_TRAFFIC_COUNT; i++) {
       const { group, wheels } = buildSlowTrafficCar(this.glowTex, i, slowColors[i % slowColors.length]);
       this.scene.add(group);
@@ -1315,7 +1318,7 @@ export class Race3D {
     this.scene.add(blob);
   }
 
-  /** 对手车：随机抽 2~3 种 GLB 车型（避开玩家座驾），每种一个实例常驻竞速。
+  /** 对手车：随机抽 2 种 GLB 车型（避开玩家座驾），每种一个实例常驻竞速。
    *  与玩家车并行加载；单种失败只少一种车型，不挡开局。 */
   async loadRivals() {
     const ids = Object.keys(GLB_LOADERS).filter((id) => id !== this.ctx.car.modelId);
@@ -1323,7 +1326,7 @@ export class Race3D {
       const j = Math.floor(Math.random() * (i + 1));
       [ids[i], ids[j]] = [ids[j], ids[i]];
     }
-    const modelCount = 2 + Math.floor(Math.random() * 2); // 2~3 种车型
+    const modelCount = RIVAL_COUNT; // GLB 对手车最多 2 辆
     const models = await Promise.all(ids.slice(0, modelCount).map(async (id) => {
       try {
         const mats = {
@@ -1428,9 +1431,7 @@ export class Race3D {
    *  保持前后都有车（2 辆时一前一后），营造一直有其他车在开的感觉。 */
   placeRival(r, i, initial = false) {
     if (initial) {
-      const spots = this.rivals.length >= 3
-        ? [{ lane: 0, z: -42 }, { lane: 2, z: -98 }, { lane: 1, z: 40 }]
-        : [{ lane: 0, z: -48 }, { lane: 2, z: 40 }];
+      const spots = [{ lane: 0, z: -64 }, { lane: 2, z: 52 }];
       const s = spots[i % spots.length];
       r.lane = s.lane;
       r.group.position.set(LANES[r.lane], 0, s.z);
@@ -1460,10 +1461,9 @@ export class Race3D {
     for (let tries = 0; tries < 24; tries++) {
       let lane = Math.floor(Math.random() * 3);
       if (this.ramp && lane === (this.ramp.side < 0 ? 0 : 2)) lane = 1;
-      const z = toAhead ? -(215 + Math.random() * 30) : 38 + Math.random() * 20;
-      const clash = this.obstacles.some((o) => o !== r && Math.abs(o.group.position.z - z) < 22
-        && (Math.abs(o.group.position.x - LANES[lane]) < 2.3
-          || this.obstacles.filter((p) => p !== r && Math.abs(p.group.position.z - z) < 22).length >= 3));
+      const z = toAhead ? -(242 + Math.random() * 34) : 52 + Math.random() * 24;
+      const clash = this.obstacles.some((o) => o !== r && o.persistent
+        && Math.abs(o.group.position.z - z) < TRAFFIC_MIN_GAP);
       if (!clash) {
         r.lane = lane;
         r.x = LANES[lane];
@@ -1472,7 +1472,7 @@ export class Race3D {
         break;
       }
     }
-    if (!placed) { r.group.position.z = -268; r.group.visible = false; return; } // 下一帧重试，绝不重叠重生
+    if (!placed) { r.group.position.z = -292; r.group.visible = false; return; } // 下一帧重试，绝不重叠重生
     r.passed = false;
     r.wasAhead = toAhead;
     r.laneTimer = 4 + Math.random() * 6;
@@ -1499,8 +1499,7 @@ export class Race3D {
   placeSlowTraffic(car, i, initial = false) {
     if (initial) {
       const spots = [
-        { lane: 0, z: -68 }, { lane: 2, z: -122 }, { lane: 1, z: -150 },
-        { lane: 0, z: -186 }, { lane: 2, z: -224 },
+        { lane: 2, z: -132 }, { lane: 1, z: -206 },
       ];
       const s = spots[i % spots.length];
       car.lane = s.lane;
@@ -1520,10 +1519,9 @@ export class Race3D {
     for (let tries = 0; tries < 28; tries++) {
       let lane = Math.floor(Math.random() * 3);
       if (this.ramp && lane === (this.ramp.side < 0 ? 0 : 2)) lane = 1;
-      const z = -(208 + Math.random() * 34);
-      const near = others.filter((o) => Math.abs(o.group.position.z - z) < 22);
-      const clash = near.some((o) => o.lane === lane)
-        || new Set(near.map((o) => o.lane)).size >= 2;
+      const z = -(238 + Math.random() * 38);
+      const near = others.filter((o) => o.persistent && Math.abs(o.group.position.z - z) < TRAFFIC_MIN_GAP);
+      const clash = near.length > 0; // 与任何车辆保持最小纵向间距，不扎堆
       if (!clash) {
         car.lane = lane;
         car.x = LANES[lane];
@@ -1532,7 +1530,7 @@ export class Race3D {
         break;
       }
     }
-    if (!placed) { car.group.position.z = -272; car.group.visible = false; return; }
+    if (!placed) { car.group.position.z = -294; car.group.visible = false; return; }
     car.baseSpeed = this.slowTrafficSpeed();
     car.ownSpeed = car.baseSpeed;
     car.passed = false;
@@ -2164,7 +2162,7 @@ export class Race3D {
           }
         }
         // 回收：被甩到身后视线外或跑进前方雾外 → 视线外重生，前后始终有车
-        if (zNow > 32 || zNow < -252) this.respawnRival(ob);
+        if (zNow > 42 || zNow < -284) this.respawnRival(ob);
         // 远处/身后不可见时隐藏省绘制（雾到 240，重生点在雾外不跳变）
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -238;
       } else if (ob.procedural) {
@@ -2199,7 +2197,7 @@ export class Race3D {
         ob.x = lerp(ob.x, LANES[ob.lane], 1 - Math.exp(-dt * 3.2));
         ob.group.position.x = ob.x;
         ob.group.rotation.y = clamp((LANES[ob.lane] - ob.x) * -0.05, -0.15, 0.15);
-        if (ob.group.position.z > 26 || ob.group.position.z < -254) this.respawnSlowTraffic(ob);
+        if (ob.group.position.z > 42 || ob.group.position.z < -284) this.respawnSlowTraffic(ob);
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -240;
       } else {
         ob.group.position.z += world * dt;
