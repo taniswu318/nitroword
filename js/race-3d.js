@@ -1575,17 +1575,30 @@ export class Race3D {
   /** 慢车视线外回收到前方雾外：确定性扫描保证必放置（见 findRespawnSpot）。 */
   respawnSlowTraffic(car) {
     const spot = this.findRespawnSpot(car, true);
-    car.lane = spot.lane;
+    // 慢车定道不避让：两辆慢车永不同道，免得快慢不同互相穿过。
+    // 重生点在雾外前方（z<-246），场上路障都在其身后（z>=-244），
+    // 慢车已越过它们往前开，不会再相遇，所以选道不用管路障。
+    const otherLanes = this.slowTraffic.filter((c) => c !== car).map((c) => c.lane);
+    let free = [0, 1, 2].filter((l) => !otherLanes.includes(l));
+    // 重生点不能落在坡体内/坡道入口后方同道，也不能贴着刚刷出的路障：
+    // 慢车不避让，落点选错就会穿模。坡体出口前方（z<rz-36）则安全。
+    const rampLane = this.ramp ? (this.ramp.side < 0 ? 0 : 2) : -1;
+    const safe = free.filter((l) => {
+      if (l === rampLane && spot.z > this.ramp.group.position.z - RAMP_LENGTH - 6) return false;
+      return !this.obstacles.some((o) => !o.persistent && o.lane === l
+        && Math.abs(o.group.position.z - spot.z) < 9);
+    });
+    if (safe.length) free = safe;
+    car.lane = free[Math.floor(Math.random() * free.length)];
     car.x = LANES[car.lane];
     car.group.position.set(car.x, 0, spot.z);
     car.group.visible = false;
     car.baseSpeed = this.slowTrafficSpeed();
     car.ownSpeed = car.baseSpeed;
     car.passed = false;
-    car.avoidFor = null; car.avoidLane = null;
   }
 
-  /** 统一避让选道：给对手/慢车用。按目标道在自身 z 附近的空隙评分，
+  /** 避让选道：只给 GLB 对手车用（慢车不避让，定道行驶）。按目标道在自身 z 附近的空隙评分，
    *  避开坡道侧车道与玩家近身车道，承诺后不逐帧重掷（防 flicker）。 */
   chooseTrafficLane(ob, force = false) {
     const z = ob.group.position.z;
@@ -1933,17 +1946,22 @@ export class Race3D {
         group.add(cone);
       }
     }
-    // 选道避开生成点附近的对手/慢车，避免路障与车辆重叠堵死
-    let lane = Math.floor(Math.random() * 3);
+    // 慢车不避让、定道行驶，所以路障生成时避开慢车道：
+    // 路障刷在慢车前方同道，慢车迟早开进路障里穿过去（旧版就是生成时避开）。
+    // 慢车已越过生成点足够远（z<=-254）时路障在其身后，永远追不上，可以同道。
+    // 也不刷在玩家正在走/承诺的车道；没有可用车道就跳过这次生成。
+    let lane = -1;
     let bestGap = -1;
     for (const l of [0, 1, 2]) {
-      if (l === this.lane || l === this.avoidLane) continue; // 不刷在玩家正在走/承诺的车道
+      if (l === this.lane || l === this.avoidLane) continue;
+      if (this.slowTraffic.some((c) => c.lane === l && c.group.position.z > -254)) continue;
       let gap = Infinity;
       for (const o of this.obstacles) {
         if (o.lane === l) gap = Math.min(gap, Math.abs(o.group.position.z + 244));
       }
       if (gap > bestGap) { bestGap = gap; lane = l; }
     }
+    if (lane < 0) return;
     group.position.set(LANES[lane], 0, -244); // 雾外生成，随接近自然浮现，不瞬现
     this.scene.add(group);
     this.obstacles.push({ group, kind, lane, ownSpeed: 0, passed: false, nearMissed: false });
@@ -1953,10 +1971,17 @@ export class Race3D {
     // 场上路障一律不删不淡出：它们在坡道前方，会先于坡道被玩家越过，
     // 自然跑到身后出屏才移除。旧版生成坡道时删/淡出路障，
     // 玩家眼看着屏幕内的障碍物消失，就是这么来的。
-    const side = this.rampSideNext;
-    this.rampSideNext *= -1;
-    // 所有交通车让开坡侧车道（平滑变道到较空的一道），不瞬移、不推 z：
-    // 旧版把近处慢车推到前方仍留在坡道车道，坡体相对速度更快会追上穿过它。
+    // 慢车不避让：坡道选边时避开慢车所在的外侧道（慢车已越过坡体出口
+    // z<=-278 时才安全同道，坡体长 30）；两侧都被慢车占就推迟生成，
+    // 等慢车被超过/重生换道后再出坡，绝不让慢车穿过坡体。
+    const slowBlocks = (l) => this.slowTraffic.some(
+      (c) => c.lane === l && c.group.position.z > -278);
+    let side = this.rampSideNext;
+    if (slowBlocks(side < 0 ? 0 : 2)) {
+      if (slowBlocks(side < 0 ? 2 : 0)) return; // 推迟，下一帧再试
+      side = -side;
+    }
+    this.rampSideNext = -side;
     const rampLane = side < 0 ? 0 : 2;
     // 指定一辆前方对手车上坡飞跃（与玩家同一套爬坡/飞行/落地代码）：
     // 选玩家前方、离坡道入口还有足够距离变道上坡、且离玩家有间隔的那辆。
@@ -1964,7 +1989,7 @@ export class Race3D {
       .filter((r) => !r.flight && !r.recovery
         && r.group.position.z < -25 && r.group.position.z > -135)
       .sort((a, b) => b.group.position.z - a.group.position.z)[0] || null;
-    for (const c of [...this.rivals, ...this.slowTraffic]) {
+    for (const c of this.rivals) { // 只清对手车；慢车定道，坡道已选边避开它
       if (c === jumper) continue; // 跳坡车不清道，它要压向坡侧
       // 只清玩家近身的（玩家马上要压向坡侧）；远处车等坡体接近时再逐辆清，
       // 避免全车队同时挤进中道互相穿模
@@ -2264,37 +2289,16 @@ export class Race3D {
         // 远处/身后不可见时隐藏省绘制（雾到 240，重生点在雾外不跳变）
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -238;
       } else if (ob.procedural) {
-        // 程序化慢车：定速巡航，但必须避让前方路障/车辆/坡道（旧版只跟车，
-        // 路障和坡体会直接穿过它）。承诺变道，变不过去压速。
-        let desired = ob.baseSpeed;
-        const ahead = this.obstacles.find((o) => o !== ob && o.persistent && o.lane === ob.lane
-          && o.group.position.z < ob.group.position.z
-          && ob.group.position.z - o.group.position.z < 13);
-        if (ahead) desired = Math.min(desired, ahead.ownSpeed || desired);
-        ob.laneCooldown = Math.max(0, (ob.laneCooldown || 0) - dt);
-        const threat = this.trafficThreat(ob, world);
-        if (threat) {
-          if (ob.avoidFor !== threat.ob || ob.avoidLane == null) {
-            ob.avoidLane = this.chooseTrafficLane(ob);
-            ob.avoidFor = threat.ob;
-          }
-          if (ob.avoidLane !== ob.lane && ob.laneCooldown <= 0) {
-            ob.lane = ob.avoidLane;
-            ob.laneCooldown = 3;
-          } else if (threat.dist < 24 && !threat.ramp) {
-            desired = Math.min(desired, Math.max(threat.ownSpeed, 35));
-          }
-        } else if (ob.avoidFor && (ob.avoidFor.group.position.z > ob.group.position.z + 4
-          || !this.obstacles.includes(ob.avoidFor))) {
-          ob.avoidFor = null; ob.avoidLane = null;
-        }
-        ob.ownSpeed += clamp(desired - ob.ownSpeed, -70 * dt, 22 * dt);
+        // 程序化慢车（旧版逻辑）：摆在路上定速定道，不躲避任何东西。
+        // 不穿模靠生成端保证：路障/坡道生成时避开慢车道，
+        // 两辆慢车永不同道；玩家车和对手车负责避让它。
+        ob.ownSpeed = ob.baseSpeed;
         const ownWorld = worldSpeedFor(ob.ownSpeed, this.spec);
         ob.group.position.z += (world - ownWorld) * dt;
         for (const w of ob.wheels) w.rotation.z += ownWorld * dt / 0.34; // 原版轮组轴向（车头 -X 向前滚）
-        ob.x = lerp(ob.x, LANES[ob.lane], 1 - Math.exp(-dt * 3.2));
+        ob.x = LANES[ob.lane];
         ob.group.position.x = ob.x;
-        ob.group.rotation.y = clamp((LANES[ob.lane] - ob.x) * -0.05, -0.15, 0.15);
+        ob.group.rotation.y = 0;
         if (ob.group.position.z > 42 || ob.group.position.z < -296) this.respawnSlowTraffic(ob);
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -240;
       } else {
@@ -2410,7 +2414,7 @@ export class Race3D {
       // 坡道在场期间持续清道：任何交通车进入坡侧车道立即承诺变出，
       // 否则坡体/玩家会与它穿模（重生与随机变道都可能把车带进来）。
       const rl = this.ramp.side < 0 ? 0 : 2;
-      for (const c of [...this.rivals, ...this.slowTraffic]) {
+      for (const c of this.rivals) { // 慢车定道不清除：坡道生成时已选边避开
         if (c === this.ramp.jumper || c.rampPlan || c.flight) continue; // 跳坡对手不清道
         if (c.lane === rl && ((this.flight && Math.abs(c.group.position.z) < 65)
           || (c.group.position.z > this.ramp.group.position.z - RAMP_LENGTH - 58
