@@ -477,75 +477,143 @@ function buildBarrier(glowTex) {
 
 /* ------------------------------------------------------------------ */
 /* 程序化慢车（补车流密度）                                            */
-/* 5 辆常驻回收：共享几何/材质、不投阴影，每辆仅 7 个网格，            */
-/* 与 2~3 辆 GLB 对手车并存也不明显增加绘制负担。                      */
+/* 模型为昨天之前的原版交通车：侧面轮廓拉伸 + 倒角（轿车/掀背/SUV），  */
+/* 清漆车漆、玻璃座舱、轮毂、贯穿尾灯、车牌/双排气/扩散器，           */
+/* 非方块拼凑。5 辆常驻回收，与 2~3 辆 GLB 对手车并存。               */
 /* ------------------------------------------------------------------ */
 
 const SLOW_TRAFFIC_COUNT = 5;
-const slowTrafficCache = { geo: new Map(), paint: new Map(), mats: null };
-function slowTrafficMaterials() {
-  if (!slowTrafficCache.mats) {
-    slowTrafficCache.mats = {
-      glass: new THREE.MeshStandardMaterial({ color: 0x101722, metalness: 0.65, roughness: 0.22 }),
-      tire: new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.92 }),
-      hub: new THREE.MeshStandardMaterial({ color: 0x9aa3b2, metalness: 0.75, roughness: 0.35 }),
-      tail: new THREE.MeshStandardMaterial({ color: 0x330008, emissive: 0xff1e3c, emissiveIntensity: 2.6 }),
-      head: new THREE.MeshStandardMaterial({ color: 0x44402c, emissive: 0xffe9a8, emissiveIntensity: 1.8 }),
-      blob: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false }),
-    };
+
+const TRAFFIC_COLORS = [0xb8bcc6, 0x3a6fd8, 0xc23b2e, 0x2e8f86, 0xe8e4da, 0x54586a, 0xd98a2b, 0x6a4fd8];
+
+function carProfileShape(kind) {
+  const s = new THREE.Shape();
+  if (kind === 'suv') {
+    s.moveTo(-2.25, 0.32); s.lineTo(-2.3, 0.95); s.quadraticCurveTo(-2.3, 1.12, -2.05, 1.16);
+    s.lineTo(-1.15, 1.24); s.quadraticCurveTo(-0.75, 1.72, -0.25, 1.76);
+    s.lineTo(1.15, 1.76); s.quadraticCurveTo(1.7, 1.72, 1.95, 1.3);
+    s.lineTo(2.28, 1.05); s.quadraticCurveTo(2.36, 0.7, 2.3, 0.34);
+    s.lineTo(1.62, 0.3); s.absarc(1.25, 0.32, 0.4, 0, Math.PI, false);
+    s.lineTo(-0.85, 0.3); s.absarc(-1.25, 0.32, 0.4, 0, Math.PI, false);
+    s.closePath();
+  } else if (kind === 'hatch') {
+    s.moveTo(-2.05, 0.3); s.quadraticCurveTo(-2.18, 0.72, -1.95, 0.92);
+    s.lineTo(-1.0, 1.02); s.quadraticCurveTo(-0.55, 1.48, 0.05, 1.5);
+    s.lineTo(0.95, 1.48); s.quadraticCurveTo(1.6, 1.42, 1.95, 0.95);
+    s.quadraticCurveTo(2.14, 0.6, 2.05, 0.3);
+    s.lineTo(1.55, 0.28); s.absarc(1.18, 0.3, 0.38, 0, Math.PI, false);
+    s.lineTo(-0.8, 0.28); s.absarc(-1.18, 0.3, 0.38, 0, Math.PI, false);
+    s.closePath();
+  } else { // sedan
+    s.moveTo(-2.3, 0.3); s.quadraticCurveTo(-2.42, 0.66, -2.2, 0.86);
+    s.lineTo(-1.25, 0.98); s.quadraticCurveTo(-0.8, 1.42, -0.15, 1.46);
+    s.lineTo(0.75, 1.44); s.quadraticCurveTo(1.45, 1.36, 1.95, 0.92);
+    s.lineTo(2.32, 0.82); s.quadraticCurveTo(2.42, 0.55, 2.3, 0.3);
+    s.lineTo(1.72, 0.28); s.absarc(1.35, 0.3, 0.38, 0, Math.PI, false);
+    s.lineTo(-0.98, 0.28); s.absarc(-1.35, 0.3, 0.38, 0, Math.PI, false);
+    s.closePath();
   }
-  return slowTrafficCache.mats;
+  return s;
 }
-function slowBoxGeo(key, w, h, d) {
-  if (!slowTrafficCache.geo.has(key)) slowTrafficCache.geo.set(key, new THREE.BoxGeometry(w, h, d));
-  return slowTrafficCache.geo.get(key);
-}
-function buildSlowTrafficCar(glowTex, variant, color) {
-  const mats = slowTrafficMaterials();
-  if (!slowTrafficCache.paint.has(color)) {
-    slowTrafficCache.paint.set(color, new THREE.MeshStandardMaterial({
-      color, metalness: 0.55, roughness: 0.38,
-    }));
-  }
-  const paint = slowTrafficCache.paint.get(color);
-  const specs = [
-    { w: 1.86, len: 4.45, bodyH: 0.58, bodyY: 0.58, cabW: 1.62, cabLen: 2.05, cabH: 0.52, cabY: 1.08, cabZ: 0.18 },
-    { w: 1.82, len: 4.15, bodyH: 0.62, bodyY: 0.6, cabW: 1.6, cabLen: 2.35, cabH: 0.58, cabY: 1.14, cabZ: 0.42 },
-    { w: 1.96, len: 4.65, bodyH: 0.78, bodyY: 0.7, cabW: 1.76, cabLen: 2.7, cabH: 0.66, cabY: 1.38, cabZ: 0.3 },
-  ];
-  const v = specs[variant % specs.length];
+
+function buildTrafficCar(kind, color) {
   const group = new THREE.Group();
-  const body = new THREE.Mesh(slowBoxGeo(`body${variant}`, v.w, v.bodyH, v.len), paint);
-  body.position.y = v.bodyY;
-  const cabin = new THREE.Mesh(slowBoxGeo(`cab${variant}`, v.cabW, v.cabH, v.cabLen), mats.glass);
-  cabin.position.set(0, v.cabY, v.cabZ);
-  const tail = new THREE.Mesh(slowBoxGeo('tail', v.w * 0.82, 0.13, 0.06), mats.tail);
-  tail.position.set(0, v.bodyY + 0.12, v.len / 2 + 0.02);
-  const head = new THREE.Mesh(slowBoxGeo('head', v.w * 0.8, 0.11, 0.06), mats.head);
-  head.position.set(0, v.bodyY + 0.08, -v.len / 2 - 0.02);
-  group.add(body, cabin, tail, head);
-  if (!slowTrafficCache.geo.has('wheel')) {
-    const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 18);
-    wheelGeo.rotateZ(Math.PI / 2); // 轴向转到 x，mesh.rotation.x 即滚动
-    slowTrafficCache.geo.set('wheel', wheelGeo);
-    const blobGeo = new THREE.PlaneGeometry(2.5, 5.2);
-    blobGeo.rotateX(-Math.PI / 2);
-    slowTrafficCache.geo.set('blob', blobGeo);
-  }
+  const paint = new THREE.MeshPhysicalMaterial({
+    color, metalness: 0.55, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.25,
+  });
+  const glass = new THREE.MeshPhysicalMaterial({
+    color: 0x10151f, metalness: 0.9, roughness: 0.12, envMapIntensity: 1.4,
+  });
+  const bodyGeo = new THREE.ExtrudeGeometry(carProfileShape(kind), {
+    depth: 1.62, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.09,
+    bevelSegments: 3, curveSegments: 14,
+  });
+  bodyGeo.translate(0, 0, -0.81);
+  const body = new THREE.Mesh(bodyGeo, paint);
+  body.castShadow = true; body.receiveShadow = true;
+  group.add(body);
+
+  // 玻璃座舱：略内缩的轮廓拉伸
+  const cabin = new THREE.Shape();
+  const topY = kind === 'suv' ? 1.72 : 1.44;
+  cabin.moveTo(-0.95, 0.98);
+  cabin.quadraticCurveTo(-0.55, topY - 0.04, 0.0, topY);
+  cabin.lineTo(0.72, topY - 0.03);
+  cabin.quadraticCurveTo(1.3, topY - 0.1, 1.72, 0.98);
+  cabin.closePath();
+  const cabinGeo = new THREE.ExtrudeGeometry(cabin, {
+    depth: 1.5, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07,
+    bevelSegments: 2, curveSegments: 12,
+  });
+  cabinGeo.translate(0, 0, -0.75);
+  group.add(new THREE.Mesh(cabinGeo, glass));
+
+  // 车轮
+  const tireGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.26, 24);
+  tireGeo.rotateX(Math.PI / 2);
+  const hubGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.28, 12);
+  hubGeo.rotateX(Math.PI / 2);
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.92 });
+  const hubMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd6, metalness: 0.9, roughness: 0.3 });
+  const wheelX = kind === 'hatch' ? 1.18 : 1.35;
   const wheels = [];
-  for (const [wx, wz] of [[-0.86, -1.45], [0.86, -1.45], [-0.86, 1.45], [0.86, 1.45]]) {
-    const wheel = new THREE.Mesh(slowTrafficCache.geo.get('wheel'), mats.tire);
+  for (const [wx, wz] of [[-wheelX, -0.82], [-wheelX, 0.82], [wheelX, -0.82], [wheelX, 0.82]]) {
+    const wheel = new THREE.Group();
     wheel.position.set(wx, 0.34, wz);
-    group.add(wheel);
-    wheels.push(wheel);
+    const tire = new THREE.Mesh(tireGeo, tireMat); tire.castShadow = true;
+    wheel.add(tire, new THREE.Mesh(hubGeo, hubMat));
+    group.add(wheel); wheels.push(wheel);
   }
-  const blobMat = mats.blob.clone();
-  blobMat.map = glowTex;
-  const blob = new THREE.Mesh(slowTrafficCache.geo.get('blob'), blobMat);
-  blob.position.y = 0.02;
-  group.add(blob);
-  group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-  return { group, wheels };
+
+  // 轮廓约定：车头在 -X（低引擎盖→前挡风），车尾在 +X（后窗→行李厢）。
+  // 贯穿式尾灯带在车尾 +X（朝向后方追赶的玩家）+ 前大灯在车头 -X。
+  const tailMat = new THREE.MeshStandardMaterial({
+    color: 0x33060a, emissive: 0xff1e2e, emissiveIntensity: 2.6, roughness: 0.4,
+  });
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 1.5), tailMat);
+  tail.position.set(2.34, kind === 'suv' ? 1.02 : 0.8, 0);
+  group.add(tail);
+  const headMat = new THREE.MeshStandardMaterial({
+    color: 0x222211, emissive: 0xfff2c4, emissiveIntensity: 2.2, roughness: 0.4,
+  });
+  for (const hz of [-0.58, 0.58]) {
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 0.42), headMat);
+    head.position.set(-2.34, 0.74, hz);
+    group.add(head);
+  }
+  // 车尾细节（玩家从后方看到）：车牌 + 双排气 + 扩散器
+  const plate = new THREE.Mesh(
+    new THREE.BoxGeometry(0.05, 0.2, 0.62),
+    new THREE.MeshStandardMaterial({ color: 0xe8ecf4, roughness: 0.5, emissive: 0x333a44 }),
+  );
+  plate.position.set(2.36, 0.55, 0);
+  group.add(plate);
+  const exhaustMat = new THREE.MeshStandardMaterial({ color: 0x9aa0ae, metalness: 0.95, roughness: 0.35 });
+  const exhaustGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.16, 14);
+  exhaustGeo.rotateZ(Math.PI / 2);
+  for (const ez of [-0.55, 0.55]) {
+    const exhaust = new THREE.Mesh(exhaustGeo, exhaustMat);
+    exhaust.position.set(2.34, 0.3, ez);
+    group.add(exhaust);
+  }
+  const diffuser = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, 0.16, 1.35),
+    new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.8 }),
+  );
+  diffuser.position.set(2.32, 0.22, 0);
+  group.add(diffuser);
+  // 车头 -X 转到赛道朝向（车头 -Z，与玩家同向；车尾 +X 朝向镜头）
+  group.rotation.y = -Math.PI / 2;
+  const wrap = new THREE.Group();
+  wrap.add(group);
+  wrap.userData.wheels = wheels;
+  return wrap;
+}
+
+function buildSlowTrafficCar(glowTex, variant, color) {
+  const kinds = ['sedan', 'hatch', 'suv'];
+  const group = buildTrafficCar(kinds[variant % kinds.length], color);
+  return { group, wheels: group.userData.wheels };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1157,8 +1225,8 @@ export class Race3D {
     // 障碍物池
     this.obstacles = [];
     this.rivals = []; // GLB 对手车（常驻竞速，回收循环）
-    this.slowTraffic = []; // 程序化慢车（常驻补密度，共享几何/材质）
-    const slowColors = [0x3f6fb5, 0xb5453f, 0xc7cbd4, 0x3f9e7a, 0xe0a83c, 0x6a5acd];
+    this.slowTraffic = []; // 程序化慢车（原版轮廓拉伸模型，常驻补密度）
+    const slowColors = [1, 2, 0, 3, 6].map((i) => TRAFFIC_COLORS[i]); // 原版交通车配色
     for (let i = 0; i < SLOW_TRAFFIC_COUNT; i++) {
       const { group, wheels } = buildSlowTrafficCar(this.glowTex, i, slowColors[i % slowColors.length]);
       this.scene.add(group);
@@ -2022,7 +2090,7 @@ export class Race3D {
         ob.ownSpeed += clamp(desired - ob.ownSpeed, -55 * dt, 22 * dt);
         const ownWorld = worldSpeedFor(ob.ownSpeed, this.spec);
         ob.group.position.z += (world - ownWorld) * dt;
-        for (const w of ob.wheels) w.rotation.x -= ownWorld * dt / 0.34;
+        for (const w of ob.wheels) w.rotation.z += ownWorld * dt / 0.34; // 原版轮组轴向（车头 -X 向前滚）
         ob.group.position.x = ob.x;
         if (ob.group.position.z > 26 || ob.group.position.z < -254) this.respawnSlowTraffic(ob);
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -240;
