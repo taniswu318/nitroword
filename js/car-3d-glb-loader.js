@@ -332,7 +332,7 @@ function findNamedWheelNodes(root) {
   return wheelCandidates.length === 4 ? wheelCandidates : null;
 }
 
-function splitMeshTrianglesToWheels(mesh, carRootInvMatrix, wheelSpecs, mode) {
+function splitMeshTrianglesToWheels(mesh, carRootInvMatrix, wheelSpecs, mode, staticUvRule = null) {
   const srcGeo = mesh.geometry;
   const posAttr = srcGeo.attributes.position;
   const normAttr = srcGeo.attributes.normal;
@@ -420,7 +420,15 @@ function splitMeshTrianglesToWheels(mesh, carRootInvMatrix, wheelSpecs, mode) {
     const u2y = hasUv ? uvAttr.getY(i2) : 0;
 
     let targetWheel = null;
-    if (mode === 'pure-wheel') {
+    // 轮毂与蓝卡钳共用材质合并网格（MC20 Misc1）：卡钳三角按 UV 落在
+    // 贴图蓝色卡钳区识别，留静态车身不进旋转组，否则卡钳随轮转
+    const isStaticUv = staticUvRule && hasUv
+      && getMaterialName(mesh.material) === staticUvRule.material
+      && ((u0x + u1x + u2x) / 3) >= staticUvRule.uMin && ((u0x + u1x + u2x) / 3) <= staticUvRule.uMax
+      && ((u0y + u1y + u2y) / 3) >= staticUvRule.vMin && ((u0y + u1y + u2y) / 3) <= staticUvRule.vMax;
+    if (isStaticUv) {
+      targetWheel = null;
+    } else if (mode === 'pure-wheel') {
       centroid.copy(v0).add(v1).add(v2).multiplyScalar(1 / 3);
       targetWheel = nearestWheelByQuadrant(centroid);
     } else {
@@ -580,6 +588,27 @@ function tuneMaterialForStudio(material, envMapRules, defaultIntensity, colorSca
       if (rule.specularIntensity !== undefined && 'specularIntensity' in mat) mat.specularIntensity = rule.specularIntensity;
       if (rule.envMapIntensity !== undefined && 'envMapIntensity' in mat) mat.envMapIntensity = rule.envMapIntensity;
       if (rule.neutralTone !== undefined) applyNeutralTone(mat, rule.neutralTone);
+      if (rule.opacity !== undefined) { mat.transparent = true; mat.opacity = rule.opacity; }
+      if (rule.depthWrite !== undefined) mat.depthWrite = rule.depthWrite;
+      // 胎侧面是整圆盘三角扇（MC20 Tires，Pirelli 贴图圆盘）：圆盘中心
+      // 盖住轮毂辐条/蓝卡钳/刹车盘。按枢轴局部半径挖掉圆盘中心，只留
+      // 胎侧环（Pirelli/P ZERO 字样在环上）与胎面
+      if (rule.discardInnerRadius !== undefined && !mat.userData.nwDiscardInner) {
+        mat.userData.nwDiscardInner = rule.discardInnerRadius;
+        const prev = mat.onBeforeCompile;
+        mat.onBeforeCompile = (shader, renderer) => {
+          if (prev) prev(shader, renderer);
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vNwLocalPos;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvNwLocalPos = position;');
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vNwLocalPos;')
+            .replace('#include <map_fragment>', `#include <map_fragment>
+              if (length(vNwLocalPos.xy) < ${rule.discardInnerRadius.toFixed(3)}) discard;`);
+        };
+        const prevKey = mat.customProgramCacheKey?.bind(mat);
+        mat.customProgramCacheKey = () => `nw-discard-inner-${rule.discardInnerRadius}|${prevKey ? prevKey() : ''}`;
+      }
     }
     mat.needsUpdate = true;
   }
@@ -1157,7 +1186,7 @@ export async function loadShowroomGlbModel(materials, config) {
       if (obj.isMesh && !excludeMats.has(getMaterialName(obj.material))) meshes.push(obj);
     });
     for (const mesh of meshes) {
-      const splitResult = splitMeshTrianglesToWheels(mesh, carRootInvMatrix, wheelSpecs, 'tire-subset');
+      const splitResult = splitMeshTrianglesToWheels(mesh, carRootInvMatrix, wheelSpecs, 'tire-subset', config.manualWheelStaticUv || null);
       const castShadow = isMeshShadowCaster(mesh, noCastShadowMaterials);
       for (const [wheelId, entry] of Object.entries(splitResult)) {
         const partMesh = new THREE.Mesh(entry.geometry, mesh.material);
@@ -2225,7 +2254,7 @@ export const GENERIC_GLB_CARS = {
     ].map(([name, rule]) => [name, { stripPbrMaps: true, specularIntensity: 0.25, envMapIntensity: 0.45, ...rule }])),
     doubleSideMaterials: ['car_RAESR_Tartarus_details','car_RAESR_Tartarus_details_normal','car_RAESR_Tartarus_carpaint','car_RAESR_Tartarus_carpaint_02','shared_car_tire_racing','shared_underside_chassis_01','car_RAESR_Tartarus_glass','shared_licenseplate'], wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation([._]?\\d+)?$')]})), exhaust: [] },
   'maserati-mc12': { url: './assets/models/maserati_mc12.glb', rotationY: Math.PI * 0.5, wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation([._]?\\d+)?$')]})), exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
-  'maserati-mc20': { url: './assets/models/maserati_mc20.glb', rotationY: Math.PI * 0.5, materialTintRules: { '2022_Maserati_MC20_Tires': { stripBaseMap: true, color: 0x141414, roughness: 0.9 } }, manualWheelSpecs: [{id:'FL',cx:1.222,cy:0.352,cz:-0.827,r:0.36,halfWidth:0.17},{id:'FR',cx:1.222,cy:0.352,cz:0.827,r:0.36,halfWidth:0.17},{id:'RL',cx:-1.527,cy:0.358,cz:-0.826,r:0.37,halfWidth:0.17},{id:'RR',cx:-1.527,cy:0.358,cz:0.826,r:0.37,halfWidth:0.17}], manualWheelExcludeMaterials: ['2022_Maserati_MC20_BrakeLightsGlass2','2022_Maserati_MC20_BlackTrims1','2022_Maserati_MC20_Bianco','2022_Maserati_MC20_BrakeLights2','2022_Maserati_MC20_Mirrors','2022_Maserati_MC20_CarbonFiber','2022_Maserati_MC20_Black1','2022_Maserati_MC20_BrakeLightsGlass1','2022_Maserati_MC20_Windows','2022_Maserati_MC20_Default_Material','2022_Maserati_MC20_Grille1','2022_Maserati_MC20_Interior','2022_Maserati_MC20_UnderCarrier','2022_Maserati_MC20_Chrome1','2022_Maserati_MC20_DRLs','2022_Maserati_MC20_HeadLightsBase','2022_Maserati_MC20_WindowsTrims','2022_Maserati_MC20_BlackRoof','2022_Maserati_MC20_Grille2','2022_Maserati_MC20_Badges','2022_Maserati_MC20_BrakeLights1','2022_Maserati_MC20_HeadLightsGlass','2022_Maserati_MC20_Misc1_0','2022_Maserati_MC20_Reflectors','material'], exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
+  'maserati-mc20': { url: './assets/models/maserati_mc20.glb', rotationY: Math.PI * 0.5, materialTintRules: { '2022_Maserati_MC20_Tires': { discardInnerRadius: 0.265, roughness: 0.85 }, '2022_Maserati_MC20_Windows': { opacity: 0.82, depthWrite: false } }, manualWheelStaticUv: { material: '2022_Maserati_MC20_Misc1', uMin: 0.40, uMax: 0.74, vMin: 0.10, vMax: 0.28 }, manualWheelSpecs: [{id:'FL',cx:1.222,cy:0.352,cz:-0.827,r:0.36,halfWidth:0.17},{id:'FR',cx:1.222,cy:0.352,cz:0.827,r:0.36,halfWidth:0.17},{id:'RL',cx:-1.527,cy:0.358,cz:-0.826,r:0.37,halfWidth:0.17},{id:'RR',cx:-1.527,cy:0.358,cz:0.826,r:0.37,halfWidth:0.17}], manualWheelExcludeMaterials: ['2022_Maserati_MC20_BrakeLightsGlass2','2022_Maserati_MC20_BlackTrims1','2022_Maserati_MC20_Bianco','2022_Maserati_MC20_BrakeLights2','2022_Maserati_MC20_Mirrors','2022_Maserati_MC20_CarbonFiber','2022_Maserati_MC20_Black1','2022_Maserati_MC20_BrakeLightsGlass1','2022_Maserati_MC20_Windows','2022_Maserati_MC20_Default_Material','2022_Maserati_MC20_Grille1','2022_Maserati_MC20_Interior','2022_Maserati_MC20_UnderCarrier','2022_Maserati_MC20_Chrome1','2022_Maserati_MC20_DRLs','2022_Maserati_MC20_HeadLightsBase','2022_Maserati_MC20_WindowsTrims','2022_Maserati_MC20_BlackRoof','2022_Maserati_MC20_Grille2','2022_Maserati_MC20_Badges','2022_Maserati_MC20_BrakeLights1','2022_Maserati_MC20_HeadLightsGlass','2022_Maserati_MC20_Misc1_0','2022_Maserati_MC20_Reflectors','material'], exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
   'mcmurtry-speirling': { url: './assets/models/mcmurtry_speirling.glb', rotationY: Math.PI * 0.5, targetLength: 4.1, colorScaleRules: { 'Material.001': 0.55, ...Object.fromEntries(['Material.002','Material.003','Material.004','Material.005','Material.006','Material.008','Material.010','Material.012','detail_black','occblack'].map(n=>[n,0.012])) }, envMapRules: Object.fromEntries(['Material.001','Material.002','Material.003','Material.004','Material.005','Material.006','Material.008','Material.010','Material.012','detail_black','occblack'].map(n=>[n,0.45])), wheelNodePatterns: ['FL','FR','BL','BR'].map(id=>({id,patterns:[new RegExp('^bone_wheel_'+id+'_rotation([._]?\\d+)?$')]})), exhaust: [] }, // 实车仅3.45m长，默认4.72偏大缩到4.1；全车近白贴图在影棚光下过曝，压色+降环境反射
   'mercedes-amg-one': { url: './assets/models/mercedes-benz_amg_one.glb', rotationY: Math.PI * 0.5, wheelQuadrantNodes: { materials: ['AMGMAT_Tire_Hub1','AMGMAT_Tire_Disk_012','amgprojone_tire'] }, exhaust: [[-2.28,0.55,0]] },
   'genty-akylone': { url: './assets/models/genty_akylone.glb', rotationY: -Math.PI * 0.5, materialTintRules: { 'Detachdoorr75carpaint1Mtl': { opaque: true, stripEmissive: true, metalness: 0.15, roughness: 0.38, specularIntensity: 0.4 }, 'Detachdoorr75details1Mtl': { stripEmissive: true, metalness: 0.2, roughness: 0.5 }, 'Wheelfrtyres1Mtl': { stripEmissive: true } }, manualWheelSpecs: [{id:'FL',cx:1.395,cy:0.365,cz:-0.959,r:0.375,halfWidth:0.14},{id:'FR',cx:1.395,cy:0.365,cz:0.959,r:0.375,halfWidth:0.14},{id:'RL',cx:-1.546,cy:0.365,cz:-0.959,r:0.375,halfWidth:0.14},{id:'RR',cx:-1.546,cy:0.365,cz:0.959,r:0.375,halfWidth:0.14}], manualWheelExcludeMaterials: ['Detachdoorr75carpaint1Mtl','Glassesglasswindows1Mtl'], exhaust: [[-2.28,0.45,-0.35],[-2.28,0.45,0.35]] },
@@ -2254,6 +2283,7 @@ export function loadGenericGlbModel(materials, modelId, options = {}) {
     tireSubsetMaterials: cfg.tireSubsetMaterials ? new Set(cfg.tireSubsetMaterials) : undefined,
     manualWheelSpecs: cfg.manualWheelSpecs,
     manualWheelExcludeMaterials: cfg.manualWheelExcludeMaterials ? new Set(cfg.manualWheelExcludeMaterials) : undefined,
+    manualWheelStaticUv: cfg.manualWheelStaticUv,
     materialCloneRules: cfg.materialCloneRules,
     colorScaleRules: cfg.colorScaleRules,
     materialTintRules: cfg.materialTintRules,
