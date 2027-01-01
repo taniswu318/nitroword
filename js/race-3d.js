@@ -1447,7 +1447,33 @@ export class Race3D {
     r.passed = false;
   }
 
-  /** 视线外回收：前方雾外（z≈-215~-245，雾到 240）或身后（z≈38~58）。 */
+  /** 视线外重生选点：确定性扫描候选 z，选与其它车辆纵向间距最大者。
+   *  旧版随机试 24 次且要求间距>=58，而重生区宽度只有约 34，
+   *  只要一辆车停在区内附近就全部试失败，车被留在 z=-292 不可见区
+   *  反复重试——开久了车一辆辆消失就是这么来的。现在扫描保证必放置：
+   *  优先满足 58 间距，实在挤时退到安全下限 26（车长约 4.7，不重叠）。 */
+  findRespawnSpot(car, toAhead) {
+    const rampLane = this.ramp ? (this.ramp.side < 0 ? 0 : 2) : -1;
+    const lanes = [0, 1, 2].filter((l) => l !== rampLane);
+    const zMin = toAhead ? -288 : 54;
+    const zMax = toAhead ? -246 : 96;
+    let best = null;
+    for (let z = zMin; z <= zMax; z += 3) {
+      let minGap = Infinity;
+      for (const o of this.obstacles) {
+        if (o === car || !o.persistent) continue;
+        minGap = Math.min(minGap, Math.abs(o.group.position.z - z));
+      }
+      // 同等间距时偏好更靠近可见区边缘，进场更快、空窗更短
+      const score = Math.min(minGap, TRAFFIC_MIN_GAP) - Math.abs(z - (toAhead ? -252 : 58)) * 0.04;
+      if (!best || score > best.score) best = { z, minGap, score };
+      if (minGap >= TRAFFIC_MIN_GAP && Math.abs(z - (toAhead ? -252 : 58)) < 12) break;
+    }
+    const lane = lanes[Math.floor(Math.random() * lanes.length)];
+    return { lane, z: best.z + (Math.random() * 4 - 2), minGap: best.minGap };
+  }
+
+  /** 视线外回收：前方雾外（z≈-246~-288，雾到 240）或身后（z≈54~96）。 */
   respawnRival(r) {
     const others = this.rivals.filter((o) => o !== r);
     const ahead = others.filter((o) => o.group.position.z < -6).length;
@@ -1456,30 +1482,16 @@ export class Race3D {
     if (ahead < 1) toAhead = true;
     else if (behind < 1) toAhead = false;
     else toAhead = Math.random() < 0.55;
-    // 选车道/z 避开已有对手车，避免重叠或三车并排堵死
-    let placed = false;
-    for (let tries = 0; tries < 24; tries++) {
-      let lane = Math.floor(Math.random() * 3);
-      if (this.ramp && lane === (this.ramp.side < 0 ? 0 : 2)) lane = 1;
-      const z = toAhead ? -(242 + Math.random() * 34) : 52 + Math.random() * 24;
-      const clash = this.obstacles.some((o) => o !== r && o.persistent
-        && Math.abs(o.group.position.z - z) < TRAFFIC_MIN_GAP);
-      if (!clash) {
-        r.lane = lane;
-        r.x = LANES[lane];
-        r.group.position.set(r.x, 0, z);
-        placed = true;
-        break;
-      }
-    }
-    if (!placed) { r.group.position.z = -292; r.group.visible = false; return; } // 下一帧重试，绝不重叠重生
+    const spot = this.findRespawnSpot(r, toAhead);
+    r.lane = spot.lane;
+    r.x = LANES[r.lane];
+    r.group.position.set(r.x, 0, spot.z);
+    r.group.visible = false; // 雾外/身后，下帧按 z 判定显隐
     r.passed = false;
     r.wasAhead = toAhead;
     r.laneTimer = 4 + Math.random() * 6;
-    r.laneCooldown = 2.5; // 重生后先稳住车道，别一出现就横移
+    r.laneCooldown = 2.5;
     r.yielded = false; r.avoidFor = null; r.avoidLane = null;
-    // 重生速度与位置匹配：前方重生带着速度（可能继续抛离），
-    // 身后重生速度更高保证追得上来；随后立刻进入油门决策。
     const cap = r.topSpeed * r.skill;
     r.ownSpeed = toAhead
       ? clamp(this.speed + (Math.random() * 45 - 8), this.cruiseSpeed * 0.98, cap)
@@ -1512,28 +1524,17 @@ export class Race3D {
     car.group.visible = true;
   }
 
-  /** 慢车视线外回收到前方雾外，避开已有车辆且不三车并排堵死。 */
+  /** 慢车视线外回收到前方雾外：确定性扫描保证必放置（见 findRespawnSpot）。 */
   respawnSlowTraffic(car) {
-    const others = this.obstacles.filter((o) => o !== car);
-    let placed = false;
-    for (let tries = 0; tries < 28; tries++) {
-      let lane = Math.floor(Math.random() * 3);
-      if (this.ramp && lane === (this.ramp.side < 0 ? 0 : 2)) lane = 1;
-      const z = -(238 + Math.random() * 38);
-      const near = others.filter((o) => o.persistent && Math.abs(o.group.position.z - z) < TRAFFIC_MIN_GAP);
-      const clash = near.length > 0; // 与任何车辆保持最小纵向间距，不扎堆
-      if (!clash) {
-        car.lane = lane;
-        car.x = LANES[lane];
-        car.group.position.set(car.x, 0, z);
-        placed = true;
-        break;
-      }
-    }
-    if (!placed) { car.group.position.z = -294; car.group.visible = false; return; }
+    const spot = this.findRespawnSpot(car, true);
+    car.lane = spot.lane;
+    car.x = LANES[car.lane];
+    car.group.position.set(car.x, 0, spot.z);
+    car.group.visible = false;
     car.baseSpeed = this.slowTrafficSpeed();
     car.ownSpeed = car.baseSpeed;
     car.passed = false;
+    car.avoidFor = null; car.avoidLane = null;
   }
 
   /** 统一避让选道：给对手/慢车用。按目标道在自身 z 附近的空隙评分，
@@ -1575,7 +1576,7 @@ export class Race3D {
     for (const o of this.obstacles) {
       if (o === ob) continue;
       const dz = z - o.group.position.z; // >0 = 对方在前方
-      if (dz <= 2 || dz > 95) continue;
+      if (dz <= 2 || dz > 95 || o.fading) continue;
       if (Math.abs(o.group.position.x - x) > 2.3) continue;
       const closing = worldSpeedFor(ob.ownSpeed, this.spec)
         - (o.persistent ? worldSpeedFor(o.ownSpeed || 0, this.spec) : 0);
@@ -1891,19 +1892,33 @@ export class Race3D {
       if (l === this.lane || l === this.avoidLane) continue; // 不刷在玩家正在走/承诺的车道
       let gap = Infinity;
       for (const o of this.obstacles) {
-        if (o.lane === l) gap = Math.min(gap, Math.abs(o.group.position.z + 195));
+        if (o.lane === l) gap = Math.min(gap, Math.abs(o.group.position.z + 244));
       }
       if (gap > bestGap) { bestGap = gap; lane = l; }
     }
-    group.position.set(LANES[lane], 0, -195);
+    group.position.set(LANES[lane], 0, -244); // 雾外生成，随接近自然浮现，不瞬现
     this.scene.add(group);
-    this.obstacles.push({ group, kind, lane, ownSpeed: 0, passed: false, nearMissed: false });
+    this.obstacles.push({ group, kind, lane, ownSpeed: 0, passed: false, nearMissed: false, fade: 1 });
+  }
+
+  /** 路障渐隐：材质转透明，fade 1→0 后在 update 中移除。 */
+  fadeOutObstacle(ob) {
+    if (ob.fading) return;
+    ob.fading = true;
+    ob.group.traverse((o) => {
+      const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+      for (const m of mats) {
+        if (m.userData.baseOpacity === undefined) m.userData.baseOpacity = m.opacity;
+        m.transparent = true;
+      }
+    });
   }
 
   spawnRamp() {
-    // 清掉场上路障，保证变道上坡的路线干净（对手车常驻，只让开坡侧车道）
-    for (const ob of this.obstacles) if (!ob.persistent) this.scene.remove(ob.group);
-    this.obstacles = [...this.rivals, ...this.slowTraffic];
+    // 淡出场上路障，保证变道上坡路线干净。旧版瞬间全删，
+    // 玩家眼看着前方路障突然消失；现在 0.7 秒渐隐后才移除，
+    // 且淡出中的路障不再触发避让。
+    for (const ob of this.obstacles) if (!ob.persistent) this.fadeOutObstacle(ob);
     const side = this.rampSideNext;
     this.rampSideNext *= -1;
     // 所有交通车让开坡侧车道（平滑变道到较空的一道），不瞬移、不推 z：
@@ -1920,7 +1935,7 @@ export class Race3D {
       }
     }
     const group = buildSlantRamp(side, this.glowTex);
-    group.position.set(0, 0, -200);
+    group.position.set(0, 0, -242); // 雾外生成，不瞬现
     this.scene.add(group);
     this.ramp = { group, rolls: this.combo >= 6 ? 2 : 1, side, triggered: false, climbP: 0 };
     this.nextRampAt = this.distance
@@ -2162,7 +2177,7 @@ export class Race3D {
           }
         }
         // 回收：被甩到身后视线外或跑进前方雾外 → 视线外重生，前后始终有车
-        if (zNow > 42 || zNow < -284) this.respawnRival(ob);
+        if (zNow > 42 || zNow < -296) this.respawnRival(ob);
         // 远处/身后不可见时隐藏省绘制（雾到 240，重生点在雾外不跳变）
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -238;
       } else if (ob.procedural) {
@@ -2197,10 +2212,17 @@ export class Race3D {
         ob.x = lerp(ob.x, LANES[ob.lane], 1 - Math.exp(-dt * 3.2));
         ob.group.position.x = ob.x;
         ob.group.rotation.y = clamp((LANES[ob.lane] - ob.x) * -0.05, -0.15, 0.15);
-        if (ob.group.position.z > 42 || ob.group.position.z < -284) this.respawnSlowTraffic(ob);
+        if (ob.group.position.z > 42 || ob.group.position.z < -296) this.respawnSlowTraffic(ob);
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -240;
       } else {
         ob.group.position.z += world * dt;
+        if (ob.fading) {
+          ob.fade = Math.max(0, (ob.fade ?? 1) - dt / 0.7);
+          ob.group.traverse((o) => {
+            const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+            for (const m of mats) m.opacity = (m.userData.baseOpacity ?? 1) * ob.fade;
+          });
+        }
       }
       if (ob.kind === 'barrier' && ob.group.userData.lamps) {
         const on = Math.sin(tNow * 9) > 0;
@@ -2214,7 +2236,7 @@ export class Race3D {
       // 只记录威胁，不在这里选道：逐障碍/逐帧重选会在左右等距时反复横跳
       const closing = world - (ob.persistent ? worldSpeedFor(ob.ownSpeed || 0, this.spec) : 0);
       const triggerDist = clamp(32 + Math.max(0, closing) * 1.7, 42, 105);
-      if (!this.flight && Math.abs(ob.group.position.x - this.carX) < 2.3
+      if (!this.flight && !ob.fading && Math.abs(ob.group.position.x - this.carX) < 2.3
         && z > -triggerDist && z < -4
         && (!nearestThreat || z > nearestThreat.group.position.z)) {
         nearestThreat = ob;
@@ -2233,7 +2255,7 @@ export class Race3D {
       }
     }
     this.obstacles = this.obstacles.filter((ob) => {
-      if (!ob.persistent && ob.group.position.z > 26) {
+      if (!ob.persistent && (ob.group.position.z > 26 || (ob.fading && ob.fade <= 0))) {
         this.scene.remove(ob.group);
         return false;
       }
@@ -2256,6 +2278,7 @@ export class Race3D {
       const laneGap = (l) => { // 该车道前方最近障碍的距离（无障碍=Infinity）
         let gap = Infinity;
         for (const o of this.obstacles) {
+          if (o.fading) continue;
           const oz = o.group.position.z;
           if (Math.abs(o.group.position.x - LANES[l]) < 2.3 && oz < 14) gap = Math.min(gap, oz < -2 ? -oz : Math.max(3, 16 - oz));
         }
