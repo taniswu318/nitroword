@@ -1456,25 +1456,28 @@ export class Race3D {
     else if (behind < 1) toAhead = false;
     else toAhead = Math.random() < 0.55;
     // 选车道/z 避开已有对手车，避免重叠或三车并排堵死
-    for (let tries = 0; tries < 12; tries++) {
+    let placed = false;
+    for (let tries = 0; tries < 24; tries++) {
       let lane = Math.floor(Math.random() * 3);
       if (this.ramp && lane === (this.ramp.side < 0 ? 0 : 2)) lane = 1;
       const z = toAhead ? -(215 + Math.random() * 30) : 38 + Math.random() * 20;
-      const clash = others.some((o) => Math.abs(o.group.position.z - z) < 20
-        && (o.lane === lane
-          || others.filter((p) => Math.abs(p.group.position.z - z) < 20).length >= 2));
-      if (!clash || tries === 11) {
+      const clash = this.obstacles.some((o) => o !== r && Math.abs(o.group.position.z - z) < 22
+        && (Math.abs(o.group.position.x - LANES[lane]) < 2.3
+          || this.obstacles.filter((p) => p !== r && Math.abs(p.group.position.z - z) < 22).length >= 3));
+      if (!clash) {
         r.lane = lane;
         r.x = LANES[lane];
         r.group.position.set(r.x, 0, z);
+        placed = true;
         break;
       }
     }
+    if (!placed) { r.group.position.z = -268; r.group.visible = false; return; } // 下一帧重试，绝不重叠重生
     r.passed = false;
     r.wasAhead = toAhead;
     r.laneTimer = 4 + Math.random() * 6;
     r.laneCooldown = 2.5; // 重生后先稳住车道，别一出现就横移
-    r.yielded = false;
+    r.yielded = false; r.avoidFor = null; r.avoidLane = null;
     // 重生速度与位置匹配：前方重生带着速度（可能继续抛离），
     // 身后重生速度更高保证追得上来；随后立刻进入油门决策。
     const cap = r.topSpeed * r.skill;
@@ -1496,8 +1499,8 @@ export class Race3D {
   placeSlowTraffic(car, i, initial = false) {
     if (initial) {
       const spots = [
-        { lane: 0, z: -58 }, { lane: 2, z: -94 }, { lane: 1, z: -130 },
-        { lane: 0, z: -168 }, { lane: 2, z: -206 },
+        { lane: 0, z: -68 }, { lane: 2, z: -122 }, { lane: 1, z: -150 },
+        { lane: 0, z: -186 }, { lane: 2, z: -224 },
       ];
       const s = spots[i % spots.length];
       car.lane = s.lane;
@@ -1513,23 +1516,85 @@ export class Race3D {
   /** 慢车视线外回收到前方雾外，避开已有车辆且不三车并排堵死。 */
   respawnSlowTraffic(car) {
     const others = this.obstacles.filter((o) => o !== car);
-    for (let tries = 0; tries < 14; tries++) {
+    let placed = false;
+    for (let tries = 0; tries < 28; tries++) {
       let lane = Math.floor(Math.random() * 3);
       if (this.ramp && lane === (this.ramp.side < 0 ? 0 : 2)) lane = 1;
       const z = -(208 + Math.random() * 34);
       const near = others.filter((o) => Math.abs(o.group.position.z - z) < 22);
       const clash = near.some((o) => o.lane === lane)
         || new Set(near.map((o) => o.lane)).size >= 2;
-      if (!clash || tries === 13) {
+      if (!clash) {
         car.lane = lane;
         car.x = LANES[lane];
         car.group.position.set(car.x, 0, z);
+        placed = true;
         break;
       }
     }
+    if (!placed) { car.group.position.z = -272; car.group.visible = false; return; }
     car.baseSpeed = this.slowTrafficSpeed();
     car.ownSpeed = car.baseSpeed;
     car.passed = false;
+  }
+
+  /** 统一避让选道：给对手/慢车用。按目标道在自身 z 附近的空隙评分，
+   *  避开坡道侧车道与玩家近身车道，承诺后不逐帧重掷（防 flicker）。 */
+  chooseTrafficLane(ob, force = false) {
+    const z = ob.group.position.z;
+    const rampLane = this.ramp ? (this.ramp.side < 0 ? 0 : 2) : -1;
+    let best = ob.lane; let bestScore = -Infinity; let bestGap = 0;
+    for (const l of [0, 1, 2]) {
+      if (l === ob.lane) continue;
+      if (l === rampLane && this.ramp.group.position.z > -190) continue;
+      let gap = 90;
+      for (const o of this.obstacles) {
+        if (o === ob) continue;
+        const ox = o.group.position.x;
+        if (Math.abs(ox - LANES[l]) < 2.3) {
+          gap = Math.min(gap, Math.abs(o.group.position.z - z));
+        }
+      }
+      if (l === this.lane && Math.abs(z) < 24) gap = Math.min(gap, Math.abs(z));
+      // 负载均衡：同道附近车越多越扣分，避免坡道清道时全车队挤进中道互相穿模
+      const load = this.obstacles.filter((o) => o !== ob && o.persistent
+        && o.lane === l && Math.abs(o.group.position.z - z) < 80).length;
+      const score = Math.min(gap, 45) - Math.abs(l - ob.lane) * (force ? 20 : 3) - load * 11
+        + (l === ob.avoidLane ? 8 : 0);
+      if (score > bestScore) { bestScore = score; best = l; bestGap = gap; }
+    }
+    // 目标道近身有车时不变道硬挤（坡道清道 force 除外），改压速跟车
+    if (!force && bestGap < 15) return ob.lane;
+    return best;
+  }
+
+  /** 交通车前方威胁：同道（按实际 x）前方最近的车辆/路障，或坡道结构。
+   *  返回 {dist, ownSpeed}，无威胁 null。 */
+  trafficThreat(ob, world) {
+    const z = ob.group.position.z;
+    const x = ob.group.position.x;
+    let best = null;
+    for (const o of this.obstacles) {
+      if (o === ob) continue;
+      const dz = z - o.group.position.z; // >0 = 对方在前方
+      if (dz <= 2 || dz > 95) continue;
+      if (Math.abs(o.group.position.x - x) > 2.3) continue;
+      const closing = worldSpeedFor(ob.ownSpeed, this.spec)
+        - (o.persistent ? worldSpeedFor(o.ownSpeed || 0, this.spec) : 0);
+      const trigger = clamp(20 + Math.max(0, closing) * 1.5, 24, 78);
+      if (dz < trigger && (!best || dz < best.dist)) {
+        best = { dist: dz, ownSpeed: o.persistent ? (o.ownSpeed || 0) : 0, ob: o };
+      }
+    }
+    // 坡道结构：本车在坡侧车道且坡体正在接近/覆盖本车 z
+    if (this.ramp && ob.lane === (this.ramp.side < 0 ? 0 : 2)) {
+      const rz = this.ramp.group.position.z;
+      if (z < rz + 14 && z > rz - RAMP_LENGTH - 85) {
+        const dist = Math.max(4, rz - z);
+        if (!best || dist < best.dist) best = { dist, ownSpeed: 0, ob: null, ramp: true };
+      }
+    }
+    return best;
   }
 
   resetRun() {
@@ -1825,6 +1890,7 @@ export class Race3D {
     let lane = Math.floor(Math.random() * 3);
     let bestGap = -1;
     for (const l of [0, 1, 2]) {
+      if (l === this.lane || l === this.avoidLane) continue; // 不刷在玩家正在走/承诺的车道
       let gap = Infinity;
       for (const o of this.obstacles) {
         if (o.lane === l) gap = Math.min(gap, Math.abs(o.group.position.z + 195));
@@ -1842,20 +1908,17 @@ export class Race3D {
     this.obstacles = [...this.rivals, ...this.slowTraffic];
     const side = this.rampSideNext;
     this.rampSideNext *= -1;
-    for (const r of this.rivals) {
-      if (r.lane === (side < 0 ? 0 : 2)) {
-        r.lane = 1;
-        r.laneCooldown = Math.max(r.laneCooldown || 0, 3); // 让开坡道后承诺住，不马上变回去
-      }
-    }
-    // 慢车也让开坡侧车道：远的直接换中道，近的推到前方雾里，不挡上坡路线
-    for (const c of this.slowTraffic) {
-      if (c.lane === (side < 0 ? 0 : 2)) {
-        if (c.group.position.z < -95) {
-          c.lane = 1; c.x = LANES[1]; c.group.position.x = c.x;
-        } else {
-          c.group.position.z -= 70;
-        }
+    // 所有交通车让开坡侧车道（平滑变道到较空的一道），不瞬移、不推 z：
+    // 旧版把近处慢车推到前方仍留在坡道车道，坡体相对速度更快会追上穿过它。
+    const rampLane = side < 0 ? 0 : 2;
+    for (const c of [...this.rivals, ...this.slowTraffic]) {
+      // 只清玩家近身的（玩家马上要压向坡侧）；远处车等坡体接近时再逐辆清，
+      // 避免全车队同时挤进中道互相穿模
+      if (c.lane === rampLane && Math.abs(c.group.position.z) < 52) {
+        c.avoidLane = null;
+        c.lane = this.chooseTrafficLane(c, true);
+        if (c.lane === rampLane) c.lane = 1;
+        c.laneCooldown = Math.max(c.laneCooldown || 0, 4);
       }
     }
     const group = buildSlantRamp(side, this.glowTex);
@@ -1972,11 +2035,11 @@ export class Race3D {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && !this.ramp && !this.flight && !this.finished) {
       this.spawnObstacle();
-      const gap = lerp(4.3, 2.9, speedT) * (0.8 + Math.random() * 0.55); // 慢车补密度后路障略疏
+      const gap = lerp(5.6, 4.1, speedT) * (0.8 + Math.random() * 0.55); // 慢车补密度后路障略疏
       this.spawnTimer = gap;
     }
     // 斜坡按距离出现，不看连对：到点且不在坡/空中就生成下一座
-    if (!this.finished && !this.ramp && !this.flight && this.distance >= this.nextRampAt) {
+    if (!this.finished && !this.ramp && !this.flight && !this.recovery && this.distance >= this.nextRampAt) {
       this.spawnRamp();
     }
 
@@ -1998,12 +2061,18 @@ export class Race3D {
         // 目标速度带 ±1.5% 呼吸起伏，避免 AI 速度像定速巡航一样死板
         let desired = ob.targetSpeed * (1 + Math.sin(tNow * 0.35 + ob.phase) * 0.015);
         // 同车道跟车：前方近距离有对手车时压速不重叠，并尝试变道超越
-        const aheadSame = this.rivals.find((o) => o !== ob && o.lane === ob.lane
+        const aheadSame = this.obstacles.find((o) => o !== ob && o.persistent && o.lane === ob.lane
           && o.group.position.z < ob.group.position.z
-          && ob.group.position.z - o.group.position.z < 11);
+          && ob.group.position.z - o.group.position.z < 13);
         if (aheadSame) {
           desired = Math.min(desired, aheadSame.ownSpeed);
           if (ob.laneTimer > 1.2) ob.laneTimer = 1.2;
+        }
+        // 玩家在正前方近距离：压速不追尾并让道（旧版只在同 lane 判定，
+        // 玩家变道途中 rival 会直接穿过去）
+        if (ob.group.position.z > 0 && ob.group.position.z < 34
+          && Math.abs(ob.x - this.carX) < 2.4 && ob.ownSpeed > this.speed) {
+          desired = Math.min(desired, this.speed);
         }
         const cap = ob.topSpeed * ob.skill;
         desired = clamp(desired, 60, cap);
@@ -2030,7 +2099,25 @@ export class Race3D {
         if (zNow < 0 || zNow > 48) ob.yielded = false; // 离开逼近区，下次才可再让
         const laneClear = (l, span) => !this.obstacles.some((o) => o !== ob && o.persistent && o.lane === l
           && Math.abs(o.group.position.z - zNow) < span);
-        if (!ob.yielded && zNow > 5 && zNow < 42 && ob.lane === this.lane) {
+        const threat = this.trafficThreat(ob, world);
+        if (threat) {
+          // 前方有慢车/路障/坡道：承诺变道避让；变不过去就压速跟车，绝不穿过
+          if (ob.avoidFor !== threat.ob || ob.avoidLane == null) {
+            ob.avoidLane = this.chooseTrafficLane(ob);
+            ob.avoidFor = threat.ob;
+          }
+          if (ob.avoidLane !== ob.lane) {
+            ob.lane = ob.avoidLane;
+            ob.laneCooldown = Math.max(ob.laneCooldown, 2.5);
+          } else if (threat.dist < 26) {
+            ob.ownSpeed = Math.min(ob.ownSpeed, Math.max(threat.ownSpeed, 40));
+          }
+          ob.laneTimer = Math.max(ob.laneTimer, 3);
+        } else if (ob.avoidFor && (ob.avoidFor.group.position.z > ob.group.position.z + 4
+          || !this.obstacles.includes(ob.avoidFor))) {
+          ob.avoidFor = null; ob.avoidLane = null;
+        }
+        if (!threat && !ob.yielded && zNow > 5 && zNow < 42 && ob.lane === this.lane) {
           // 从后方同车道逼近玩家：让开一次。玩家在中道时左右都可选——
           // 优先顺着当前横移方向（不逆转），其次选间隙更大的那侧，
           // 再其次固定偏好（按车型 id 哈希），全程不掷随机数。
@@ -2065,7 +2152,7 @@ export class Race3D {
             ob.laneTimer = 1.2; // 目标道有车：稍后再看，不换方向硬挤
           }
         }
-        ob.x = lerp(ob.x, LANES[ob.lane], 1 - Math.exp(-dt * 1.6));
+        ob.x = lerp(ob.x, LANES[ob.lane], 1 - Math.exp(-dt * (ob.avoidFor ? 3.3 : 1.6)));
         ob.group.position.x = ob.x;
         ob.group.rotation.y = clamp((LANES[ob.lane] - ob.x) * -0.06, -0.18, 0.18);
         // 被对手超车提示（对手从前方落到玩家身后 = 玩家反超；反之被超）
@@ -2081,17 +2168,37 @@ export class Race3D {
         // 远处/身后不可见时隐藏省绘制（雾到 240，重生点在雾外不跳变）
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -238;
       } else if (ob.procedural) {
-        // 程序化慢车：定速巡航，同车道前方有车时跟车压速不重叠
+        // 程序化慢车：定速巡航，但必须避让前方路障/车辆/坡道（旧版只跟车，
+        // 路障和坡体会直接穿过它）。承诺变道，变不过去压速。
         let desired = ob.baseSpeed;
         const ahead = this.obstacles.find((o) => o !== ob && o.persistent && o.lane === ob.lane
           && o.group.position.z < ob.group.position.z
           && ob.group.position.z - o.group.position.z < 13);
         if (ahead) desired = Math.min(desired, ahead.ownSpeed || desired);
-        ob.ownSpeed += clamp(desired - ob.ownSpeed, -55 * dt, 22 * dt);
+        ob.laneCooldown = Math.max(0, (ob.laneCooldown || 0) - dt);
+        const threat = this.trafficThreat(ob, world);
+        if (threat) {
+          if (ob.avoidFor !== threat.ob || ob.avoidLane == null) {
+            ob.avoidLane = this.chooseTrafficLane(ob);
+            ob.avoidFor = threat.ob;
+          }
+          if (ob.avoidLane !== ob.lane && ob.laneCooldown <= 0) {
+            ob.lane = ob.avoidLane;
+            ob.laneCooldown = 3;
+          } else if (threat.dist < 24 && !threat.ramp) {
+            desired = Math.min(desired, Math.max(threat.ownSpeed, 35));
+          }
+        } else if (ob.avoidFor && (ob.avoidFor.group.position.z > ob.group.position.z + 4
+          || !this.obstacles.includes(ob.avoidFor))) {
+          ob.avoidFor = null; ob.avoidLane = null;
+        }
+        ob.ownSpeed += clamp(desired - ob.ownSpeed, -70 * dt, 22 * dt);
         const ownWorld = worldSpeedFor(ob.ownSpeed, this.spec);
         ob.group.position.z += (world - ownWorld) * dt;
         for (const w of ob.wheels) w.rotation.z += ownWorld * dt / 0.34; // 原版轮组轴向（车头 -X 向前滚）
+        ob.x = lerp(ob.x, LANES[ob.lane], 1 - Math.exp(-dt * 3.2));
         ob.group.position.x = ob.x;
+        ob.group.rotation.y = clamp((LANES[ob.lane] - ob.x) * -0.05, -0.15, 0.15);
         if (ob.group.position.z > 26 || ob.group.position.z < -254) this.respawnSlowTraffic(ob);
         ob.group.visible = ob.group.position.z < 26 && ob.group.position.z > -240;
       } else {
@@ -2107,8 +2214,10 @@ export class Race3D {
       }
       const z = ob.group.position.z;
       // 只记录威胁，不在这里选道：逐障碍/逐帧重选会在左右等距时反复横跳
-      const triggerDist = lerp(38, 78, speedT);
-      if (!this.flight && ob.lane === this.lane && z > -triggerDist && z < -4
+      const closing = world - (ob.persistent ? worldSpeedFor(ob.ownSpeed || 0, this.spec) : 0);
+      const triggerDist = clamp(32 + Math.max(0, closing) * 1.7, 42, 105);
+      if (!this.flight && Math.abs(ob.group.position.x - this.carX) < 2.3
+        && z > -triggerDist && z < -4
         && (!nearestThreat || z > nearestThreat.group.position.z)) {
         nearestThreat = ob;
       }
@@ -2150,7 +2259,7 @@ export class Race3D {
         let gap = Infinity;
         for (const o of this.obstacles) {
           const oz = o.group.position.z;
-          if (o.lane === l && oz < -2) gap = Math.min(gap, -oz);
+          if (Math.abs(o.group.position.x - LANES[l]) < 2.3 && oz < 14) gap = Math.min(gap, oz < -2 ? -oz : Math.max(3, 16 - oz));
         }
         return gap;
       };
@@ -2162,7 +2271,9 @@ export class Race3D {
         let bestScore = -Infinity;
         for (const l of [0, 1, 2]) {
           if (l === fromLane) continue;
-          let score = Math.min(laneGap(l), 90) - Math.abs(l - this.lane) * 14;
+          let score = Math.min(laneGap(l), 38) - Math.abs(LANES[l] - this.carX) * 9;
+          // 跨两道要穿过中道：中道近身有车时重罚，避免横穿时与它擦撞
+          if (Math.abs(l - this.lane) === 2 && laneGap(1) < 26) score -= 38;
           if ((l - this.lane) * drift < -0.3) score -= 22; // 逆横移方向
           if (l === this.avoidLane) score += 10; // 维持已有承诺
           if (score > bestScore) { bestScore = score; best = l; }
@@ -2170,10 +2281,18 @@ export class Race3D {
         return best;
       };
       if (this.avoidLane !== null) {
-        // 已承诺：除非承诺道被近障碍堵死且改道明显更好，否则不改
-        if (laneGap(this.avoidLane) < 20) {
+        // 承诺道前方出现新威胁（不是当初避让的那个）：立即重新选道，
+        // 旧版承诺锁死到原障碍通过，新路障在承诺道上会直接撞上
+        if (nearestThreat && nearestThreat !== this.avoidFor
+          && Math.abs(nearestThreat.group.position.x - LANES[this.avoidLane]) < 2.3) {
           const alt = pickLane(this.avoidLane);
-          if (alt !== this.avoidLane && laneGap(alt) > laneGap(this.avoidLane) + 26) {
+          if (alt !== this.avoidLane && laneGap(alt) > laneGap(this.avoidLane) + 6) {
+            this.avoidLane = alt;
+            this.avoidFor = nearestThreat;
+          }
+        } else if (laneGap(this.avoidLane) < 55) {
+          const alt = pickLane(this.avoidLane);
+          if (alt !== this.avoidLane && laneGap(alt) > laneGap(this.avoidLane) + (laneGap(this.avoidLane) < 30 ? 2 : 14)) {
             this.avoidLane = alt;
           }
         }
@@ -2190,6 +2309,20 @@ export class Race3D {
     this.carZ = carZ;
     let rampTargetX = null;
     if (this.ramp) {
+      // 坡道在场期间持续清道：任何交通车进入坡侧车道立即承诺变出，
+      // 否则坡体/玩家会与它穿模（重生与随机变道都可能把车带进来）。
+      const rl = this.ramp.side < 0 ? 0 : 2;
+      for (const c of [...this.rivals, ...this.slowTraffic]) {
+        if (c.lane === rl && ((this.flight && Math.abs(c.group.position.z) < 65)
+          || (c.group.position.z > this.ramp.group.position.z - RAMP_LENGTH - 58
+          && c.group.position.z < this.ramp.group.position.z + 16)
+          || Math.abs(c.group.position.z) < 52)) {
+          c.avoidLane = null;
+          const nl = this.chooseTrafficLane(c, true);
+          c.lane = nl === rl ? 1 : nl;
+          c.laneCooldown = Math.max(c.laneCooldown || 0, 3);
+        }
+      }
       const ramp = this.ramp;
       ramp.group.position.z += world * dt;
       const rz = ramp.group.position.z; // 坡道入口 z；出口在 rz - RAMP_LENGTH
@@ -2199,6 +2332,13 @@ export class Race3D {
         const approach = clamp((rz + 110) / 110, 0, 1);
         const eased = approach * approach * (3 - 2 * approach);
         rampTargetX = lerp(LANES[desiredLane], ramp.side * RAMP_CAR_X, eased);
+        // 坡侧车道近身还有交通车在清道途中：先稳住不压线，等它让开再上坡，
+        // 避免与清道车辆横穿相撞（坡体临近时不再等，必须上坡）
+        const blocked = this.obstacles.some((o) => o.persistent
+          && o.group.position.x > Math.min(this.carX, rampTargetX) - 1.6
+          && o.group.position.x < Math.max(this.carX, rampTargetX) + 1.6
+          && Math.abs(o.group.position.z) < 26);
+        if (blocked && rz < -12) rampTargetX = this.carX;
       }
       // 爬坡进度：入口到达车头 → 出口到达车头
       ramp.climbP = clamp((rz - carZ) / RAMP_LENGTH, 0, 1);
@@ -2227,7 +2367,7 @@ export class Race3D {
     let targetX = LANES[this.lane];
     if (rampTargetX !== null) targetX = rampTargetX;
     // 恢复中若需避让障碍，交还普通变道逻辑
-    if (this.recovery && this.lane !== 1 && !this.flight) this.recovery = null;
+    if (this.recovery && this.avoidLane !== null && !this.flight) this.recovery = null;
     const prevX = this.carX;
     let flightPose = null;
     if (this.flight) {
@@ -2239,7 +2379,14 @@ export class Race3D {
         this.carX = f.endX;
         this.carY = 0;
         this.lane = 1;
-        this.recovery = { t: 0, duration: 1.45, side: f.side, startX: f.endX, rolls: f.rolls };
+        const recLane = [1, f.side < 0 ? 0 : 2].sort((a, b) => {
+          const gapOf = (l) => Math.min(...this.obstacles.map((o) =>
+            Math.abs(o.group.position.x - LANES[l]) < 2.3 && o.group.position.z < 12
+              ? Math.abs(o.group.position.z) : 90));
+          return gapOf(b) - gapOf(a);
+        })[0];
+        this.lane = recLane;
+        this.recovery = { t: 0, duration: 1.45, side: f.side, startX: f.endX, rolls: f.rolls, targetX: LANES[recLane] };
         this.landShake = 1;
         this.speed *= 0.985; // 触地轻微速度 scrub，随后自然回升
         this.spawnLandingSmoke(f.side);
@@ -2280,10 +2427,10 @@ export class Race3D {
       r.t += dt;
       // 先直行稳住车身（0.18s），再用 smootherstep 渐进回正中道
       const k = smootherstep((r.t - 0.18) / (r.duration - 0.18));
-      this.carX = lerp(r.startX, LANES[1], k);
+      this.carX = lerp(r.startX, r.targetX ?? LANES[1], k);
       if (r.t >= r.duration) this.recovery = null;
     } else {
-      this.carX = lerp(this.carX, targetX, 1 - Math.exp(-dt * 2.6));
+      this.carX = lerp(this.carX, targetX, 1 - Math.exp(-dt * (this.avoidLane !== null || this.ramp ? 3.9 : 2.6)));
     }
     const lateralVel = dt > 0 ? (this.carX - prevX) / dt : 0;
 
