@@ -115,6 +115,9 @@ const dom = {
   s3dModelListToggle: $('#s3d-model-list-toggle'),
   s3dModelListCount: $('#s3d-model-list-count'),
   s3dModelListItems: $('#s3d-model-list-items'),
+  s3dCarSearchInput: $('#s3d-car-search-input'),
+  s3dCarSearchClear: $('#s3d-car-search-clear'),
+  s3dSearchEmpty: $('#s3d-search-empty'),
   s3dLightingRange: $('#s3d-lighting-range'),
   s3dLightingVal: $('#s3d-lighting-val'),
   s3dLightingReset: $('#s3d-lighting-reset'),
@@ -242,6 +245,7 @@ const S = {
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | flame | showroom3d（spoiler/wheels 已下架，存档字段保留）
   garageCarQuery: '',  // 传奇座驾搜车关键词（中英文）
+  showroomCarQuery: '', // 3D 殿堂展厅搜车关键词（中英文）
   showroom3dModel: 'nio-ep9', // SHOWROOM_MODELS 的 modelId（51 款真实车型）
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
@@ -2762,15 +2766,42 @@ function renderShowroom3DModelList(modelsMap) {
     return carA ? -1 : carB ? 1 : 0;
   });
   if (dom.s3dModelListCount) dom.s3dModelListCount.textContent = String(entries.length);
-  dom.s3dModelListItems.innerHTML = entries.map((m) => `
-    <button type="button" class="s3d-list-item" role="option" aria-selected="false" data-s3d-model="${m.id}" style="--dot-color:${m.accentHex || '#00e5ff'}">
+  dom.s3dModelListItems.innerHTML = entries.map((m) => {
+    const car = CAR_BY_MODEL_ID[m.id];
+    const haystack = car ? carSearchHaystack(car) + normalizeCarSearch(` ${m.name} ${m.code || ''}`) : normalizeCarSearch(`${m.name} ${m.code || ''} ${m.id}`);
+    return `
+    <button type="button" class="s3d-list-item" role="option" aria-selected="false" data-s3d-model="${m.id}" data-search="${haystack}" style="--dot-color:${m.accentHex || '#00e5ff'}">
       <span class="s3d-item-dot" aria-hidden="true"></span>
       <span class="s3d-item-body">
         <span class="s3d-item-name">${m.name}</span>
         <span class="s3d-item-rarity">${m.rarityLabel || ''}</span>
       </span>
     </button>
-  `).join('');
+  `;
+  }).join('');
+  applyShowroomCarSearch();
+}
+
+/* 展厅搜车：与车库同一套中英文别名匹配，过滤左侧车型列表 */
+function applyShowroomCarSearch() {
+  const query = normalizeCarSearch(S.showroomCarQuery);
+  dom.s3dCarSearchClear?.classList.toggle('hidden', !S.showroomCarQuery);
+  const items = [...(dom.s3dModelListItems?.querySelectorAll('[data-s3d-model]') || [])];
+  let visible = 0;
+  for (const item of items) {
+    const show = !query || (item.dataset.search || '').includes(query);
+    item.classList.toggle('hidden', !show);
+    if (show) visible++;
+  }
+  if (dom.s3dModelListCount) {
+    dom.s3dModelListCount.textContent = query ? `${visible}/${items.length}` : String(items.length);
+  }
+  if (dom.s3dSearchEmpty) {
+    const empty = Boolean(query && items.length && visible === 0);
+    dom.s3dSearchEmpty.classList.toggle('hidden', !empty);
+    if (empty) dom.s3dSearchEmpty.textContent = `没找到「${S.showroomCarQuery.trim()}」，换个中文或英文名试试`;
+  }
+  return visible;
 }
 
 /**
@@ -2827,7 +2858,7 @@ function syncShowroom3DUI(modelId, paintId) {
     const active = b.dataset.s3dModel === modelId;
     b.classList.toggle('active', active);
     b.setAttribute('aria-selected', String(active));
-    if (active && !isCollapsed) {
+    if (active && !isCollapsed && !b.classList.contains('hidden')) {
       b.scrollIntoView({ block: 'nearest' });
     }
   });
@@ -2867,6 +2898,25 @@ function bindShowroom3DControls() {
     }
     dom.s3dModelListToggle.addEventListener('click', () => {
       setListCollapsed(!dom.s3dModelList.classList.contains('is-collapsed'));
+    });
+    if (dom.s3dCarSearchInput) {
+      if (dom.s3dCarSearchInput.value !== S.showroomCarQuery) dom.s3dCarSearchInput.value = S.showroomCarQuery;
+      dom.s3dCarSearchInput.addEventListener('input', () => {
+        S.showroomCarQuery = dom.s3dCarSearchInput.value;
+        applyShowroomCarSearch();
+      });
+      dom.s3dCarSearchInput.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        S.showroomCarQuery = '';
+        dom.s3dCarSearchInput.value = '';
+        applyShowroomCarSearch();
+      });
+    }
+    dom.s3dCarSearchClear?.addEventListener('click', () => {
+      S.showroomCarQuery = '';
+      if (dom.s3dCarSearchInput) dom.s3dCarSearchInput.value = '';
+      applyShowroomCarSearch();
+      dom.s3dCarSearchInput?.focus();
     });
     if (dom.s3dModelListItems) {
       dom.s3dModelListItems.addEventListener('click', (e) => {

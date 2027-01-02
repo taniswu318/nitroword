@@ -18,7 +18,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=62">
+  <link rel="stylesheet" href="./style.css?v=63">
 </head>
 <body>
 <div id="app">
@@ -128,7 +128,7 @@
         </div>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2027.01.02-22:42:48</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2027.01.02-23:12:00</div>
   </section>
 
   <!-- ==================== 3D 极速模式 ==================== -->
@@ -319,7 +319,13 @@
             <span class="s3d-list-count" id="s3d-model-list-count">7</span>
             <span class="s3d-list-caret" aria-hidden="true">▾</span>
           </button>
+          <div class="s3d-car-search" id="s3d-car-search" role="search">
+            <span aria-hidden="true">🔍</span>
+            <input id="s3d-car-search-input" type="search" placeholder="搜车：帕加尼 / Pagani…" autocomplete="off" enterkeyhint="search" aria-label="搜索展厅车辆，中英文均可">
+            <button type="button" id="s3d-car-search-clear" class="hidden" aria-label="清空搜索">✕</button>
+          </div>
           <div class="s3d-list-items" id="s3d-model-list-items" role="listbox" aria-label="选择 3D 车型"></div>
+          <div class="s3d-search-empty hidden" id="s3d-search-empty"></div>
         </aside>
 
         <div class="showroom-3d-cams" role="group" aria-label="检视视角切换">
@@ -658,6 +664,6 @@
   window.addEventListener('pageshow', () => checkNow());
 })();
 </script>
-<script type="module" src="./js/main.js?v=141"></script>
+<script type="module" src="./js/main.js?v=142"></script>
 </body>
 </html>
