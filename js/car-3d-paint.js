@@ -254,6 +254,23 @@ export const MODEL_PAINT_3D = {
   'bentley-continental-gt3': { materials: ['2020_bentley_gt3_ext.etc.png'], mode: 'replace' },
   'toyota-gr-super-sport': { materials: ['carpaint.002', 'carpaint_custom01.002', 'carpaint_custom02.001', 'carpaint_custom03'], mode: 'replace' },
   'koenigsegg-cc850': { materials: ['CARSKIN_0x7c7ba407'], mode: 'replace' },
+  'dodge-tomahawk-vision-gt': { materials: ['HEADLIGHTGLASS_SKIN1'], mode: 'replace', finish: { metalness: 0.25, roughness: 0.32 } },
+  'pagani-utopia': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
+  'pagani-imola': { materials: ['Material.001','material','material_7','material_8','material_9','material_10'], mode: 'tint-map', colorScale: 1.18 },
+  'pagani-huayra-codalunga': { materials: ['Pagani_HuayraCodalunga_2022Paint_Material'], mode: 'replace', finish: { roughness: 0.38 } },
+  'peugeot-9x8': { materials: ['peugeot9x8_carpaint'], mode: 'tint-map', colorScale: 1.8 },
+  'mercedes-biome': { materials: ['Material_2','Material_9','Material_10','Material_11'], mode: 'replace', finish: { roughness: 0.34 } },
+  'ferrari-f40': { materials: ['Vehicle_Exterior_mm_ext'], mode: 'hue-shift', baseHue: 0.0, finish: { roughness: 0.3 } },
+  'ferrari-512s-modulo': { materials: ['Material.004'], mode: 'replace' },
+  'ferrari-j50': { materials: ['LOD_A_BODY_mm_ext_Mat','LOD_A_FRONTBUMPER_mm_ext_Mat','LOD_A_HOOD_mm_ext_Mat','LOD_A_DOOR_LEFT_mm_ext_Mat','LOD_A_DOOR_RIGHT_mm_ext_Mat','LOD_A_BOOT_mm_ext_Mat','LOD_A_MIRROR_LEFT_mm_ext_Mat','LOD_A_MIRROR_RIGHT_mm_ext_Mat'], mode: 'tint-map', colorScale: 1.18 },
+  'cadillac-cien': { materials: ['carpaint_mat'], mode: 'replace' },
+  'tvr-cerbera-speed12': { materials: ['Car_Body_Paint.007','Matt.007'], mode: 'hue-shift', baseHue: 0.58 },
+  'faraday-ff91': { materials: ['CarPaint'], mode: 'replace' },
+  'faraday-ffzero1': { materials: ['carpaint','carpaint_custom02','carpaint_custom03'], mode: 'replace', finish: { roughness: 0.38 } },
+  'ginetta-g60': { materials: ['carpaint'], mode: 'replace', finish: { roughness: 0.3 } },
+  'brabham-bt62': { materials: ['2020_brabham_bt62_ext_12.etc.png'], mode: 'hue-shift', baseHue: 0.36, finish: { roughness: 0.34 } },
+  'italdesign-davinci': { materials: ['pait'], mode: 'replace', finish: { roughness: 0.3 } },
+  'inferno-exotic-car': { materials: ['red_CarPaint'], mode: 'replace', finish: { roughness: 0.3 } },
 };
 
 /* ------------------------------------------------------------------ */

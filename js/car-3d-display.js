@@ -31,8 +31,8 @@ import {
   loadFordF150RaptorGlbModel,
   loadGenericGlbModel,
   GENERIC_GLB_CARS,
-} from './car-3d-glb-loader.js?v=55';
-import { Car3DCustomizer, PAINT_3D, FLAME_3D } from './car-3d-paint.js?v=27';
+} from './car-3d-glb-loader.js?v=56';
+import { Car3DCustomizer, PAINT_3D, FLAME_3D } from './car-3d-paint.js?v=28';
 import { SHOWROOM_MODELS } from './car-3d-prototype.js?v=70';
 
 const SPECIAL_LOADERS = {

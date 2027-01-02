@@ -549,6 +549,23 @@ export const CARS = [
   { id: 'bentley-continental-gt3', name: '宾利 Continental GT3', en: '宾利 Continental GT3', rarity: 'epic', unlockStage: 28, cost: 700, palette: ['#38bdf8', '#111827'], has3D: true, desc: '4.0L 双涡轮 V8 GT3 · 估计极速约 295 km/h' },
   { id: 'toyota-gr-super-sport', name: '丰田 GR Super Sport Concept', en: '丰田 GR Super Sport Concept', rarity: 'legendary', unlockStage: 43, cost: 1450, palette: ['#38bdf8', '#111827'], has3D: true, desc: '勒芒混动概念 · 估计极速 330+ km/h' },
   { id: 'koenigsegg-cc850', name: '科尼塞格 CC850', en: '科尼塞格 CC850', rarity: 'legendary', unlockStage: 49, cost: 1850, palette: ['#38bdf8', '#111827'], has3D: true, desc: '5.0L 双涡轮 V8 · 估计极速约 450 km/h' },
+  { id: 'dodge-tomahawk-vision-gt', name: '道奇 Tomahawk Vision GT', en: '道奇 Tomahawk Vision GT', rarity: 'legendary', unlockStage: 47, cost: 1680, palette: ['#38bdf8', '#111827'], has3D: true, desc: '8.4L V10 混动 Vision GT · 宣称极速 402 km/h' },
+  { id: 'pagani-utopia', name: '帕加尼 Utopia', en: '帕加尼 Utopia', rarity: 'legendary', unlockStage: 45, cost: 1580, palette: ['#38bdf8', '#111827'], has3D: true, desc: '6.0L 双涡轮 V12 · 估计极速 350 km/h' },
+  { id: 'pagani-imola', name: '帕加尼 Imola', en: '帕加尼 Imola', rarity: 'legendary', unlockStage: 46, cost: 1650, palette: ['#38bdf8', '#111827'], has3D: true, desc: '6.0L 双涡轮 V12 赛道版 · 估计极速 357 km/h' },
+  { id: 'pagani-huayra-codalunga', name: '帕加尼 Huayra Codalunga', en: '帕加尼 Huayra Codalunga', rarity: 'legendary', unlockStage: 47, cost: 1680, palette: ['#38bdf8', '#111827'], has3D: true, desc: '6.0L 双涡轮 V12 长尾版 · 估计极速 370 km/h' },
+  { id: 'peugeot-9x8', name: '标致 9X8', en: '标致 9X8', rarity: 'epic', unlockStage: 38, cost: 1100, palette: ['#38bdf8', '#111827'], has3D: true, desc: '勒芒 Hypercar 混动 · 实测极速 339 km/h' },
+  { id: 'mercedes-biome', name: '奔驰 Biome', en: '奔驰 Biome', rarity: 'epic', unlockStage: 34, cost: 920, palette: ['#38bdf8', '#111827'], has3D: true, desc: '生物概念车 · 估计极速 300 km/h' },
+  { id: 'ferrari-f40', name: '法拉利 F40', en: '法拉利 F40', rarity: 'legendary', unlockStage: 42, cost: 1380, palette: ['#38bdf8', '#111827'], has3D: true, desc: '2.9L 双涡轮 V8 经典 · 宣称极速 324 km/h' },
+  { id: 'ferrari-512s-modulo', name: '法拉利 512S Modulo', en: '法拉利 512S Modulo', rarity: 'legendary', unlockStage: 44, cost: 1520, palette: ['#38bdf8', '#111827'], has3D: true, desc: '5.0L V12 概念车 · 宣称极速 354 km/h' },
+  { id: 'ferrari-j50', name: '法拉利 J50', en: '法拉利 J50', rarity: 'legendary', unlockStage: 42, cost: 1380, palette: ['#38bdf8', '#111827'], has3D: true, desc: '3.9L 双涡轮 V8 限量版 · 宣称极速 325 km/h' },
+  { id: 'cadillac-cien', name: '凯迪拉克 Cien Concept', en: '凯迪拉克 Cien Concept', rarity: 'epic', unlockStage: 36, cost: 1000, palette: ['#38bdf8', '#111827'], has3D: true, desc: '7.5L V12 概念车 · 估计极速 349 km/h' },
+  { id: 'tvr-cerbera-speed12', name: 'TVR Cerbera Speed 12', en: 'TVR Cerbera Speed 12', rarity: 'legendary', unlockStage: 45, cost: 1580, palette: ['#38bdf8', '#111827'], has3D: true, desc: '7.7L V12 怪兽 · 宣称极速 386 km/h' },
+  { id: 'faraday-ff91', name: '法拉第未来 FF 91 2.0 Futurist Alliance', en: '法拉第未来 FF 91 2.0 Futurist Alliance', rarity: 'rare', unlockStage: 18, cost: 520, palette: ['#38bdf8', '#111827'], has3D: true, desc: '三电机纯电 · 宣称极速 250 km/h' },
+  { id: 'faraday-ffzero1', name: '法拉第未来 FFZero1', en: '法拉第未来 FFZero1', rarity: 'epic', unlockStage: 36, cost: 1000, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电概念赛车 · 概念宣称极速 320 km/h' },
+  { id: 'ginetta-g60', name: 'Ginetta G60', en: 'Ginetta G60', rarity: 'rare', unlockStage: 20, cost: 580, palette: ['#38bdf8', '#111827'], has3D: true, desc: '3.7L V6 轻量跑车 · 极速 266 km/h' },
+  { id: 'brabham-bt62', name: 'Brabham BT62', en: 'Brabham BT62', rarity: 'epic', unlockStage: 36, cost: 1000, palette: ['#38bdf8', '#111827'], has3D: true, desc: '5.4L 自吸 V8 赛道版 · 极速约 322 km/h' },
+  { id: 'italdesign-davinci', name: 'Italdesign DaVinci', en: 'Italdesign DaVinci', rarity: 'epic', unlockStage: 36, cost: 1000, palette: ['#38bdf8', '#111827'], has3D: true, desc: '纯电 GT 概念车 · 游戏估计极速 323 km/h' },
+  { id: 'inferno-exotic-car', name: 'Inferno Automobili Inferno', en: 'Inferno Automobili Inferno', rarity: 'legendary', unlockStage: 46, cost: 1650, palette: ['#38bdf8', '#111827'], has3D: true, desc: '双涡轮 V8 · 宣称极速 395 km/h' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -623,7 +640,7 @@ export const EV_CAR_IDS = new Set([
   'tesla-cybertruck', 'future-maglev', 'nio-ep9', 'vw-idr',
   'mercedes-silver-lightning', 'byd-yangwang-u9',
     'aspark-owl', 'minecraft-minecart', 'lotus-evija', 'lotus-evija-x', 'lotus-e-r9', 'tushek-aeon-e', 'porsche-mission-r', 'vanda-dendrobium', 'arash-imperium', 'raesr-tartarus', 'mcmurtry-speirling',
-'pininfarina-battista', 'rimac-nevera-r', 'rimac-nevera',
+'pininfarina-battista', 'rimac-nevera-r', 'rimac-nevera', 'mercedes-biome', 'faraday-ff91', 'faraday-ffzero1', 'italdesign-davinci',
 ]);
 export const isElectricCar = (carId) => EV_CAR_IDS.has(carId);
 

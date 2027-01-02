@@ -22,8 +22,8 @@ import {
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
   attachMeshoptDecoder, modelUrlWithCacheVersion,
-} from './car-3d-glb-loader.js?v=55';
-import { Car3DCustomizer } from './car-3d-paint.js?v=27';
+} from './car-3d-glb-loader.js?v=56';
+import { Car3DCustomizer } from './car-3d-paint.js?v=28';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,
@@ -155,6 +155,23 @@ const CAR_SPECS_3D = {
   'bentley-continental-gt3': { topSpeed: 295, engine: 'v8', gears: 6 },
   'toyota-gr-super-sport': { topSpeed: 330, engine: 'v6tt', gears: 6 },
   'koenigsegg-cc850': { topSpeed: 450, engine: 'v8', gears: 9 },
+  'dodge-tomahawk-vision-gt': { topSpeed: 402, engine: 'v10', gears: 7 },
+  'pagani-utopia': { topSpeed: 350, engine: 'v12', gears: 7 },
+  'pagani-imola': { topSpeed: 357, engine: 'v12', gears: 7 },
+  'pagani-huayra-codalunga': { topSpeed: 370, engine: 'v12', gears: 7 },
+  'peugeot-9x8': { topSpeed: 339, engine: 'v6tt', gears: 7 },
+  'mercedes-biome': { topSpeed: 300, engine: 'electric', gears: 1 },
+  'ferrari-f40': { topSpeed: 324, engine: 'v8', gears: 5 },
+  'ferrari-512s-modulo': { topSpeed: 354, engine: 'v12', gears: 5 },
+  'ferrari-j50': { topSpeed: 325, engine: 'v8', gears: 7 },
+  'cadillac-cien': { topSpeed: 349, engine: 'v12', gears: 6 },
+  'tvr-cerbera-speed12': { topSpeed: 386, engine: 'v12', gears: 6 },
+  'faraday-ff91': { topSpeed: 250, engine: 'electric', gears: 1 },
+  'faraday-ffzero1': { topSpeed: 320, engine: 'electric', gears: 1 },
+  'ginetta-g60': { topSpeed: 266, engine: 'v6tt', gears: 6 },
+  'brabham-bt62': { topSpeed: 322, engine: 'v8', gears: 6 },
+  'italdesign-davinci': { topSpeed: 323, engine: 'electric', gears: 1 },
+  'inferno-exotic-car': { topSpeed: 395, engine: 'v8', gears: 7 },
 };
 for (const id of Object.keys(GENERIC_GLB_CARS)) GLB_LOADERS[id] = (m) => loadGenericGlbModel(m, id);
 /** 连对阶梯占极速的比例（巡航约 47% → 连对 7 触顶真实极速） */
