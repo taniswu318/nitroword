@@ -400,6 +400,7 @@ function hydrateExtendedTuple(row) {
     stage: 0,
     zone: 0,
     tier,
+    rank: extSeq, // 分片内按 Tier+词频排序的全局序号，供关卡词池滑动窗口用
     polysemy: senses.length > 1,
     senses,
     pos: senses[0].pos,
@@ -481,6 +482,77 @@ export function getWordsByStage(stage) {
 
 /** 兼容旧版调用名 */
 export const getWordsByLevel = getWordsByStage;
+
+/* ------------------------------------------------------------------ */
+/* 关卡词池扩容（1~50 关覆盖 5000+ 词，难度平滑递进）                  */
+/* 每关 = 本关精选核心词（锚点）+ 扩展词库滑动窗口随机抽取。          */
+/* 窗口按词频序号滑动：第 1 关只出最常用约 800 词（Tier 1），         */
+/* 随关卡推进窗口后移，第 50 关窗口落在 Tier 5；1~50 关窗口并集      */
+/* = 核心 640 词 + 扩展 Tier 1~5 过滤后约 4580 词 ≈ 5220 词。        */
+/* 功能词（代词/介词/连词）不进关卡池，避免 be/of 这类题。            */
+/* 51~80 关短语/习语/俚语区保持原精选词池不变。                       */
+/* ------------------------------------------------------------------ */
+
+const STAGE_POOL_MAX_TIER = 5;
+const STAGE_POOL_WINDOW = 800;
+const STAGE_CORE_DRAW = 5;
+let stagePoolExtCache = null;
+
+function stagePoolExtWords() {
+  if (!extLoaded) return [];
+  if (stagePoolExtCache) return stagePoolExtCache;
+  stagePoolExtCache = WORDS
+    .filter((w) => w.zone === 0 && w.tier <= STAGE_POOL_MAX_TIER
+      && !['pron.', 'prep.', 'conj.'].includes(w.senses[0]?.pos))
+    .sort((a, b) => (a.tier - b.tier) || ((a.rank || 0) - (b.rank || 0)));
+  return stagePoolExtCache;
+}
+
+/** 某关的完整候选词池（核心词 + 滑动窗口扩展词）；51~80 关为原精选池。 */
+export function getStageWordPool(stage) {
+  const st = clamp(Number(stage) || 1, 1, TOTAL_STAGES);
+  const core = getWordsByStage(st);
+  if (st > 50) return core;
+  const ext = stagePoolExtWords();
+  if (!ext.length) return core;
+  const start = Math.round(((st - 1) / 49) * Math.max(0, ext.length - STAGE_POOL_WINDOW));
+  return [...core, ...ext.slice(start, start + STAGE_POOL_WINDOW)];
+}
+
+/** 1~50 关词池并集大小（扩展词库加载后有效）。 */
+export function getStagePoolCoverage() {
+  const seen = new Set();
+  for (let st = 1; st <= 50; st++) {
+    for (const w of getStageWordPool(st)) seen.add(w.en.toLowerCase());
+  }
+  return seen.size;
+}
+
+/**
+ * 从关卡词池随机抽 count 题：核心精选词约 1/3 作锚点，其余从滑动窗口抽；
+ * 优先抽未认识的词（knownSet 为小写英文集合），重刷不断遇到新词，
+ * 池内未认识词不足时才回填已认识词。扩展词库未加载时回退核心池。
+ */
+export function drawStageWords(stage, count = 15, knownSet = null) {
+  const st = clamp(Number(stage) || 1, 1, TOTAL_STAGES);
+  const core = getWordsByStage(st);
+  const preferUnknown = (arr) => {
+    const mixed = shuffle(arr);
+    if (!knownSet || !knownSet.size) return mixed;
+    return [
+      ...mixed.filter((w) => !knownSet.has(w.en.toLowerCase())),
+      ...mixed.filter((w) => knownSet.has(w.en.toLowerCase())),
+    ];
+  };
+  if (st > 50 || !stagePoolExtWords().length) {
+    return preferUnknown(core).slice(0, Math.min(count, core.length));
+  }
+  const pool = getStageWordPool(st);
+  const extWindow = pool.slice(core.length);
+  const coreDraw = preferUnknown(core).slice(0, Math.min(STAGE_CORE_DRAW, count));
+  const extDraw = preferUnknown(extWindow).slice(0, count - coreDraw.length);
+  return shuffle([...coreDraw, ...extDraw]);
+}
 
 /** 按难度 Tier 取词池（若某 Tier 词量不足，自动平滑回退到最近邻非空 Tier） */
 export function getWordsByTier(tier) {

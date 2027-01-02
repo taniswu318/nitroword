@@ -8,8 +8,8 @@ import {
 } from './core.js';
 import {
   ZONES, TOTAL_STAGES, MAX_TIER, getStageMeta, isStageReady, getWordsByStage,
-  getWordsByTier, makeQuestion, loadExtendedVocab, isExtendedVocabLoaded,
-} from './vocab.js?v=13';
+  getWordsByTier, makeQuestion, loadExtendedVocab, isExtendedVocabLoaded, drawStageWords,
+} from './vocab.js?v=14';
 import {
   championshipE, overdriveE, endlessE, gearFromE,
   HPState, ComboWindow, CAT,
@@ -1631,13 +1631,14 @@ function createRace3DSession(mode, stage) {
   const meta = isChamp ? getStageMeta(stage) : null;
   if (isChamp) {
     const words = getWordsByStage(stage);
-    S.N = Math.min(15, words.length);
+    S.N = stage <= 50 ? 15 : Math.min(15, words.length);
     S.reachMilestones = [
       Math.max(1, Math.round(S.N / 3)),
       Math.max(2, Math.round((S.N * 2) / 3)),
       S.N,
     ];
-    S.queue = shuffle(words).slice(0, S.N).map((word) => ({ word, primary: true, review: false }));
+    S.queue = drawStageWords(stage, S.N, new Set(store.data.knownWords || [])).map((word) => ({ word, primary: true, review: false }));
+    S.N = S.queue.length;
     audio.preloadWords(S.queue.map((q) => q.word.en));
   }
   let finished = false;
@@ -1884,6 +1885,10 @@ async function startRace3D(mode, stage, opts = {}) {
     credit: CAR_3D_MODELS['pagani-zonda-r'].credit,
   };
   audio.stopMusic();
+  // 1~50 关词池含扩展词库滑动窗口，进关前确保已加载（通常开机预加载已完成，无等待）
+  if (mode === 'championship' && stage <= 50 && !isExtendedVocabLoaded()) {
+    await loadExtendedVocab();
+  }
   // 同步段（仍在点击手势内）：备局、预抽首题、先把首题面板渲染出来，
   // 再真发音解锁 iOS TTS——看到词的同时听到词，不再是点击后凭空出声。
   // 程序化 .click() 🔊 不算真实手势（isTrusted=false），进场后自动调用解锁不了，
@@ -1969,7 +1974,8 @@ function startChampionship(stage) {
     Math.max(2, Math.round((S.N * 2) / 3)),
     S.N,
   ];
-  S.queue = shuffle(words).slice(0, S.N).map((word) => ({ word, primary: true, review: false }));
+  S.queue = drawStageWords(stage, S.N, new Set(store.data.knownWords || [])).map((word) => ({ word, primary: true, review: false }));
+  S.N = S.queue.length;
   audio.preloadWords(S.queue.map((q) => q.word.en));
   const meta = getStageMeta(stage);
   bg.setZone(Math.ceil(stage / 10));
