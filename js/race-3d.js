@@ -22,8 +22,8 @@ import {
   loadLykanHyperSportGlbModel, loadFordMustangGtGlbModel,
   loadDodgeChallengerDemonGlbModel, loadFordF150RaptorGlbModel, loadGenericGlbModel, GENERIC_GLB_CARS,
   attachMeshoptDecoder, modelUrlWithCacheVersion,
-} from './car-3d-glb-loader.js?v=56';
-import { Car3DCustomizer } from './car-3d-paint.js?v=28';
+} from './car-3d-glb-loader.js?v=57';
+import { Car3DCustomizer } from './car-3d-paint.js?v=29';
 
 const GLB_LOADERS = {
   'nio-ep9': loadNioEp9GlbModel,

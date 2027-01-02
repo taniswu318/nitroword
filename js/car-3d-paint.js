@@ -255,8 +255,8 @@ export const MODEL_PAINT_3D = {
   'toyota-gr-super-sport': { materials: ['carpaint.002', 'carpaint_custom01.002', 'carpaint_custom02.001', 'carpaint_custom03'], mode: 'replace' },
   'koenigsegg-cc850': { materials: ['CARSKIN_0x7c7ba407'], mode: 'replace' },
   'dodge-tomahawk-vision-gt': { materials: ['HEADLIGHTGLASS_SKIN1'], mode: 'replace', finish: { metalness: 0.25, roughness: 0.32 } },
-  'pagani-utopia': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18 },
-  'pagani-imola': { materials: ['Material.001','material','material_7','material_8','material_9','material_10'], mode: 'tint-map', colorScale: 1.18 },
+  'pagani-utopia': { materials: ['Material.001'], mode: 'tint-map', colorScale: 1.18, factoryHex: 0xe6e0d2 }, // 原厂首发色 Rinascimento Lucido（珍珠白灰）
+  'pagani-imola': { materials: ['Material.001','material','material_7','material_8','material_9','material_10'], mode: 'tint-map', colorScale: 1.18, factoryHex: 0xb9bdc4 }, // 车身原厂银，车轮/其余 loader 压黑
   'pagani-huayra-codalunga': { materials: ['Pagani_HuayraCodalunga_2022Paint_Material'], mode: 'replace', finish: { roughness: 0.38 } },
   'peugeot-9x8': { materials: ['peugeot9x8_carpaint'], mode: 'tint-map', colorScale: 1.8 },
   'mercedes-biome': { materials: ['Material_2','Material_9','Material_10','Material_11'], mode: 'replace', finish: { roughness: 0.34 } },

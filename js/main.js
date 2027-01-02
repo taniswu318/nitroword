@@ -1500,7 +1500,7 @@ function preloadRace3D() {
   const modelId = equippedCar3D()?.modelId || 'pagani-zonda-r';
   const file = CAR_3D_MODEL_FILES[modelId];
   Promise.allSettled([
-    import('./race-3d.js?v=75'),
+    import('./race-3d.js?v=76'),
     // 与加载器同一缓存版本 URL；no-cache 校验，避免预加载把覆盖前的旧模型钉进缓存
     file ? fetch(`${file}?v=${file.includes('ford_mustang_rtr_spec_5-fd') ? 'rtr-uvfix2' : file.includes('koenigsegg_jesko_absolut') ? 'jesko-absolut-wheel2' : 'meshopt-hq1'}`, { cache: 'no-cache' }).then((r) => r.arrayBuffer()) : Promise.resolve(),
   ]).then(() => {
@@ -1565,7 +1565,7 @@ function syncCar3DDisplay({ burst = false } = {}) {
   }
   if (car3dDisplayModule) { mount(car3dDisplayModule); return; }
   if (!car3dDisplayPromise) {
-    car3dDisplayPromise = import('./car-3d-display.js?v=15')
+    car3dDisplayPromise = import('./car-3d-display.js?v=16')
       .then((mod) => { car3dDisplayModule = mod; return mod; })
       .catch((err) => {
         console.warn('3D 座驾展示模块加载失败:', err);
@@ -1880,7 +1880,7 @@ async function startRace3D(mode, stage, opts = {}) {
   }
   if (loadCancelled) return;
   try {
-    const { Race3D } = await import('./race-3d.js?v=75');
+    const { Race3D } = await import('./race-3d.js?v=76');
     if (loadCancelled) return;
     if (race3dInstance) race3dInstance.dispose();
     race3dInstance = new Race3D($('#race3d-mount'), {
@@ -2964,7 +2964,7 @@ async function enterShowroom3D() {
   if (garage3dLoadingPromise) return;
   dom.garage3dLoading.classList.remove('hidden');
 
-  garage3dLoadingPromise = import('./car-3d-prototype.js?v=71')
+  garage3dLoadingPromise = import('./car-3d-prototype.js?v=72')
     .then(({ HypercarGarage3D, SHOWROOM_MODELS }) => {
       garage3dModelsMeta = SHOWROOM_MODELS;
       renderShowroom3DModelList(SHOWROOM_MODELS);
@@ -3070,7 +3070,7 @@ let carCardSnapsPromise = null;
 function ensureCarCardSnaps() {
   if (carCardSnaps) return Promise.resolve(carCardSnaps);
   if (carCardSnapsPromise) return carCardSnapsPromise;
-  carCardSnapsPromise = import('./car-card-snaps.js?v=9')
+  carCardSnapsPromise = import('./car-card-snaps.js?v=10')
     .then((m) => {
       carCardSnaps = m.CAR_CARD_SNAPS;
       if (S.screen === 'garage' && (S.garageView === 'hub' || S.garageView === 'car')) renderGarage();
