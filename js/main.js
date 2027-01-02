@@ -3070,7 +3070,7 @@ let carCardSnapsPromise = null;
 function ensureCarCardSnaps() {
   if (carCardSnaps) return Promise.resolve(carCardSnaps);
   if (carCardSnapsPromise) return carCardSnapsPromise;
-  carCardSnapsPromise = import('./car-card-snaps.js?v=8')
+  carCardSnapsPromise = import('./car-card-snaps.js?v=9')
     .then((m) => {
       carCardSnaps = m.CAR_CARD_SNAPS;
       if (S.screen === 'garage' && (S.garageView === 'hub' || S.garageView === 'car')) renderGarage();
