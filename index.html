@@ -18,7 +18,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./style.css?v=61">
+  <link rel="stylesheet" href="./style.css?v=62">
 </head>
 <body>
 <div id="app">
@@ -128,7 +128,7 @@
         </div>
       </footer>
     </main>
-    <div class="app-version" id="app-version" aria-label="版本号">v2027.01.02-22:22:20</div>
+    <div class="app-version" id="app-version" aria-label="版本号">v2027.01.02-22:42:48</div>
   </section>
 
   <!-- ==================== 3D 极速模式 ==================== -->
@@ -285,6 +285,11 @@
       <div class="garage-sub hidden" id="garage-sub">
         <div class="garage-sub-bar">
           <span class="garage-sub-hint" id="garage-sub-hint">点击已拥有项立即装车，未解锁项可实时预览或耗能解锁</span>
+          <label class="garage-car-search hidden" id="garage-car-search">
+            <span aria-hidden="true">🔍</span>
+            <input id="garage-car-search-input" type="search" placeholder="搜车：帕加尼 / Pagani / F40…" autocomplete="off" enterkeyhint="search" aria-label="搜索车辆，中英文均可">
+            <button type="button" id="garage-car-search-clear" class="hidden" aria-label="清空搜索">✕</button>
+          </label>
           <span class="garage-sub-count" id="garage-sub-count"></span>
         </div>
         <div class="garage-sub-grid" id="garage-sub-grid"></div>
@@ -653,6 +658,6 @@
   window.addEventListener('pageshow', () => checkNow());
 })();
 </script>
-<script type="module" src="./js/main.js?v=140"></script>
+<script type="module" src="./js/main.js?v=141"></script>
 </body>
 </html>

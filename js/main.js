@@ -100,6 +100,9 @@ const dom = {
   garageSubHint: $('#garage-sub-hint'),
   garageSubCount: $('#garage-sub-count'),
   garageSubGrid: $('#garage-sub-grid'),
+  garageCarSearch: $('#garage-car-search'),
+  garageCarSearchInput: $('#garage-car-search-input'),
+  garageCarSearchClear: $('#garage-car-search-clear'),
   garageStage: $('#garage-stage'),
   garageShowroom3d: $('#garage-showroom-3d'),
   garage3dViewport: $('#garage-3d-viewport'),
@@ -238,6 +241,7 @@ const S = {
   tierBags: new Map(),
   previewConfig: null, // 车库内临时预览状态
   garageView: 'hub',   // hub | car | paint | flame | showroom3d（spoiler/wheels 已下架，存档字段保留）
+  garageCarQuery: '',  // 传奇座驾搜车关键词（中英文）
   showroom3dModel: 'nio-ep9', // SHOWROOM_MODELS 的 modelId（51 款真实车型）
   pendingPurchase: null, // { cat, id } 待确认购买项
 };
@@ -688,6 +692,23 @@ function init() {
       e.preventDefault();
       openGarage();
     }
+  });
+  dom.garageCarSearchInput?.addEventListener('input', () => {
+    S.garageCarQuery = dom.garageCarSearchInput.value;
+    applyGarageCarSearch();
+  });
+  dom.garageCarSearchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && S.garageCarQuery) {
+      S.garageCarQuery = '';
+      dom.garageCarSearchInput.value = '';
+      applyGarageCarSearch();
+    }
+  });
+  dom.garageCarSearchClear?.addEventListener('click', () => {
+    S.garageCarQuery = '';
+    if (dom.garageCarSearchInput) dom.garageCarSearchInput.value = '';
+    applyGarageCarSearch();
+    dom.garageCarSearchInput?.focus();
   });
   dom.garageBack.addEventListener('click', () => {
     if (S.garageView !== 'hub') {
@@ -3361,6 +3382,64 @@ function bindPaletteControls(carId) {
   paintTracks();
 }
 
+/* 搜车：中文名/英文名/车型 id/品牌中英别名一起匹配，忽略大小写、空格、标点与重音 */
+const CAR_SEARCH_ALIASES = [
+  ['帕加尼', 'pagani'], ['法拉利', 'ferrari'], ['兰博基尼', 'lamborghini'],
+  ['奔驰', 'mercedes benz'], ['科尼塞格', 'koenigsegg'], ['柯尼塞格', 'koenigsegg'],
+  ['迈凯伦', 'mclaren'], ['保时捷', 'porsche'], ['路特斯', 'lotus'],
+  ['玛莎拉蒂', 'maserati'], ['丰田', 'toyota'], ['标致', 'peugeot'],
+  ['红旗', 'hongqi'], ['阿斯顿马丁', 'aston martin'], ['宾利', 'bentley'],
+  ['凯迪拉克', 'cadillac'], ['法拉第未来', 'faraday future'], ['道奇', 'dodge'],
+  ['我的世界', 'minecraft'], ['矿车', 'minecart'], ['仰望', 'yangwang'],
+  ['蔚来', 'nio'], ['布加迪', 'bugatti'], ['福特', 'ford'], ['马自达', 'mazda'],
+  ['特斯拉', 'tesla'], ['日产', 'nissan'], ['大众', 'volkswagen'],
+  ['阿波罗', 'apollo'], ['乐高', 'lego'], ['莱肯', 'lykan'],
+  ['宾尼法利纳', 'pininfarina'], ['野马', 'mustang'], ['挑战者', 'challenger'],
+  ['塞纳', 'senna'],
+];
+function normalizeCarSearch(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '');
+}
+function carSearchHaystack(car) {
+  let text = `${car.name} ${car.en} ${car.id}`;
+  for (const [cn, en] of CAR_SEARCH_ALIASES) {
+    if (text.includes(cn)) text += ` ${en}`;
+    if (normalizeCarSearch(text).includes(normalizeCarSearch(en))) text += ` ${cn}`;
+  }
+  return normalizeCarSearch(text);
+}
+function applyGarageCarSearch() {
+  const query = normalizeCarSearch(S.garageCarQuery);
+  dom.garageCarSearchClear?.classList.toggle('hidden', !S.garageCarQuery);
+  const cards = [...dom.garageSubGrid.querySelectorAll('[data-cat="car"]')];
+  let visible = 0;
+  for (const card of cards) {
+    const show = !query || (card.dataset.search || '').includes(query);
+    card.classList.toggle('hidden', !show);
+    if (show) visible++;
+  }
+  let empty = dom.garageSubGrid.querySelector('.garage-search-empty');
+  if (query && visible === 0) {
+    if (!empty) {
+      empty = document.createElement('div');
+      empty.className = 'garage-search-empty';
+      dom.garageSubGrid.appendChild(empty);
+    }
+    empty.textContent = `没找到「${S.garageCarQuery.trim()}」，换个中文或英文名试试`;
+    empty.classList.remove('hidden');
+  } else if (empty) {
+    empty.classList.add('hidden');
+  }
+  if (S.garageView === 'car') {
+    const owned = CARS.filter((c) => store.inspectItem('car', c.id).owned).length;
+    dom.garageSubCount.textContent = query
+      ? `找到 ${visible} / ${cards.length} 辆`
+      : `已解锁 ${owned} / ${cards.length}`;
+  }
+  return visible;
+}
+
 function renderGarageSub(catId) {
   const catMeta = GARAGE_CATEGORIES.find((c) => c.id === catId) || GARAGE_CATEGORIES[0];
   const activeCfg = S.previewConfig || store.equipped;
@@ -3378,6 +3457,10 @@ function renderGarageSub(catId) {
     : `已解锁 ${ownedCount} / ${list.length}`;
   dom.garageHub.classList.add('hidden');
   dom.garageSub.classList.remove('hidden');
+  dom.garageCarSearch?.classList.toggle('hidden', catId !== 'car');
+  if (catId === 'car' && dom.garageCarSearchInput && dom.garageCarSearchInput.value !== S.garageCarQuery) {
+    dom.garageCarSearchInput.value = S.garageCarQuery;
+  }
 
   if (catId === 'car') {
     dom.garageSubGrid.innerHTML = list.map((c) => {
@@ -3390,7 +3473,7 @@ function renderGarageSub(catId) {
         : '';
       const snap = carCardSnaps?.[c.id];
       const topSpeed = CAR_3D_MODELS[c.id]?.topSpeed;
-      return `<div role="button" tabindex="0" class="garage-item-card car-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="car" data-id="${c.id}">
+      return `<div role="button" tabindex="0" class="garage-item-card car-card ${stateCls} ${previewing ? 'previewing' : ''}" data-cat="car" data-id="${c.id}" data-search="${carSearchHaystack(c)}">
         <div class="car-card-art rarity-${c.rarity} ${status.owned ? '' : 'has-blueprint'}">
           ${snap ? `<img class="car-card-img" src="${snap}" alt="${c.name}" loading="lazy" decoding="async">` : '<div class="car-card-img car-card-placeholder"></div>'}
           <span class="car-card-stars" title="${(RARITIES[c.rarity] || RARITIES.common).label}">${carCardStars(c.rarity)}</span>
@@ -3464,6 +3547,7 @@ function renderGarageSub(catId) {
     });
   });
 
+  if (catId === 'car') applyGarageCarSearch();
   if (catId === 'paint') bindPaletteControls(activeCfg.car);
   dom.garageSubGrid.querySelectorAll('[data-buy-cat]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
